@@ -1,5 +1,18 @@
 // The original four playlists come from the game's own station table.
 // This function is embedded into the game's fast-loading offline HTML.
+// Real recordings stream from Wikimedia Commons (public domain); resolved URLs are remembered.
+const URLS = {};
+async function commonsURL(tr, signal) {
+  if (URLS[tr.f]) return URLS[tr.f];
+  try { const s = localStorage.getItem('wm:'+tr.f); if (s) return URLS[tr.f] = s; } catch {}
+  const q = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=videoinfo&viprop=url|derivatives&titles=' + encodeURIComponent('File:' + tr.f);
+  const d = await (await fetch(q, {signal})).json();
+  const v = Object.values(d.query.pages)[0].videoinfo[0];
+  const mp3 = /\.mp3$/i.test(tr.f) ? v.url.split('?')[0] : ((v.derivatives || []).find(x => /mpeg/.test(x.type)) || {}).src;
+  if (!mp3) throw new Error('no mp3');
+  try { localStorage.setItem('wm:'+tr.f, mp3); } catch {}
+  return URLS[tr.f] = mp3;
+}
 export function makeBroadcast(engine, stations, currentSelection) {
   const context = engine.ctx;
   const filter = context.createBiquadFilter();
@@ -128,9 +141,10 @@ export function makeBroadcast(engine, stations, currentSelection) {
         for (let attempt = 0; attempt < tracks.length && work === revision; attempt++) {
           const request = new AbortController();
           fetching = request;
-          const timer = setTimeout(() => request.abort(), 7000);
+          const timer = setTimeout(() => request.abort(), typeof tracks[pos.index] === 'string' ? 7000 : 25000);
           try {
-            const response = await fetch('radio/'+tracks[pos.index]+'.mp3', {signal:request.signal});
+            const tr = tracks[pos.index];
+            const response = typeof tr === 'string' ? await fetch('radio/'+tr+'.mp3', {signal:request.signal}) : await fetch(await commonsURL(tr, request.signal), {signal:request.signal});
             if (!response.ok) throw new Error('Unavailable track');
             const bytes = await response.arrayBuffer();
             if (work !== revision) break;
@@ -138,6 +152,7 @@ export function makeBroadcast(engine, stations, currentSelection) {
             if (work !== revision) break;
             if (!buffer || buffer.duration <= 0) throw new Error('Empty track');
             start(buffer,id,false);
+            if (typeof tr !== 'string' && engine.onTrack) engine.onTrack(tr);
             loaded = true;
             break;
           } catch {
@@ -147,6 +162,11 @@ export function makeBroadcast(engine, stations, currentSelection) {
           } finally {
             clearTimeout(timer);
             if (fetching === request) fetching = null;
+          }
+        }
+        if (work === revision && !loaded && stations[id].local) {
+          for (const name of stations[id].local) {
+            try { const r = await fetch('radio/'+name+'.mp3'); if (!r.ok) continue; const buf = await context.decodeAudioData(await r.arrayBuffer()); if (work !== revision) break; start(buf,id,true); loaded = true; if (engine.onTrack) engine.onTrack({n:'离线备用节目', a:'网络不通 · 联网后自动播放原版老唱片'}); break } catch {}
           }
         }
         if (work === revision && !loaded) start(standby(id),id,true);
