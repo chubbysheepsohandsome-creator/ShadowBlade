@@ -236,8 +236,10 @@ function findRoute(x, z) { const c = P.mode === 'car' ? P.car : P; const s = nea
 let routeT = 0;
 
 // ---------- 雨 ----------
-const RAIN_N = 1400; const rg = new THREE.BufferGeometry(); const rp = new Float32Array(RAIN_N * 6); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3)); const rainMesh = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xaaccee, transparent: true, opacity: .5 })); rainMesh.frustumCulled = false; scene.add(rainMesh);
-for (let i = 0; i < RAIN_N; i++) { const x = rr(-60, 60), y = rr(0, 50), z = rr(-60, 60); rp.set([x, y, z, x, y - 1.2, z], i * 6) }
+// 雨丝：底端实、顶端渐隐（RGBA 顶点色），颜色随天光变化，带风斜度，长度随机；近处更密
+const RAIN_N = 1400, RAIN_R = 42, RAIN_WX = -.32, RAIN_WZ = -.14; const rg = new THREE.BufferGeometry(); const rp = new Float32Array(RAIN_N * 6), rLen = new Float32Array(RAIN_N), rcol = new Float32Array(RAIN_N * 8); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3)); rg.setAttribute('color', new THREE.BufferAttribute(rcol, 4));
+const rainMesh = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xc8d4e0, vertexColors: true, transparent: true, opacity: .55, depthWrite: false, fog: true })); rainMesh.frustumCulled = false; scene.add(rainMesh);
+for (let i = 0; i < RAIN_N; i++) { const x = rr(-RAIN_R, RAIN_R), y = rr(0, 50), z = rr(-RAIN_R, RAIN_R), L = rLen[i] = rr(.9, 2.1), a = rr(.45, 1); rp.set([x, y, z, x - RAIN_WX * L, y + L, z - RAIN_WZ * L], i * 6); rcol.set([1, 1, 1, a, 1, 1, 1, 0], i * 8) }
 
 // ---------- 昼夜 ----------
 const C = (h) => new THREE.Color(h);
@@ -249,7 +251,7 @@ function lighting() { const h = tod(); const day = clamp(Math.sin((h - 6) / 12 *
   if (W.ROADMAT) W.ROADMAT.roughness = .9 - ndWet.value * .62;
   if (SV.set.q && (envT < 0 || (performance.now() - envT > 150000) || Math.floor(time / 60) !== envHour && performance.now() - envT > 20000 || envRain !== raining || (envPos && Math.hypot(camera.position.x - envPos.x, camera.position.z - envPos.z) > 700))) refreshEnv();
   SU.sunPosition.value.copy(sunDir.clone().multiplyScalar(1).setY(Math.max(-.2, sunDir.y))); SU.turbidity.value = raining ? 18 : 6; SU.rayleigh.value = raining ? .6 : 1.6 + dusk; skyMesh.visible = day > .02 || dusk > .05; scene.background = skyMesh.visible ? null : sky; renderer.toneMappingExposure = .78 + day * .3 + dusk * .15;
-  U.night.value = clamp(1 - day * 1.6, 0, 1); setNight(U.night.value); scene.environmentIntensity = .12 + day * .75; if (raining) skyMesh.material.uniforms.mieCoefficient.value = .02; stars.material.opacity = clamp(1 - day * 2, 0, 1) * (raining ? .2 : 1); return day }
+  U.night.value = clamp(1 - day * 1.6, 0, 1); setNight(U.night.value); scene.environmentIntensity = .12 + day * .75; if (raining) skyMesh.material.uniforms.mieCoefficient.value = .02; stars.material.opacity = clamp(1 - day * 2, 0, 1) * (raining ? .2 : 1); if (raining) { rainMesh.material.color.copy(C(0x8d99a6).lerp(C(0xd2dce6), day)); rainMesh.material.opacity = .46 + day * .14 } return day }
 
 // ---------- 相机 ----------
 const camPos = new THREE.Vector3(0, 30, 50), camLook = new THREE.Vector3(); let camYaw = 0;
@@ -313,7 +315,7 @@ function frame(now) { requestAnimationFrame(frame); const cap = SV.set.fps || (m
   IN.dt = dt; IN_DT.v = dt; ndWet.value += ((raining ? 1 : 0) - ndWet.value) * .04; clock.t += dt; time += dt / 20 * 60 / 60 * 3; U.time.value = clock.t; const inp = input();
   // 天气
   rainT -= dt; if (rainT <= 0) { rainT = rr(60, 160); raining = !raining && rnd() < .4 ? 1 : 0; if (raining) toast('🌧️ 午后雷阵雨来了') }
-  rainMesh.visible = raining > 0; if (raining) { const c = camera.position; for (let i = 0; i < RAIN_N; i++) { let y = rp[i * 6 + 1] - 60 * dt; let x = rp[i * 6], z = rp[i * 6 + 2]; if (y < c.y - 20 || Math.abs(x - c.x) > 60 || Math.abs(z - c.z) > 60) { x = c.x + rr(-60, 60); z = c.z + rr(-60, 60); y = c.y + rr(10, 40) } rp[i * 6] = x; rp[i * 6 + 1] = y; rp[i * 6 + 2] = z; rp[i * 6 + 3] = x - .2; rp[i * 6 + 4] = y - 1.5; rp[i * 6 + 5] = z } rg.attributes.position.needsUpdate = true; if (rnd() < dt * .05) { shake = .3; AU.hiss(2, 300, .5); flashT = .2 } }
+  rainMesh.visible = raining > 0; if (raining) { const c = camera.position; for (let i = 0; i < RAIN_N; i++) { const L = rLen[i], v = 40 + L * 12; let y = rp[i * 6 + 1] - v * dt; let x = rp[i * 6] + RAIN_WX * v * dt, z = rp[i * 6 + 2] + RAIN_WZ * v * dt; if (y < c.y - 20 || Math.abs(x - c.x) > RAIN_R || Math.abs(z - c.z) > RAIN_R) { x = c.x + rr(-RAIN_R, RAIN_R); z = c.z + rr(-RAIN_R, RAIN_R); y = c.y + rr(8, 34) } rp[i * 6] = x; rp[i * 6 + 1] = y; rp[i * 6 + 2] = z; rp[i * 6 + 3] = x - RAIN_WX * L; rp[i * 6 + 4] = y + L; rp[i * 6 + 5] = z - RAIN_WZ * L } rg.attributes.position.needsUpdate = true; if (rnd() < dt * .05) { shake = .3; AU.hiss(2, 300, .5); flashT = .2 } }
   const day = lighting();
   // 玩家
   let skid = 0, load = 0, rpm = 0;
