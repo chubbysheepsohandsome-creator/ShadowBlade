@@ -3,6 +3,8 @@ on:
   push:
     paths: ['brisbane-src/src/main.js', 'brisbane-src/tools/fetch_radio.py', '.github/workflows/fetch-radio.yml']
   workflow_dispatch:
+  schedule:
+    - cron: '23 15 * * *'
 permissions:
   contents: write
 concurrency: { group: fetch-radio, cancel-in-progress: false }
