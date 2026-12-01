@@ -1,3 +1,4 @@
 # Autopilot log
 
 - 2026-12-01 23:xx (set up manually) v15: fixed cars passing through buildings (stricter road-overlap check for buildings + removed skipped buildings from the collision grid), fixed pedestrian footpaths crossing buildings. Baseline triangles/calls: the first autopilot run records them.
+- 2026-12-01 23:20 (hour 23 · textures) v16: bare ground (road verges, plazas, empty lots) lost its blocky 0.5 m pixel-checker noise; now uses two-scale gravel grain + soft low-frequency stains and faint weed-green patches (ground shader in world.js, grass areas unchanged). First autopilot baseline at spawn: 432 calls / 755,287 tris (unchanged by this change). t14: 0 anomalies, 0 pops (baseline also 0). t2/t20/t22 no pageerror (t2 console 404s = sw.js/radio not in dist on local server, expected). mob OK. Note: build has 2 harmless esbuild duplicate-key warnings (main.js gas / __G.police) — candidate cleanup for a 05:00 run.
