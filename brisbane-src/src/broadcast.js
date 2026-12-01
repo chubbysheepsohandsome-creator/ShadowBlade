@@ -94,7 +94,7 @@ export function makeBroadcast(engine, stations, currentSelection) {
   function standby(id) {
     const waltz = id === 4;
     const beats = waltz ? 3 : 4;
-    const bpm = [0,126,98,145,104][id];
+    const bpm = [0,126,98,145,104,112][id] || 110;
     const unit = 60 / bpm, rate = 11025;
     const sampleCount = Math.round(unit * beats * 4 * rate);
     const buffer = context.createBuffer(1, sampleCount, rate);
@@ -104,7 +104,7 @@ export function makeBroadcast(engine, stations, currentSelection) {
     for (let bar = 0; bar < 4; bar++) {
       for (let step = 0; step < beats; step++) {
         const beat = bar * beats + step;
-        const root = [0,55,58,53,57][id] + chordRoots[bar];
+        const root = ([0,55,58,53,57,55][id] || 55) + chordRoots[bar];
         const bass = root - (step % 2 ? 5 : 12);
         playNote(beat, bass, waltz ? 0.7 : 0.82, 0.22, 0.15);
         playNote(beat + (waltz ? 0 : 0.08), root+12+line[bar][step], 0.68, 0.16, id === 1 ? 0.6 : 0.22);
