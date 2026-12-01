@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="布里斯班夜驰">
+<meta name="theme-color" content="#0b1026"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.json">
+<title>布里斯班 · 夜驰</title>
+<style>
+:root{--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right);--st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom)}
+body.rot{--sl:env(safe-area-inset-top);--sr:env(safe-area-inset-bottom);--st:env(safe-area-inset-right);--sb:env(safe-area-inset-left)}
+#app{position:fixed;left:0;top:0;width:100%;height:100%;transform-origin:0 0;overflow:hidden}
+@media (max-height:430px){#help .box{font-size:12.5px;line-height:1.6}#help h2{font-size:18px}.ov{gap:4px}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif;touch-action:none;overscroll-behavior:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hide{display:none!important}
+#hud{position:fixed;top:max(10px,var(--st));left:max(12px,var(--sl));display:flex;flex-direction:column;gap:4px;pointer-events:none;text-shadow:0 2px 4px #000}
+#cash{font-size:22px;font-weight:800;color:#86efac}#clock{font-size:13px;color:#e5e7eb}
+#stars i{font-style:normal;font-size:18px;color:rgba(255,255,255,.25);margin-right:1px}#stars i.on{color:#fde047;text-shadow:0 0 8px #f59e0b;animation:st .5s infinite alternate}@keyframes st{to{transform:scale(1.15)}}
+#mini{position:fixed;top:max(8px,var(--st));right:max(10px,var(--sr));width:120px;height:120px;border-radius:50%;box-shadow:0 0 12px rgba(0,0,0,.6)}
+#topBtns{position:fixed;top:max(132px,calc(var(--st) + 128px));right:max(10px,var(--sr));display:flex;gap:6px}
+.sb{width:38px;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(15,23,42,.6);color:#fff;font-size:17px;display:flex;align-items:center;justify-content:center;padding:0}
+#district{position:fixed;top:max(14px,var(--st));left:50%;transform:translateX(-50%);font-size:15px;font-weight:700;letter-spacing:2px;opacity:0;text-shadow:0 2px 6px #000;pointer-events:none;white-space:nowrap}
+#district.on{animation:dn 3.5s}@keyframes dn{0%{opacity:0;transform:translate(-50%,-8px)}15%,75%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+#mtext{position:fixed;top:max(44px,calc(var(--st) + 38px));left:50%;transform:translateX(-50%);background:rgba(15,23,42,.72);padding:6px 14px;border-radius:16px;font-size:13px;white-space:nowrap;pointer-events:none;border:1px solid rgba(255,255,255,.15)}
+#spdBox{position:fixed;bottom:max(14px,var(--sb));left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;text-shadow:0 2px 6px #000}
+#street{font-size:12px;font-weight:700;color:#fff;background:#0b6b3a;border:1.5px solid #fff;border-radius:4px;padding:1px 8px;display:inline-block;margin-bottom:2px}#street:empty{display:none}#spd{font-size:30px;font-weight:900;font-variant-numeric:tabular-nums}#spd small{font-size:11px;margin-left:3px;color:#cbd5e1}
+#dmgBar{width:90px;height:4px;background:rgba(255,255,255,.2);border-radius:2px;margin:2px auto 0}#dmg{height:100%;background:#86efac;border-radius:2px}
+#toast{position:fixed;top:30%;left:50%;transform:translate(-50%,-10px);background:rgba(15,23,42,.85);padding:8px 16px;border-radius:18px;font-size:14px;opacity:0;transition:.3s;pointer-events:none;white-space:nowrap;max-width:90vw}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#big{position:fixed;top:18%;left:0;right:0;text-align:center;pointer-events:none;opacity:0}#big b{display:block;font-size:40px;font-weight:900;text-shadow:0 3px 12px #000,0 0 30px rgba(0,0,0,.6)}#big small{font-size:15px;text-shadow:0 2px 6px #000}
+#big.on{animation:bg 2.6s}@keyframes bg{0%{opacity:0;transform:scale(1.5)}12%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0}}
+#mpops{position:fixed;top:max(64px,calc(var(--st) + 60px));left:max(12px,var(--sl));pointer-events:none}.mpop{font-weight:800;font-size:15px;animation:mp 1.8s forwards;text-shadow:0 2px 4px #000}.mpop.g{color:#86efac}.mpop.r{color:#fca5a5}@keyframes mp{to{transform:translateY(-30px);opacity:0}}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
+/* 操作 */
+#bL,#bR{width:84px;height:84px;bottom:max(18px,var(--sb));font-size:30px}#bL{left:max(16px,var(--sl))}#bR{left:max(116px,calc(var(--sl) + 100px))}
+body:not([data-scheme=btn]) #steerBtns{display:none}body[data-scheme=btn].car #stick,body[data-scheme=btn].car #sbase,body[data-scheme=tilt].car #stick,body[data-scheme=tilt].car #sbase{display:none}
+body[data-auto="1"] #bGas{display:none}
+#stick{position:fixed;left:0;bottom:0;width:42%;height:62%}
+#sbase{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);opacity:.5;left:max(110px,calc(var(--sl) + 90px));top:calc(100% - max(100px,calc(var(--sb) + 90px)));pointer-events:none}
+#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.55)}
+.cb{position:fixed;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(15,23,42,.55);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:14px;padding:0}
+.cb.on{background:rgba(255,255,255,.35);transform:scale(.94)}
+#bGas{width:86px;height:86px;right:max(18px,var(--sr));bottom:max(20px,var(--sb));border-color:#86efac;color:#86efac;font-size:16px}
+#bBrake{width:66px;height:66px;right:max(118px,calc(var(--sr) + 100px));bottom:max(14px,var(--sb));border-color:#fca5a5;color:#fca5a5}
+#bHand{width:58px;height:58px;right:max(112px,calc(var(--sr) + 94px));bottom:max(96px,calc(var(--sb) + 84px));font-size:12px}
+#bEnter{width:58px;height:58px;right:max(28px,calc(var(--sr) + 10px));bottom:max(122px,calc(var(--sb) + 110px));font-size:13px;border-color:#93c5fd;color:#93c5fd}
+#bEnter.pulse{animation:pl .8s infinite alternate}@keyframes pl{to{box-shadow:0 0 18px #60a5fa;background:rgba(96,165,250,.4)}}
+#bHorn{width:44px;height:44px;right:max(186px,calc(var(--sr) + 168px));bottom:max(90px,calc(var(--sb) + 78px));font-size:18px}
+#job{position:fixed;left:50%;bottom:max(90px,calc(var(--sb) + 80px));transform:translateX(-50%);background:rgba(15,23,42,.9);border:1px solid rgba(253,224,71,.6);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:4px;align-items:center;width:min(360px,60vw);text-align:center}
+#job small{color:#cbd5e1;font-size:12px}
+#propBox{position:fixed;left:50%;top:max(70px,calc(var(--st) + 60px));transform:translateX(-50%);background:rgba(8,47,73,.9);border:1px solid rgba(34,211,238,.6);border-radius:12px;padding:9px 14px;display:flex;flex-direction:column;gap:4px;align-items:center;width:min(340px,58vw);text-align:center;z-index:6}#propBox small{color:#cbd5e1;font-size:12px}#propBox button{padding:6px 16px;border-radius:8px;border:0;background:#22d3ee;color:#082f49;font-weight:700}#propBox.hide{display:none}#job button,#panel button,.ov button{background:#fde047;color:#111;border:0;border-radius:8px;padding:8px 18px;font-weight:800;font-size:14px}
+#mQuit{position:fixed;top:max(76px,calc(var(--st) + 70px));left:50%;transform:translateX(-50%);background:rgba(127,29,29,.7);color:#fff;border:0;border-radius:10px;font-size:11px;padding:3px 10px;display:none}
+.ov,#panel{position:fixed;inset:0;background:rgba(5,8,18,.92);display:flex;flex-direction:column;padding:max(12px,var(--st)) max(16px,var(--sr)) max(12px,var(--sb)) max(16px,var(--sl));gap:8px;overflow:auto}
+#mapc{flex:1;width:100%;border-radius:10px;min-height:0}.mrow{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:13px}
+.ph{display:flex;justify-content:space-between;align-items:center;font-size:18px;gap:10px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px}.card.sel{border-color:#fde047}.card small{color:#94a3b8;font-size:11px}.card button:disabled{opacity:.5}
+.paints{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}.paints i{width:28px;height:28px;border-radius:50%;border:2px solid #333}.paints i.on{border-color:#fff}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:8px}.menu button{padding:12px!important}.stats{color:#94a3b8;font-size:12px;line-height:1.8}
+#dlg{position:fixed;left:50%;transform:translateX(-50%);bottom:max(110px,calc(var(--sb) + 100px));width:min(620px,70vw);background:rgba(10,14,28,.92);border:1px solid rgba(253,224,71,.5);border-radius:12px;padding:10px 16px;z-index:20}#dlg b{color:#fde047}#dlg p{margin:4px 0;font-size:15px;line-height:1.6}#dlg small{color:#94a3b8;float:right}
+#help .box{max-width:640px;margin:auto;line-height:1.8;font-size:14px}#help h2{margin:0 0 6px;color:#fde047}
+#loading{position:fixed;inset:0;background:#0b1026;display:flex;align-items:center;justify-content:center;font-size:18px;letter-spacing:4px}
+#rot{position:fixed;inset:0;background:#0b1026;display:none;align-items:center;justify-content:center;font-size:18px;z-index:99;text-align:center;padding:20px}
+
+#journey{z-index:110;display:grid;place-items:center;background:#0d1d22b8}#journey.hide{display:none}
+#journey article{width:min(540px,88%);max-height:87%;overflow:auto;touch-action:pan-y;background:#12282c;border:1px solid #64938c;border-radius:14px;padding:16px 20px;color:#f7f4df;text-align:left}
+#journey h2{font-size:25px;margin:5px 0 12px}#journey small{color:#b5d7bd;letter-spacing:.13em;font:11px monospace}
+#journey button,#tourBtn,.pack button{color:#f7f4df;background:#25423e;border:1px solid #71938a;border-radius:8px;padding:7px 10px;min-height:34px}#tripExit{float:right}
+#tripList button{display:block;text-align:left;width:100%;margin:6px 0}#tripList strong,#tripList span{display:block}#tripList span{font-size:12px;color:#c6d5c8;margin-top:3px}
+.pack{border-top:1px solid #68817b66;padding:9px 0 5px;color:#dbedda;font-size:13px}.pack p,#tripNote{font-size:13px;line-height:1.45;margin:4px 0}.cached [data-offline]{color:#bfe997}
+#help .box{overflow:auto;max-height:89%;touch-action:pan-y}#map>.mrow{flex-wrap:wrap;gap:4px}
+#bFire{width:76px;height:76px;right:calc(var(--sr) + 22px);bottom:calc(var(--sb) + 22px);border-color:#f87171;color:#fecaca;font-size:15px}
+body.car #bFire{right:calc(var(--sr) + 236px);bottom:calc(var(--sb) + 16px);width:62px;height:62px;font-size:13px}
+#bGun{width:auto;min-width:64px;height:38px;border-radius:19px;padding:0 10px;right:calc(var(--sr) + 108px);bottom:calc(var(--sb) + 30px);font-size:13px}
+body.car #bGun{right:calc(var(--sr) + 232px);bottom:calc(var(--sb) + 88px)}
+#hpBar{position:fixed;left:calc(var(--sl) + 14px);top:calc(var(--st) + 86px);width:120px;height:7px;background:rgba(0,0,0,.45);border-radius:4px;overflow:hidden;transition:opacity .3s;z-index:5}#hpBar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ef4444,#22c55e)}
+#hurt{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 90px 30px rgba(220,20,20,.0);z-index:4}#hurt.on{animation:hurtA .5s}@keyframes hurtA{0%{box-shadow:inset 0 0 90px 30px rgba(220,20,20,.65)}100%{box-shadow:inset 0 0 90px 30px rgba(220,20,20,0)}}
+</style></head><body>
+<div id="app"><canvas id="cv"></canvas>
+<div id="hud"><div id="cash">$0</div><div id="stars"></div><div id="clock">09:00</div></div>
+<div id="mpops"></div>
+<canvas id="mini" width="240" height="240"></canvas>
+<div id="topBtns"><button class="sb" id="bMap">🗺️</button><button class="sb" id="bCam">🎥</button><button class="sb" id="bRadio">📻</button><button class="sb" id="bMenu">⏸</button></div>
+<div id="district"></div><div id="mtext" style="display:none"></div><button id="mQuit">放弃任务</button>
+<div id="spdBox"><div id="street"></div><div id="spd">0</div><div id="dmgBar"><div id="dmg"></div></div></div>
+<div id="stick"></div><div id="sbase"><div id="knob"></div></div>
+<div id="steerBtns"><button class="cb" id="bL">◀</button><button class="cb" id="bR">▶</button></div>
+<div id="ctlCar"><button class="cb" id="bGas">油门</button><button class="cb" id="bBrake">刹车<br>倒车</button><button class="cb" id="bHand">手刹<br>漂移</button><button class="cb" id="bHorn">📯</button></div>
+<button class="cb" id="bEnter">下车</button><button class="cb" id="bFire">开火</button><button class="cb" id="bGun">🔫</button><div id="hpBar"><i id="hpI"></i></div><div id="hurt"></div><div id="propBox" class="hide"></div>
+<div id="job" class="hide"></div>
+<div id="dlg" class="hide"></div><div id="toast"></div><div id="big"></div><div id="flash"></div>
+<div id="map" class="ov hide"><div class="mrow"><b>🗺️ 布里斯班地图 · 拖动/双指缩放，点一下设导航</b><span><button id="tourBtn">巡游</button> <button id="mapZi">＋</button> <button id="mapZo">－</button> <button id="mapClr">清除导航</button> <button id="mapX">关闭</button></span></div><canvas id="mapc"></canvas><div class="mrow" id="mapInfo"></div></div>
+<div id="panel" class="hide"></div>
+<div id="journey" class="ov hide"><article><button id="tripExit">返回</button><small>BRISBANE / SCENIC DRIVES</small><h2>河城巡游</h2><div id="tripList"></div><p id="tripNote"></p><div class="pack"><span data-offline>正在检查离线包…</span><p>iPhone 在 Safari 分享菜单中添加到主屏幕。保持联网，从图标打开一次，看到“离线包已就绪”后即可断网。</p></div></article></div><div id="help" class="ov hide"><div class="box"><h2>布里斯班 · 夜驰</h2>
+<b>开车</b>：左下 ◀ ▶ 转向（设置里可改成摇杆或重力感应）；右下「油门」「刹车/倒车」，「手刹」可以漂移。竖着拿手机也能玩，画面会自动横过来。<br>
+<b>步行</b>：「下车」后用左摇杆走路，推到底会跑；靠近车按「上车」，路边停着的车也能借走（会有一点通缉）。<br>
+<b>工作</b>：地图上的光圈 —— 🚕 出租车、🍔 外卖、🏁 赛车（三条赛道）、🔧 车行（买车、喷漆、修车）。<br>
+<b>警察</b>：闯红灯、撞车、撞行人都会加通缉星。甩开警车一段时间就会解除；车速太慢被警车围住就会被逮捕罚款。<br>
+<b>收集</b>：城里藏着 20 只考拉 🐨，还有 16 个真实地标等你打卡。<br>
+<b>地图</b>：真实布里斯班街道和楼房（数据 © OpenStreetMap 贡献者，ODbL）。左下角绿色路牌显示你所在的街道。<br>
+<b>路人</b>：下车走近路人会出现 💬，点它可以聊天、问路、帮忙跑腿赚钱，有人还会告诉你考拉在哪。<br>
+<b>电台</b>：开车时点 📻 换台——4BC 热爵士、4QG 留声机老唱片（含 1910 年代真实爱迪生蜡筒录音）、2UE 摇摆舞厅、3AW 华尔兹之夜。下车会自动暂停。<br>
+<b>抢车 & 枪</b>：走近路上任何车按「上车」就能抢（司机会跑掉，会被通缉），连警车、公交、救护车都能开。右下「开火」自动瞄准，「🔫」切换武器；福地谷枪械店买枪和子弹。3 星以上警察会开枪，血量见左上红绿条。<br>
+<b>警察升级</b>：3 星起会设路障，4 星出动直升机（晚上有探照灯）。去紫色光圈的喷漆房换颜色可以清掉通缉。<br>
+<b>房产</b>：青色光圈的房子可以买下，每天自动收租，走到自己的房子会存档。<br>
+<b>街头事件</b>：随机出现运钞车（打坏抢钱，会被通缉）或在逃劫匪车（撞停领赏）。<br>
+<b>回收订单</b>：码头附近的绿色光圈接单，找到指定豪车开回码头仓库。<br>
+<b>其他</b>：测速相机超过 110 km/h 会开罚单；掉进布里斯班河会被拖回岸边。昼夜和天气会变化，夜里车灯会自动打开。<br><br>
+<div class="pack"><b data-offline>检查离线包…</b><p>iPhone 请添加到主屏幕，从新图标打开并等到“离线包已就绪”。</p></div><button id="helpX">开车出发！</button></div></div>
+<div id="loading">正在生成布里斯班…</div></div>
+<script>
+window.ROT=false;
+function fitApp(){const p=innerHeight>innerWidth*1.1;ROT=p;const a=document.getElementById('app');document.body.classList.toggle('rot',p);
+if(p){a.style.width=innerHeight+'px';a.style.height=innerWidth+'px';a.style.transform='translateX('+innerWidth+'px) rotate(90deg)'}else{a.style.width='100%';a.style.height='100%';a.style.transform=''}}
+window.VW=()=>ROT?innerHeight:innerWidth;window.VH=()=>ROT?innerWidth:innerHeight;
+window.LP=e=>ROT?[e.clientY,innerWidth-e.clientX]:[e.clientX,e.clientY];
+fitApp();addEventListener('resize',fitApp);addEventListener('orientationchange',()=>setTimeout(()=>{fitApp();dispatchEvent(new Event('resize'))},200));
+</script>
+<script>
+(function(){function set(t,ok){document.querySelectorAll('[data-offline]').forEach(n=>n.textContent=t);document.body.classList.toggle('cached',!!ok)}
+async function check(){try{if(!('caches' in window)||!navigator.serviceWorker){set('当前浏览器不支持离线');return}const ks=await caches.keys();const k=ks.find(x=>x.startsWith('brisbane3d-'));if(!k){set('离线包下载中…（保持联网）');return}const c=await caches.open(k);const r=await c.keys();const radio=r.filter(q=>q.url.includes('/radio/')).length;const page=r.some(q=>/index\.html$|\/$/.test(q.url));if(page&&radio>=13)set('离线包已就绪 · 含 '+radio+' 首电台音乐',1);else set('离线包下载中… '+(radio+(page?1:0))+'/14')}catch(e){set('无法检查离线包')}}
+check();setInterval(check,5000)})();
+</script>
+<script>__GAME__</script>
+</body></html>

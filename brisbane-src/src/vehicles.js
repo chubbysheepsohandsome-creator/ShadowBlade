@@ -1,0 +1,143 @@
+import * as THREE from 'three';
+import { KIT, kitCar } from './assets.js';
+import { groundShadowTex } from './extras.js';
+import { box, cyl, merge, colorGeo, nodes, edges, CELL, HALF, ROADW, rnd, rr, pick, clamp, collideCircle, ground, onBridge, inRiver, inBuilding, N, edgeOf, roadAt, surfaceY, edgesNear } from './world.js';
+
+// ---------- 车型 ----------
+export const CARS = [
+  { id: 'hatch', n: '小钢炮 两厢', price: 0, max: 30, acc: 10, grip: 7, steer: 2.2, len: 4, w: 1.8, h: 1.5, cab: .55 },
+  { id: 'sedan', n: '家用轿车', price: 1500, max: 32, acc: 10.5, grip: 7.5, steer: 2.1, len: 4.6, w: 1.9, h: 1.45, cab: .5 },
+  { id: 'ute', n: '澳式皮卡 Ute', price: 3500, max: 33, acc: 11, grip: 7, steer: 2, len: 5, w: 2, h: 1.6, cab: .38, ute: 1 },
+  { id: 'taxi', n: '出租车', price: 2500, max: 32, acc: 10.5, grip: 7.5, steer: 2.1, len: 4.6, w: 1.9, h: 1.45, cab: .5, taxi: 1 },
+  { id: 'sport', n: '跑车 GT', price: 9000, max: 40, acc: 15, grip: 9, steer: 2.4, len: 4.4, w: 2, h: 1.2, cab: .45, low: 1 },
+  { id: 'super', n: '赛道超跑', price: 22000, max: 48, acc: 20, grip: 10, steer: 2.5, len: 4.6, w: 2.05, h: 1.1, cab: .42, low: 1 },
+  { id: 'police', n: '警车', price: -1, max: 40, acc: 15, grip: 9, steer: 2.3, len: 4.8, w: 1.95, h: 1.5, cab: .5, police: 1 },
+  { id: 'bus', n: '厢式货车', price: -1, max: 24, acc: 6, grip: 6, steer: 1.4, len: 12, w: 2.6, h: 3.2, cab: 1, bus: 1 },
+  { id: 'suv', n: 'SUV', price: 5000, max: 34, acc: 11, grip: 7.5, steer: 2, len: 4.8, w: 2, h: 1.7, cab: .5 },
+  { id: 'lux', n: '豪华 SUV', price: 12000, max: 38, acc: 14, grip: 8, steer: 2.1, len: 5, w: 2, h: 1.7, cab: .5 },
+  { id: 'ambulance', n: '救护车', price: -1, max: 30, acc: 9, grip: 7, steer: 1.8, len: 5.6, w: 2.2, h: 2.4, cab: .3 },
+  { id: 'van', n: '面包车', price: -1, max: 27, acc: 7.5, grip: 6.5, steer: 1.7, len: 5.6, w: 2.1, h: 2.4, cab: .3, van: 1 }];
+export const PAINTS = [0xc0392b, 0x2e86de, 0xf1c40f, 0x27ae60, 0xecf0f1, 0x2c3e50, 0x8e44ad, 0xe67e22, 0x16a085, 0x111111];
+
+const wheelGeo = (() => { const g = new THREE.CylinderGeometry(.38, .38, .3, 10); g.rotateZ(Math.PI / 2); return colorGeo(g.toNonIndexed(), 0x1a1a1a) })();
+const wheelMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+const bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+const lightMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+
+export function makeCar(type, color) {
+  const T = CARS.find(c => c.id === type) || CARS[0];
+  if (KIT.ok) { const k = kitCar(type, color, T.len * (T.bus ? .55 : 1)); if (k) { const g = k.group; const l = []; const L = T.len, W = T.w; for (const sx of [-1, 1]) { l.push(box(.4, .2, .06, sx * W * .3, .75, L / 2 - .02, 0xfff8dd)); l.push(box(.4, .18, .06, sx * W * .3, .8, -L / 2 + .02, 0xff2a2a)) } const lm = new THREE.Mesh(merge(l), lightMat); lm.visible = false; g.add(lm);
+    let siren = null; if (T.police) { siren = [new THREE.Mesh(new THREE.BoxGeometry(.45, .2, .25), new THREE.MeshBasicMaterial({ color: 0xff0000 })), new THREE.Mesh(new THREE.BoxGeometry(.45, .2, .25), new THREE.MeshBasicMaterial({ color: 0x0044ff }))]; siren[0].position.set(-.28, T.h + .25, 0); siren[1].position.set(.28, T.h + .25, 0); g.add(...siren) }
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.2, L * 1.05), new THREE.MeshBasicMaterial({ map: groundShadowTex(), color: 0xffffff, transparent: true, opacity: .58, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = .06; g.add(sh);
+    g.traverse(o => { if (o.isMesh && o !== sh) o.castShadow = true }); g.userData = { T, wheels: k.wheels, front: k.front, siren, lights: lm, kit: 1 }; return g } }
+  const g = new THREE.Group(); const L = T.len, W = T.w, H = T.h; const b = [], l = [];
+  const col = T.taxi ? 0xf5c518 : T.police ? 0xf4f4f4 : T.bus ? 0xf2c230 : color;
+  const lowH = T.low ? .5 : .65;
+  b.push(box(W, lowH, L, 0, .35 + lowH / 2, 0, col));
+  if (T.bus || T.van) { b.push(box(W, H - .9, L * (T.bus ? .98 : .62), 0, .9 + (H - .9) / 2, T.bus ? 0 : -L * .17, col)); b.push(box(W * 1.01, .7, L * (T.bus ? .9 : .3), 0, H - .55, T.bus ? 0 : L * .2, 0x223344)); if (T.van) b.push(box(W * .98, .8, L * .3, 0, 1.4, L * .33, 0x223344)) }
+  else { const cl = L * T.cab, cz = T.ute ? L * .12 : -L * .05; b.push(box(W * .86, H - .35 - lowH, cl, 0, .35 + lowH + (H - .35 - lowH) / 2, cz, 0x1f2a36)); b.push(box(W * .87, .08, cl * .9, 0, H + .02, cz, col)); if (T.ute) b.push(box(W * .96, .35, L * .38, 0, .35 + lowH + .17, -L * .3, 0x333333)) }
+  if (T.taxi) b.push(box(.8, .3, .4, 0, H + .25, -L * .05, 0x111111));
+  if (T.police) { b.push(box(W * 1.01, .3, L * .7, 0, .75, 0, 0x1e40af)); }
+  if (T.low) b.push(box(W * .9, .08, .5, 0, .95, -L / 2 + .2, 0x111111));
+  b.push(box(W * .99, .25, .2, 0, .5, L / 2 + .02, 0x222222), box(W * .99, .25, .2, 0, .5, -L / 2 - .02, 0x222222));
+  const body = new THREE.Mesh(merge(b), bodyMat); g.add(body);
+  for (const sx of [-1, 1]) { l.push(box(.45, .22, .08, sx * W * .32, .78, L / 2 + .06, 0xfff8dd)); l.push(box(.45, .2, .08, sx * W * .32, .78, -L / 2 - .06, 0xff2a2a)) }
+  const lm = new THREE.Mesh(merge(l), lightMat); g.add(lm);
+  const wheels = []; const wz = L / 2 - (T.bus ? 2 : .85); for (const sz of [1, -1]) for (const sx of [-1, 1]) { const w = new THREE.Mesh(wheelGeo, wheelMat); w.position.set(sx * (W / 2 - .05), .38, sz * wz); g.add(w); wheels.push(w) }
+  let siren = null; if (T.police) { siren = [new THREE.Mesh(new THREE.BoxGeometry(.5, .25, .3), new THREE.MeshBasicMaterial({ color: 0xff0000 })), new THREE.Mesh(new THREE.BoxGeometry(.5, .25, .3), new THREE.MeshBasicMaterial({ color: 0x0044ff }))]; siren[0].position.set(-.3, H + .15, -L * .05); siren[1].position.set(.3, H + .15, -L * .05); g.add(...siren) }
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.2, L * 1.1), new THREE.MeshBasicMaterial({ map: groundShadowTex(), color: 0xffffff, transparent: true, opacity: .58, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = .06; g.add(sh);
+  g.userData = { T, wheels, front: wheels.slice(0, 2), siren, body };
+  return g
+}
+
+// ---------- 车辆实体 ----------
+export class Vehicle {
+  constructor(scene, type, color, x, z, h = 0) { this.mesh = makeCar(type, color); scene.add(this.mesh); this.T = this.mesh.userData.T; this.type = type; this.color = color; this.x = x; this.z = z; this.y = 0; this.h = h; this.vx = 0; this.vz = 0; this.speed = 0; this.steer = 0; this.r = Math.max(this.T.w, this.T.len) * .5; this.dmg = 0; this.wheelRot = 0; this.skid = 0; this.place() }
+  get fwd() { return [Math.sin(this.h), Math.cos(this.h)] }
+  place() { const ty = surfaceY(this.x, this.z, this.y); this.y = ty >= this.y ? ty : Math.max(ty, this.y - .35); this.mesh.position.set(this.x, this.y, this.z); this.mesh.rotation.y = this.h; const ud = this.mesh.userData; this.wheelRot += this.speed * (IN_DT.v || 1 / 60) / .38; for (const w of ud.wheels) w.rotation.x = this.wheelRot; for (const w of ud.front) w.rotation.y = -this.steer * .45 * (ud.kit ? 1 : -1);
+    // 坡度
+    const [fx, fz] = this.fwd; const hf = surfaceY(this.x + fx * 2, this.z + fz * 2, this.y + .3), hb = surfaceY(this.x - fx * 2, this.z - fz * 2, this.y + .3); this.mesh.rotation.x = Math.abs(hf - hb) < 2 ? -Math.atan2(hf - hb, 4) : 0; this.mesh.rotation.order = 'YXZ' }
+  placeAt() { this.mesh.position.set(this.x, this.y, this.z); this.mesh.rotation.order = 'YXZ'; this.mesh.rotation.y = this.h; const ai = this.ai; this.mesh.rotation.x = ai ? -Math.atan2(ai.B.y - ai.A.y, Math.max(1, Math.hypot(ai.B.x - ai.A.x, ai.B.z - ai.A.z))) : 0; const ud = this.mesh.userData; this.wheelRot += this.speed * (IN_DT.v || 1 / 60) / .38; for (const w of ud.wheels) w.rotation.x = this.wheelRot; for (const w of ud.front) w.rotation.y = -this.steer * .45 * (ud.kit ? 1 : -1) }
+  // 玩家驾驶（街机物理）
+  drive(dt, inp, onRoad) { const T = this.T; const [fx, fz] = this.fwd; const rx = fz, rz = -fx;
+    let vf = this.vx * fx + this.vz * fz, vl = this.vx * rx + this.vz * rz;
+    const wet = inp.wet ? .70 : 1, max = T.max * (onRoad ? 1 : .6) * (1 - this.dmg * .3);
+    const gas = inp.gas || 0, brk = inp.brake || 0;
+    if (gas > 0) { if (vf < -.5) vf += 22 * gas * dt; else if (vf < max) vf += T.acc * gas * (1 - Math.max(0, vf) / max * .7) * dt }
+    if (brk > 0) { if (vf > .8) vf -= 24 * wet * brk * dt; else vf = Math.max(-max * .25, vf - 7 * brk * dt) }
+    if (!gas && !brk) vf -= Math.sign(vf) * Math.min(Math.abs(vf), (onRoad ? 2.2 : 5) * dt);
+    if (vf > max) vf -= (vf - max) * Math.min(1, dt * 2);
+    const slope = 0;
+    const want = inp.steer || 0; const rate = Math.abs(want) > Math.abs(this.steer) ? 5 : 8; this.steer += clamp(want - this.steer, -rate * dt, rate * dt);
+    const spd = Math.abs(vf); const low = clamp(spd / 5, 0, 1); const hi = 1 - .55 * clamp(spd / T.max, 0, 1);
+    const yaw = this.steer * T.steer * .95 * low * hi * Math.sign(vf || 1) * (inp.hand ? 1.45 : 1);
+    this.h -= yaw * dt;
+    // 车道辅助：没打方向时车头缓慢对齐道路方向（道路是正交网格）
+    if (inp.assist && Math.abs(want) < .05 && onRoad && onRoad.a != null && spd > 4 && !inp.hand) { const A = nodes[onRoad.a], B = nodes[onRoad.b]; const ang = Math.atan2(B.x - A.x, B.z - A.z); for (const tg of [ang, ang + Math.PI]) { const d = ((tg - this.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI; if (Math.abs(d) < .22) this.h += clamp(d, -1, 1) * Math.min(1, dt * 2.5) } }
+    const grip = (inp.hand ? 1.1 : T.grip * (onRoad ? 1 : .7)) * wet; { const yawStep = yaw * dt; vl += Math.sin(yawStep) * vf * (inp.hand ? .92 : onRoad ? (inp.wet ? .53 : .31) : .62) } this.skid = Math.abs(vl) > 3.5 ? Math.min(1, Math.abs(vl) / 10) : 0; vl *= Math.exp(-grip * dt); if (inp.hand) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 4 * dt);
+    const [nfx, nfz] = this.fwd; const nrx = nfz, nrz = -nfx; this.vx = nfx * vf + nrx * vl; this.vz = nfz * vf + nrz * vl; this.speed = vf;
+    this.x += this.vx * dt; this.z += this.vz * dt; return this.collide() }
+  collide() { const p = { x: this.x, z: this.z, y: this.y }; const hit = collideCircle(p, this.r * .8); if (hit) { this.x = p.x; this.z = p.z; const vn = this.vx * hit.nx + this.vz * hit.nz; if (vn < 0) { const imp = -vn; this.vx -= hit.nx * vn * 1.15; this.vz -= hit.nz * vn * 1.15; this.vx *= .85; this.vz *= .85; const [fx, fz] = this.fwd; this.speed = this.vx * fx + this.vz * fz; const tang = Math.abs(this.vx * hit.nz - this.vz * hit.nx); if (imp > 2 && tang > 2) { const ang = Math.atan2(this.vx, this.vz); let d = ((ang - this.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI; if (Math.abs(d) < 1.3) this.h += d * .35 } return imp } } return 0 }
+  remove(scene) { scene.remove(this.mesh) }
+  setPaint(c) { this.paint = c; this.mesh.traverse(o => { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const mt of ms) if (mt && mt.userData && mt.userData.paint) mt.userData.paint.set(c) }) }
+}
+
+export const IN_DT = { v: 1 / 60 };
+// ---------- 交通 AI ----------
+let _CE = null, _PE = null;
+export const carEdges = () => _CE || (_CE = edges.filter(e => e.car));
+function pedBlocked(e) { if (e._pb != null) return e._pb; const A = nodes[e.a], B = nodes[e.b], L = Math.hypot(B.x - A.x, B.z - A.z) || 1, nx = -(B.z - A.z) / L, nz = (B.x - A.x) / L; let bad = false; const st = Math.min(2, L / 3); for (let s = 0; s <= L + 1e-6 && !bad; s += st) { const t = s / L, cx = A.x + (B.x - A.x) * t, cz = A.z + (B.z - A.z) * t; let ok = false; for (const sd of [1, -1]) for (const o of (e.c >= 8 ? [0, 1] : [e.w / 2 + 1.6, e.w / 2 + .6, e.w / 2 - .8, 0])) if (!inBuilding(cx + nx * o * sd, cz + nz * o * sd)) ok = true; if (!ok) bad = true } return (e._pb = bad) }
+export const pedOK = e => e && e.c >= 2 && e.c !== 9 && e.c !== 10 && e.y < .5 && !pedBlocked(e);
+export const pedEdges = () => _PE || (_PE = edges.filter(e => pedOK(e) && nodes[e.a].y < .5 && nodes[e.b].y < .5));
+const wantSp = e => !e ? 12 : e.c <= 1 ? rr(19, 24) : e.c === 10 ? rr(13, 16) : e.c <= 3 ? rr(13, 16) : e.c === 4 ? rr(11, 14) : rr(8, 11);
+function pickTurn(P, Q, nb) { const h0 = Math.atan2(Q.x - P.x, Q.z - P.z); const sc = nb.map(n => { const d = Math.abs(((Math.atan2(n.x - Q.x, n.z - Q.z) - h0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI); return 1 / (.4 + d) }); let r = rnd() * sc.reduce((a, b) => a + b, 0); for (let i = 0; i < nb.length; i++) { r -= sc[i]; if (r <= 0) return nb[i] } return nb[0] }
+// 车道：沿边从 A→B，在行进方向左侧（澳洲靠左行驶）
+export function laneOff(A, B) { const e = edgeOf(A.id, B.id); if (!e) return 2; if (e.ow) { const l = Math.round(e.w / 3.4); return l <= 1 ? 0 : e.w / 2 - 1.8 } return Math.max(1.4, Math.min(e.w / 2 - 1.8, 5)) }
+export function sideOff(A, B) { const e = edgeOf(A.id, B.id); return e ? e.w / 2 + 1.6 : 5 }
+export function lanePos(A, B, t, off) { if (off == null) off = laneOff(A, B); const dx = B.x - A.x, dz = B.z - A.z, L = Math.hypot(dx, dz); const ux = dx / L, uz = dz / L; return [A.x + dx * t + uz * off, A.z + dz * t - ux * off, Math.atan2(ux, uz)] }
+export function lightGreen(n, A, time) { if (!n.light) return true; const cyc = (time + n.ph) % 16; const horiz = Math.abs(Math.cos(Math.atan2(n.x - A.x, n.z - A.z) - n.ax)) > .7071; if (cyc < 7) return horiz; if (cyc < 8) return false; if (cyc < 15) return !horiz; return false }
+export function lightState(n, time) { const cyc = (time + n.ph) % 16; return cyc < 7 ? 0 : cyc < 8 ? 1 : cyc < 15 ? 2 : 3 } // 0横绿 1全黄 2纵绿 3全红
+
+export class Traffic {
+  constructor(scene, n) { this.scene = scene; this.cars = []; for (let i = 0; i < n; i++)this.spawn() }
+  spawn(near) { near = near || null; const CE = carEdges(); const ok = CE.filter(e => !near || Math.hypot(nodes[e.a].x - near.x, nodes[e.a].z - near.z) < 450); const e = pick(ok.length ? ok : CE); const fw = e.ow || rnd() < .5; const A = nodes[fw ? e.a : e.b], B = nodes[fw ? e.b : e.a];
+    const r = rnd(); const type = r < .05 ? 'bus' : r < .13 ? 'taxi' : r < .21 ? 'van' : r < .29 ? 'ute' : r < .35 ? 'sport' : r < .45 ? 'suv' : r < .5 ? 'lux' : r < .52 ? 'super' : r < .55 ? 'ambulance' : pick(['hatch', 'sedan', 'sedan']);
+    const v = new Vehicle(this.scene, type, pick(PAINTS), 0, 0); v.ai = { A, B, t: rnd() * .8, sp: 0, want: wantSp(e), stop: 0, honk: 0 }; { const [x, z, h] = lanePos(A, B, v.ai.t); v.x = x; v.z = z; v.h = h; v.y = A.y + (B.y - A.y) * v.ai.t; v.placeAt() } this.cars.push(v); return v }
+  update(dt, time, player, others) {
+    for (const v of this.cars) { const a = v.ai; if (v.knock > 0) { v.knock -= dt; v.x += v.vx * dt; v.z += v.vz * dt; v.vx *= Math.pow(.2, dt); v.vz *= Math.pow(.2, dt); v.collide(); v.place(); if (v.knock <= 0) this.resnap(v); continue }
+      const L = Math.hypot(a.B.x - a.A.x, a.B.z - a.A.z); let target = a.want;
+      // 红灯
+      const distEnd = (1 - a.t) * L; if (a.B.light && !lightGreen(a.B, a.A, time) && distEnd < a.B.W / 2 + 10 && distEnd > a.B.W / 2 + 1) target = 0;
+      // 前车
+      for (const o of this.cars) { if (o === v) continue; const dx = o.x - v.x, dz = o.z - v.z; const [fx, fz] = v.fwd; const ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx); if (ahead > 0 && ahead < 11 && side < 2.5) target = Math.min(target, (ahead - 6) * 1.5) }
+      if (player) { const dx = player.x - v.x, dz = player.z - v.z; const [fx, fz] = v.fwd; const ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx); if (ahead > 0 && ahead < 12 && side < 3) { target = Math.min(target, (ahead - 6) * 1.3); if (ahead < 9) a.honk += dt } }
+      a.sp += clamp(Math.max(0, target) - a.sp, -14 * dt, 6 * dt); v.speed = a.sp; a.t += a.sp * dt / L;
+      if (a.t >= 1) { let nb = a.B.out.map(i => nodes[i]).filter(n => n !== a.A); if (!nb.length) nb = a.B.out.map(i => nodes[i]); if (!nb.length) nb = [a.A]; const L1 = a.t - 1; const nx = nb.length > 1 ? pickTurn(a.A, a.B, nb) : nb[0]; a.A = a.B; a.B = nx; a.t = L1 * L / Math.max(1, Math.hypot(nx.x - a.A.x, nx.z - a.A.z)); a.want = wantSp(edgeOf(a.A.id, a.B.id)) }
+      const [x, z, h] = lanePos(a.A, a.B, a.t); const dh = ((h - v.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI; const turn = Math.abs(dh) > .1;
+      v.x += (x - v.x) * Math.min(1, dt * (turn ? 3 : 8)); v.z += (z - v.z) * Math.min(1, dt * (turn ? 3 : 8)); v.h += dh * Math.min(1, dt * 4); v.steer = clamp(dh, -.6, .6); v.y = a.A.y + (a.B.y - a.A.y) * clamp(a.t, 0, 1); v.placeAt();
+      const [fx, fz] = v.fwd; v.vx = fx * a.sp; v.vz = fz * a.sp;
+      if (player) { const dx = v.x - player.x, dz = v.z - player.z, d = Math.hypot(dx, dz); if (d > 680 || (d > 360 && (dx * Math.sin(player.h || 0) + dz * Math.cos(player.h || 0)) / d < -.3)) this.respawnNear(v, player) } }
+  }
+  resnap(v) { let best = null, bd = 1e9; for (const e of edgesNear(v.x, v.z).concat(edgesNear(v.x + 24, v.z), edgesNear(v.x - 24, v.z), edgesNear(v.x, v.z + 24), edgesNear(v.x, v.z - 24))) { if (!e.car) continue; const A = nodes[e.a], B = nodes[e.b]; for (const [P, Q] of (e.ow ? [[A, B]] : [[A, B], [B, A]])) { const L = Math.hypot(Q.x - P.x, Q.z - P.z); const t = clamp(((v.x - P.x) * (Q.x - P.x) + (v.z - P.z) * (Q.z - P.z)) / (L * L), 0, 1); const [x, z, h] = lanePos(P, Q, t); const d = (x - v.x) ** 2 + (z - v.z) ** 2 + Math.abs(((h - v.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * 30; if (d < bd) { bd = d; best = { A: P, B: Q, t } } } } if (best) Object.assign(v.ai, best, { sp: 0 }); else this.respawnNear(v, v) }
+  respawnNear(v, p) { const fx = Math.sin(p.h || 0), fz = Math.cos(p.h || 0); const cand = carEdges().filter(e => { const dx = nodes[e.a].x - p.x, dz = nodes[e.a].z - p.z, d = Math.hypot(dx, dz); return d < 470 && (d > 330 || (d > 120 && (dx * fx + dz * fz) / d < -.35)) }); if (!cand.length) return; const e = pick(cand); const fw = e.ow || rnd() < .5; v.ai.want = wantSp(e); v.ai.A = nodes[fw ? e.a : e.b]; v.ai.B = nodes[fw ? e.b : e.a]; v.ai.t = rnd() * .7; v.ai.sp = v.ai.want * .7; const [x, z, h] = lanePos(v.ai.A, v.ai.B, v.ai.t); v.x = x; v.z = z; v.h = h; v.y = v.ai.A.y + (v.ai.B.y - v.ai.A.y) * v.ai.t; v.placeAt() }
+}
+
+// ---------- 行人 ----------
+function pedSpot(A, B, t, side) { const e = edgeOf(A.id, B.id), w = e ? e.w : 8; for (const o of (e && e.c >= 8 ? [.8, 0, -.8] : [w / 2 + 1.6, w / 2 + .6, w / 2 - .8, 0, -(w / 2 + 1.6)])) { const r = lanePos(A, B, t, side * o); if (!inBuilding(r[0], r[1]) && !inRiver(r[0], r[1])) return r } return lanePos(A, B, t, 0) }
+const pedBody = (shirt, skin, pants) => { const g = []; g.push(box(.5, .8, .3, 0, 1.15, 0, shirt), box(.32, .32, .32, 0, 1.75, 0, skin), box(.2, .75, .22, -.13, .38, 0, pants), box(.2, .75, .22, .13, .38, 0, pants), box(.14, .7, .16, -.34, 1.15, 0, shirt), box(.14, .7, .16, .34, 1.15, 0, shirt)); if (rnd() < .4) g.push(box(.36, .12, .36, 0, 1.95, 0, pick([0x222222, 0xc0392b, 0xf1c40f, 0xffffff]))); return merge(g) };
+export function makePerson(shirt = pick([0xe74c3c, 0x3498db, 0x2ecc71, 0xf39c12, 0x9b59b6, 0xecf0f1, 0x1abc9c, 0xe84393]), skin = pick([0xf1c27d, 0xe0ac69, 0x8d5524, 0xc68642, 0xffdbac]), pants = pick([0x2c3e50, 0x34495e, 0x7f8c8d, 0x1e3a5f, 0xd2b48c])) { const m = new THREE.Mesh(pedBody(shirt, skin, pants), bodyMat); const g = new THREE.Group(); g.add(m); return g }
+export class Peds {
+  constructor(scene, n) { this.scene = scene; this.list = []; for (let i = 0; i < n; i++)this.spawn() }
+  spawn(near) { const PE = pedEdges(); const ok = PE.filter(e => (!near || Math.hypot(nodes[e.a].x - near.x, nodes[e.a].z - near.z) < 350)); const e = pick(ok.length ? ok : PE); const A = nodes[e.a], B = nodes[e.b]; const p = { mesh: makePerson(), A, B, t: rnd(), side: rnd() < .5 ? 1 : -1, sp: rr(1.2, 1.9), st: 'walk', tt: 0, x: 0, z: 0, h: 0, ph: rnd() * 6 }; this.scene.add(p.mesh); this.list.push(p); this.pos(p); return p }
+  pos(p) { const [x, z, h] = pedSpot(p.A, p.B, p.t, p.side); p.x = x; p.z = z; p.h = h }
+  update(dt, cars, player, onHit) { for (const p of this.list) { const m = p.mesh; if (p.st === 'talk') { m.rotation.set(0, p.h, 0); m.children[0].position.y = 0; continue }
+      if (p.st === 'walk') { const L = Math.hypot(p.B.x - p.A.x, p.B.z - p.A.z); p.t += p.sp * dt / L; if (p.t >= 1) { const nb = p.B.edges.map(i => nodes[i]).filter(n => n !== p.A && pedOK(edgeOf(p.B.id, n.id))); p.A = p.B; p.B = nb.length ? pick(nb) : p.A; p.t = 0; if (p.A === p.B) p.B = nodes[p.A.edges[0]] } this.pos(p);
+        // 躲车
+        for (const c of cars) { if (!c || Math.abs(c.speed) < 4) continue; const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz); if (d < 2.2 && Math.abs(c.speed) > 5) { p.st = 'down'; p.tt = 3.5; p.vx = c.vx * .6 + dx / d * 4; p.vz = c.vz * .6 + dz / d * 4; p.vy = 6; p.y = 0; onHit && onHit(p, c); break } if (d < 9) { const [fx, fz] = c.fwd; if ((dx * fx + dz * fz) > 0 && Math.abs(dx * fz - dz * fx) < 3) { p.st = 'dodge'; p.tt = .6; const sd = (dx * fz - dz * fx) >= 0 ? 1 : -1; p.vx = fz * sd * 7; p.vz = -fx * sd * 7; p.vy = 4; p.y = 0 } } }
+        m.position.set(p.x, (p.A.y + (p.B.y - p.A.y) * p.t) + .2, p.z); m.rotation.set(0, p.h, 0); m.children[0].position.y = Math.abs(Math.sin(p.ph += dt * 8)) * .08 }
+      else { p.tt -= dt; p.x += p.vx * dt; p.z += p.vz * dt; p.vx *= Math.pow(.15, dt); p.vz *= Math.pow(.15, dt); p.vy -= 20 * dt; p.y = Math.max(0, p.y + p.vy * dt); const q = { x: p.x, z: p.z }; collideCircle(q, .4); p.x = q.x; p.z = q.z;
+        m.position.set(p.x, ground(p.x, p.z) + .2 + p.y, p.z); if (p.st === 'down') { m.rotation.x = Math.min(Math.PI / 2, m.rotation.x + dt * 8); if (p.tt < .8) m.rotation.x = Math.max(0, p.tt / .8 * Math.PI / 2) } else m.rotation.z = Math.sin(p.tt * 10) * .3;
+        if (p.tt <= 0) { m.rotation.set(0, p.h, 0); p.st = 'walk'; const [x, z] = lanePos(p.A, p.B, p.t, p.side * sideOff(p.A, p.B)); if (Math.hypot(x - p.x, z - p.z) > 6) { let bt = 0, bd = 1e9; for (let t = 0; t <= 1; t += .05) { const [xx, zz] = lanePos(p.A, p.B, t, p.side * sideOff(p.A, p.B)); const d = Math.hypot(xx - p.x, zz - p.z); if (d < bd) { bd = d; bt = t } } p.t = bt } } }
+      if (player && Math.hypot(player.x - p.x, player.z - p.z) > 340) { this.scene.remove(p.mesh); const np = this.spawnFar(player); Object.assign(p, np) } } }
+  spawnFar(pl) { const PE = pedEdges(); const fx = Math.sin(pl.h || 0), fz = Math.cos(pl.h || 0); const ok = PE.filter(e => { const dx = nodes[e.a].x - pl.x, dz = nodes[e.a].z - pl.z, d = Math.hypot(dx, dz); return d < 320 && (d > 230 || (d > 70 && (dx * fx + dz * fz) / d < -.4)) }); const e = pick(ok.length ? ok : PE); const A = nodes[e.a], B = nodes[e.b]; const p = { mesh: makePerson(), A, B, t: rnd(), side: rnd() < .5 ? 1 : -1, sp: rr(1.2, 1.9), st: 'walk', tt: 0, ph: 0 }; this.scene.add(p.mesh); const [x, z, h] = pedSpot(A, B, p.t, p.side); p.x = x; p.z = z; p.h = h; return p }
+}

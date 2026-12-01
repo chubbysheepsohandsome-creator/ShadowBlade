@@ -1,0 +1,61 @@
+// 布里斯班地标精模 + 街道家具 + 路面湿润/河面反光（来自交接包，改写为可读源码）
+import * as THREE from 'three';
+import { originalScenery } from './scenery.js';
+
+export const ndWet = { value: 0 };
+let ART = null;
+export function art() {
+  if (!ART) ART = originalScenery({
+    MeshLambertMaterial: THREE.MeshLambertMaterial, Vector3: THREE.Vector3, Color: THREE.Color, Quaternion: THREE.Quaternion, Euler: THREE.Euler,
+    BoxGeometry: THREE.BoxGeometry, CylinderGeometry: THREE.CylinderGeometry, IcosahedronGeometry: THREE.IcosahedronGeometry, Matrix4: THREE.Matrix4,
+    BufferGeometry: THREE.BufferGeometry, Float32BufferAttribute: THREE.Float32BufferAttribute, Mesh: THREE.Mesh,
+    Uint16BufferAttribute: class extends THREE.BufferAttribute { constructor(array, size, normalized) { super(new Uint16Array(array), size, normalized) } }
+  });
+  return ART;
+}
+
+// 摩天轮：42 个吊舱（实例化），夜间舱底亮灯
+export function ndWheel(scene, x, z) {
+  const A = art(); const root = new THREE.Group(); root.position.set(x, 0, z); root.rotation.y = .5;
+  const metal = 0xebe6da, trim = 0xb5c2c0, r = 27, cy = 32; const ring = (a, rad, depth) => [Math.sin(a) * rad, -Math.cos(a) * rad, depth];
+  const rim = A.model('wheel-rim', b => { for (let i = 0; i < 42; i++) { const a = i * 2 * Math.PI / 42, next = (i + 1) * 2 * Math.PI / 42; for (const sign of [-1, 1]) { const side = 1.3 * sign; b.bar(ring(a, r, side), ring(next, r, side), .23, .25, metal); b.bar(ring(a, r - 1.5, side), ring(next, r - 1.5, side), .13, .13, trim); b.bar(ring(a, r - 1.5, side), ring(next, r, side), .13, .13, trim); if (i % 2 === 0) b.bar([0, 0, sign * .72], ring(a, r, side), .11, .12, metal) } b.bar(ring(a, r, -1.3), ring(a, r, 1.3), .17, .18, trim) } });
+  rim.position.y = cy;
+  const base = A.model('wheel-footings', b => { b.box([0, .27, 0], [25, .54, 16], 0xac9f93); for (const side of [-1, 1]) { for (const end of [-1, 1]) { b.bar([end * 9, .55, side * 7], [0, cy, side * 2], .84, .91, metal); b.box([end * 9, .91, side * 7], [2.2, 1.2, 1.8], 0xcfc6b4) } b.bar([-7, 8, side * 5.8], [7, 8, side * 5.8], .33, .35, trim); b.tube([0, cy, side * 1.2], [0, cy, side * 2.2], 1.32, 1.32, metal, 12) } });
+  const pod = A.model('wheel-cabin', b => { b.bar([0, 0, 0], [0, -.66, 0], .14, .14, trim); b.box([0, -.68, 0], [1.65, .17, 2.02], metal); b.box([0, -1.22, 0], [1.46, .93, 1.84], 0x435b6b); b.box([0, -1.75, 0], [1.58, .25, 1.93], metal); for (const side of [-1, 1]) { b.box([0, -1.20, side * .93], [.062, .98, .06], metal); b.box([0, -1.43, side * .94], [1.47, .043, .042], trim) } });
+  const cabins = new THREE.InstancedMesh(pod.geometry, pod.material, 42); const glow = new THREE.InstancedMesh(new THREE.BoxGeometry(1.42, .081, 1.89), new THREE.MeshBasicMaterial({ color: 0xffc592 }), 42); const m = new THREE.Matrix4();
+  for (const o of [cabins, glow]) { o.setMatrixAt(0, m.makeTranslation(0, cy, 0)); o.computeBoundingSphere(); o.boundingSphere.center.set(0, cy, 0); o.boundingSphere.radius = r + 4 }
+  root.add(rim, base, cabins, glow); scene.add(root);
+  const wheel = { mesh: rim, R: r, next: 0, tick(time, night, px, pz) { if (time < this.next && this.next - time < .15) return; this.next = time + .08; if (Math.hypot(px - x, pz - z) > 820) return; const ph = time * .05; rim.rotation.z = ph;
+    for (let i = 0; i < 42; i++) { const a = i * 2 * Math.PI / 42 + ph, X = Math.sin(a) * r, Y = cy - Math.cos(a) * r; cabins.setMatrixAt(i, m.makeTranslation(X, Y, 0)); if (night > .18) glow.setMatrixAt(i, m.makeTranslation(X, Y - 1.55, 0)) }
+    cabins.instanceMatrix.needsUpdate = true; glow.visible = night > .18; if (glow.visible) glow.instanceMatrix.needsUpdate = true } };
+  wheel.tick(0, 0, x, z); return wheel;
+}
+export function ndStoryBridge(b) { const o = art().model('story-truss', art().storyBridge); const dx = b.bx - b.ax, dz = b.bz - b.az; o.position.set((b.ax + b.bx) * .5, b.y, (b.az + b.bz) * .5); o.rotation.y = Math.atan2(dx, dz); o.scale.set(Math.max(1, (b.w + 2) / 28), 1, Math.hypot(dx, dz) / 282); o.receiveShadow = true; return o }
+export function ndCityHall(scene) { const h = art().model('brisbane-city-hall', art().cityHall); h.position.set(-157.6, 0, -92.4); h.rotation.y = 2.285; h.scale.set(1.22, 1, 1.52); h.receiveShadow = h.castShadow = true; scene.add(h) }
+// 市政厅原始楼块：只保留碰撞墙，由精模代替显示
+export function isHallFootprint(cx, cz, h) { return (Math.abs(h - 14.4) < .02 && Math.hypot(cx + 153.3, cz + 98.7) < 1) || (Math.abs(h - 85) < .02 && Math.hypot(cx + 132.8, cz + 113.5) < 1) }
+// 长椅 + 公交候车亭（固定种子，不影响游戏随机数）
+export function ndStreetFurniture(scene, W, GB, C3) {
+  const chunks = new Map(), used = new Set(); const ok = (x, z) => { for (const [a, b] of [[0, 0], [1.1, 0], [-1.1, 0], [0, 1.1], [0, -1.1]]) if (W.inBuilding(x + a, z + b) || W.inRiver(x + a, z + b) || W.onRoad(x + a, z + b, 0)) return false; return true };
+  let placed = 0;
+  for (const e of W.edges) { if (e.c < 3 || e.c > 7 || e.L < 26 || e.y > .2 || !e.car) continue; const a = W.nodes[e.a], b = W.nodes[e.b]; const x = (a.x + b.x) * .5, z = (a.z + b.z) * .5; const sd0 = (Math.imul(e.a + 3, 73856093) ^ Math.imul(e.b + 1, 19349663)) >>> 0;
+    if (Math.hypot(x, z) > 1380 || sd0 % 4 !== 0) continue; const key = Math.floor(x / 73) + ':' + Math.floor(z / 73); if (used.has(key)) continue;
+    const dx = (b.x - a.x) / e.L, dz = (b.z - a.z) / e.L; let side = sd0 % 2 ? 1 : -1, X = 0, Z = 0; const off = e.w * .5 + (e.c <= 4 ? 2.95 : 2.38);
+    for (let j = 0; j < 2; j++, side = -side) { X = x - dz * side * off; Z = z + dx * side * off; if (ok(X, Z)) break; if (j === 1) X = NaN } if (!Number.isFinite(X)) continue;
+    const ck = Math.floor(X / 240) + ':' + Math.floor(Z / 240); if (!chunks.has(ck)) chunks.set(ck, new GB()); const ch = chunks.get(ck), ang = Math.atan2(dz * side, -dx * side); const cs = Math.cos(ang), sn = Math.sin(ang);
+    const part = (lx, y, lz, w, h, d, c) => ch.box(X + lx * cs + lz * sn, y, Z - lx * sn + lz * cs, w, h, d, C3(c), ang); const wood = 0xab7950, rail = 0x4e6262;
+    for (const f of [-.68, .68]) part(f, .24, 0, .104, .48, .43, rail); for (const v of [-.16, 0, .16]) part(0, .50, v, 1.75, .075, .13, wood); for (const u of [-.68, .68]) part(u, .70, -.18, .065, .48, .075, rail); for (const h of [.78, .92]) part(0, h, -.18, 1.75, .11, .07, wood);
+    part(1.40, .43, 0, .43, .80, .42, 0x355148); part(1.40, .85, 0, .46, .10, .45, 0xb8c4b6); part(1.40, .76, .22, .260, .100, .024, 0x263733);
+    if (sd0 % 7 === 0 && e.c <= 5) { for (const u of [-1, 1]) part(u, 1.18, -.28, .082, 2.36, .086, rail); part(0, 2.36, -.07, 2.66, .13, 1.26, 0x6e9591); part(0, 2.44, -.07, 2.70, .04, 1.30, 0xc6d2c8); part(1.03, 1.49, -.23, .42, .59, .081, 0xead88a) }
+    W.addSolid(X, Z, 1.8, 1.8, 1); used.add(key); if (++placed >= 125) break }
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true }); for (const p of chunks.values()) { const m = new THREE.Mesh(p.build(), mat); m.receiveShadow = true; scene.add(m) }
+}
+let GS = null; export function groundShadowTex() { if (GS) return GS; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 1, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,0.87)'); g.addColorStop(.56, 'rgba(0,0,0,0.65)'); g.addColorStop(.85, 'rgba(0,0,0,0.22)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return GS = new THREE.CanvasTexture(c) }
+// 雨天路面水膜反光
+export function wetRoad(material, U) { const prev = material.onBeforeCompile.bind(material); material.onBeforeCompile = sh => { prev(sh); sh.uniforms.ndWet = ndWet; sh.uniforms.ndDusk = U.night;
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float ndWet;uniform float ndDusk;').replace('#include <opaque_fragment>', `float grazing=1.-abs(normalize(cameraPosition-vWP4).y);float track=smoothstep(.24,.72,vn4(vWP4.xz*.14));float film=ndWet*(.32+.68*track);outgoingLight=mix(outgoingLight,outgoingLight*.68,film)+vec3(.105,.133,.14)*grazing*grazing*film*(1.-ndDusk*.62);\n#include <opaque_fragment>`) };
+  material.customProgramCacheKey = () => 'road-sheen-v1'; return material }
+// 河面天空反射 + 波光
+export function riverShade(material, U) { const prev = material.onBeforeCompile.bind(material); material.onBeforeCompile = sh => { prev(sh); sh.uniforms.ndDusk = U.night;
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float ndDusk;').replace('#include <opaque_fragment>', `vec3 lookDir=normalize(cameraPosition-vWPw);float horizon=1.-clamp(lookDir.y,0.,1.);vec2 wc=vWPw.xz*.051;float ripple=sin(wc.x*3.15+wc.y*1.7+uT*1.04)+.48*sin(wc.y*4.3-uT*.83);float glint=smoothstep(1.20,1.46,ripple)*horizon*horizon;vec3 skyTone=mix(vec3(.25,.39,.42),vec3(.06,.10,.18),ndDusk);outgoingLight=mix(outgoingLight,skyTone,.29*horizon*horizon)+glint*mix(vec3(.10,.105,.075),vec3(.047,.045,.029),ndDusk);\n#include <opaque_fragment>`) };
+  material.customProgramCacheKey = () => 'river-v1'; return material }
