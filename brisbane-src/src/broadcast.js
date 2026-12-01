@@ -2,8 +2,11 @@
 // This function is embedded into the game's fast-loading offline HTML.
 // Real recordings stream from Wikimedia Commons (public domain); resolved URLs are remembered.
 const URLS = {};
+let LOCAL = null;
+async function localIndex() { if (LOCAL) return LOCAL; try { const r = await fetch('radio/wm/index.json'); LOCAL = r.ok ? await r.json() : {}; } catch { LOCAL = {}; } return LOCAL; }
 async function commonsURL(tr, signal) {
   if (URLS[tr.f]) return URLS[tr.f];
+  const idx = await localIndex(); if (idx[tr.f]) return URLS[tr.f] = 'radio/wm/' + idx[tr.f] + '.mp3';
   try { const s = localStorage.getItem('wm:'+tr.f); if (s) return URLS[tr.f] = s; } catch {}
   const q = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=videoinfo&viprop=url|derivatives&titles=' + encodeURIComponent('File:' + tr.f);
   const d = await (await fetch(q, {signal})).json();

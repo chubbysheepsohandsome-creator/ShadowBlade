@@ -1,0 +1,21 @@
+name: fetch-brisbane-radio
+on:
+  push:
+    paths: ['brisbane-src/src/main.js', 'brisbane-src/tools/fetch_radio.py', '.github/workflows/fetch-radio.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: fetch-radio, cancel-in-progress: false }
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: python3 brisbane-src/tools/fetch_radio.py
+      - run: |
+          git config user.name "radio-fetch-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add brisbane/radio/wm
+          git commit -m "brisbane radio: public-domain recordings from Wikimedia Commons (offline copies)" || exit 0
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
