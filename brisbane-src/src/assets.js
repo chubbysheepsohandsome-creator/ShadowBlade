@@ -53,7 +53,29 @@ export function footprint(name) { const b = KIT.geo[name] && KIT.geo[name].bound
 
 // 车辆：克隆 Kenney 车模型，返回 {group, wheels:[fl,fr,bl,br], body}
 const CARMAP = { hatch: 'car_hatchback-sports', sedan: 'car_sedan', ute: 'car_truck', taxi: 'car_taxi', sport: 'car_sedan-sports', super: 'car_race', police: 'car_police', bus: 'car_delivery', van: 'car_van', suv: 'car_suv', lux: 'car_suv-luxury', ambulance: 'car_ambulance', fire: 'car_firetruck', garbage: 'car_garbage-truck' };
+// 高精度车模（assets/car_<type>.glb，见 ASSETS.md）。加载失败或缺失时自动回退到 Kenney 车。
+export const HQ = {};
+export async function loadHQ(map) {
+  if (!map) return; const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+  for (const [type, b64] of Object.entries(map)) {
+    try {
+      const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;
+      const gltf = await new Promise((ok, err) => loader.parse(bin, '', ok, err));
+      const node = gltf.scene.getObjectByName('car_' + type) || gltf.scene; const names = [];
+      node.traverse(o => { names.push(o.name); if (o.isMesh) { const m = o.material; m.envMapIntensity = m.name === 'glass' ? 1.6 : m.name === 'paint' ? 1.3 : 1; if (m.name === 'head' || m.name === 'tail') m.emissiveIntensity = 1.4 } });
+      if (['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right', 'body'].every(n => names.includes(n))) HQ[type] = node;
+    } catch (e) { console.warn('hq car', type, e) }
+  }
+}
+function hqCar(type, paint, len) {
+  const src = HQ[type]; const g = src.clone(true); const b = new THREE.Box3().setFromObject(src); const k = len / (b.max.z - b.min.z); g.scale.setScalar(k);
+  const w = {}; g.traverse(o => { if (/^wheel-/.test(o.name)) w[o.name] = o });
+  if (paint != null) { const pc = new THREE.Color(paint); g.traverse(o => { if (o.isMesh && o.material.name === 'paint') { o.material = o.material.clone(); o.material.color.copy(pc) } }) }
+  const wrap = new THREE.Group(); wrap.add(g); const fl = w['wheel-front-left'], fr = w['wheel-front-right'];
+  return { group: wrap, wheels: [fl, fr, w['wheel-back-left'], w['wheel-back-right']], front: [fl, fr], scale: k, hq: 1 }
+}
 export function kitCar(type, paint, len) {
+  if (HQ[type]) return hqCar(type, paint, len);
   const src = KIT.models[CARMAP[type]]; if (!src) return null;
   const g = src.clone(true); const b = new THREE.Box3().setFromObject(src); const L = b.max.z - b.min.z; const k = len / L; g.scale.setScalar(k);
   const wheels = { fl: null, fr: null, bl: null, br: null }; let body = null;

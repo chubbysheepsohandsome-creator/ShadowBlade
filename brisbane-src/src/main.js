@@ -7,9 +7,10 @@ import { makeBroadcast } from './broadcast.js';
 import { ndWet } from './extras.js';
 import { IN_DT } from './vehicles.js';
 import { Vehicle, Traffic, Peds, makePerson, CARS, PAINTS, lightState, lanePos, laneOff, sideOff, pedEdges, carEdges } from './vehicles.js';
-import { loadKit } from './assets.js';
+import { loadKit, loadHQ } from './assets.js';
 import { StoryRunner, MISSIONS } from './storyrun.js';
 try { await loadKit(window.KENNEY_B64) } catch (e) { console.warn('kit', e) }
+try { await loadHQ(window.CAR_HQ) } catch (e) { console.warn('hq cars', e) }
 
 const $ = id => document.getElementById(id);
 // ---------- 存档 ----------
@@ -503,5 +504,5 @@ addEventListener('pagehide', storeOnExit); addEventListener('blur', storeOnExit)
 restoreParking();
 
 window.__TOP = (x, z, size = 160, px = 1000) => { const cam = new THREE.OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, 1, 2000); cam.position.set(x, 600, z); cam.up.set(0, 0, -1); cam.lookAt(x, 0, z); const rt = new THREE.WebGLRenderTarget(px, px); const f = scene.fog; scene.fog = null; const sv = skyMesh.visible; skyMesh.visible = false; renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); scene.fog = f; skyMesh.visible = sv; const buf = new Uint8Array(px * px * 4); renderer.readRenderTargetPixels(rt, 0, 0, px, px, buf); rt.dispose(); const c = document.createElement('canvas'); c.width = c.height = px; const id = c.getContext('2d').createImageData(px, px); for (let y = 0; y < px; y++) id.data.set(buf.subarray((px - 1 - y) * px * 4, (px - y) * px * 4), y * px * 4); c.getContext('2d').putImageData(id, 0, 0); return c.toDataURL('image/jpeg', .85) };
-window.__G = { AU, W, renderer, camera, scene, BRIDGES, nodes, edges, parked, police, story, npcs, P, SV, traffic, peds, police, startJob, JOBS, get wanted() { return wanted }, addHeat, get mission() { return mission }, setTime: h => time = h * 60, setRain: r => { raining = r } };
+window.__G = { AU, W, renderer, camera, scene, BRIDGES, nodes, edges, parked, police, story, npcs, P, SV, traffic, peds, police, startJob, JOBS, get wanted() { return wanted }, addHeat, get mission() { return mission }, setTime: h => time = h * 60, setRain: r => { raining = r }, swapCar };
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });

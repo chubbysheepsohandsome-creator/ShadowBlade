@@ -8,3 +8,4 @@
 | Sound effects (snd/) | Original to this project | — |
 
 Every new model or texture gets a row here: name, author, link, licence.
+| 赛道超跑 hero car (assets/car_super.glb) | "Car Concept" by Eric Chadwick / Darmstadt Graphics Group GmbH, from KhronosGroup/glTF-Sample-Assets (Models/CarConcept), itself based on a CC0 model by Unity Fan — https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept . Rebuilt by tools/build_carconcept.mjs: interior, wipers, brakes, licence plate, all textures and Khronos/3D Commerce logos removed; decimated to ~20k tris; rear light bar added. Credited in the in-game help. | CC BY 4.0 |

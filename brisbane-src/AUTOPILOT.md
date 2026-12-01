@@ -52,6 +52,7 @@ If the rebase conflicts, abort (`git rebase --abort`), write the log and end the
 - Reachable sources: GitHub repos (for example the three.js example models, KhronosGroup glTF-Sample-Assets, and CC0/CC-BY packs mirrored on GitHub), plus models inside npm packages. If the licence cannot be confirmed, do not use it.
 - Real cars are fine, but in the game UI use generic names (for example "意式超跑"). Remove or blur brand logos where possible.
 - Phone budget: hero car ≤ 20k triangles, traffic car ≤ 6k (use LOD/decimation). Each car ≤ 500 KB after `gltf-transform` meshopt compression + 512 px webp/jpg textures. Wheels must be separate nodes so they can spin. Body paint must still work with Vehicle.setPaint.
+- Pipeline: put the processed model at `assets/car_<type>.glb` (type = id in CARS, e.g. `super`). build.py embeds every `assets/car_*.glb` as `window.CAR_HQ`; `loadHQ` in src/assets.js uses it when it has a `car_<type>` node with children `body`, `wheel-front-left/right`, `wheel-back-left/right` (wheels at their hub, identity rotation, front = +Z) and a material named `paint`. Otherwise the Kenney car is used. See `tools/build_carconcept.mjs` for a worked example and `tests/tcar.py` (CAR=<type>) for chase-cam day/night shots.
 - Replace one car type per night at most. Keep the Kenney model as the fallback so a failed load does not break the game.
 
 ## Log
