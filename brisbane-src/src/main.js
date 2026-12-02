@@ -275,7 +275,7 @@ function drawMini() { const Wd = mm.width, H = mm.height, t = P.mode === 'car' ?
   if (route.length) { mx.strokeStyle = '#a855f7'; mx.lineWidth = 6; mx.lineJoin = 'round'; mx.beginPath(); mx.moveTo(t.x, t.z); route.forEach(p => mx.lineTo(p.x, p.z)); mx.stroke() }
   const dot = (x, z, c, r = 9) => { mx.fillStyle = c; mx.beginPath(); mx.arc(x, z, r, 0, 7); mx.fill() };
   for (const j of JOBS) dot(j.x, j.z, j.id === 'garage' ? '#60a5fa' : j.id.startsWith('race') ? '#f472b6' : '#fde047', 10);
-  for (const v of police) dot(v.x, v.z, Math.floor(time * 6) % 2 ? '#ef4444' : '#3b82f6', 8); for (const s of SPRAY) dot(s.x, s.z, '#a78bfa', 9); for (const p of PROPS) dot(p.x, p.z, SV.props.includes(p.i) ? '#22d3ee' : '#0e7490', 9); if (ev) dot(ev.v.x, ev.v.z, ev.k === 'van' ? '#facc15' : '#fb7185', 12); if (heli.g.visible) dot(heli.x, heli.z, '#93c5fd', 10);
+  for (const v of police) dot(v.x, v.z, Math.floor(time * 6) % 2 ? '#ef4444' : '#3b82f6', 8); for (const k of CAMS) if (Math.abs(k.x - t.x) < 260 && Math.abs(k.z - t.z) < 260) { mx.fillStyle = '#fb923c'; mx.fillRect(k.x - 6, k.z - 6, 12, 12) } for (const s of SPRAY) dot(s.x, s.z, '#a78bfa', 9); for (const p of PROPS) dot(p.x, p.z, SV.props.includes(p.i) ? '#22d3ee' : '#0e7490', 9); if (ev) dot(ev.v.x, ev.v.z, ev.k === 'van' ? '#facc15' : '#fb7185', 12); if (heli.g.visible) dot(heli.x, heli.z, '#93c5fd', 10);
   if (waypoint) dot(waypoint.x, waypoint.z, '#34d399', 12);
   mx.restore(); mx.save(); mx.translate(Wd / 2, H / 2); mx.fillStyle = '#fff'; mx.beginPath(); mx.moveTo(0, -9); mx.lineTo(6, 7); mx.lineTo(0, 3); mx.lineTo(-6, 7); mx.fill(); mx.restore();
   mx.strokeStyle = 'rgba(255,255,255,.7)'; mx.lineWidth = 3; mx.beginPath(); mx.arc(Wd / 2, H / 2, Wd / 2 - 2, 0, 7); mx.stroke(); mx.fillStyle = '#fff'; mx.font = 'bold 14px sans-serif'; mx.textAlign = 'center'; const na = Math.PI + camYaw; mx.fillText('N', Wd / 2 + Math.sin(-na) * (Wd / 2 - 14) * -1, H / 2 - Math.cos(-na) * (Wd / 2 - 14) + 5) }
@@ -286,6 +286,7 @@ function openMap(keep) { const o = $('map'); o.classList.remove('hide'); const c
   x.fillStyle = '#1d2618'; x.fillRect(0, 0, c.width, c.height); { const [a, b] = T(BX0, BZ0); x.drawImage(W.MAPC, a, b, (BX1 - BX0) * S, (BZ1 - BZ0) * S) }
   if (route.length) { x.strokeStyle = '#a855f7'; x.lineWidth = 6; x.lineJoin = 'round'; x.beginPath(); route.forEach((p, i) => { const [a, b] = T(p.x, p.z); i ? x.lineTo(a, b) : x.moveTo(a, b) }); x.stroke() }
   x.font = `bold ${Math.round(c.width / 70)}px sans-serif`; x.textAlign = 'center'; x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,.6)'; for (const d of DISTRICTS) { const [a, b] = T(d.x, d.z); x.fillStyle = 'rgba(255,255,255,.85)'; x.strokeText(d.n.split(' ')[0], a, b); x.fillText(d.n.split(' ')[0], a, b) }
+  x.font = '22px sans-serif'; for (const k of CAMS) { const [a, b] = T(k.x, k.z); x.fillText('📸', a, b + 8) }
   for (const j of JOBS) { const [a, b] = T(j.x, j.z); x.font = '34px sans-serif'; x.fillText(j.ic, a, b + 12) }
   for (const k of KOALAS) if (!SV.koala.includes(k.i) && SV.seen.includes('k' + k.i)) { const [a, b] = T(k.x, k.z); x.fillText('🐨', a, b) }
   const t = P.mode === 'car' ? P.car : P; const [pa, pb] = T(t.x, t.z); x.fillStyle = '#fff'; x.beginPath(); x.arc(pa, pb, 12, 0, 7); x.fill(); x.fillStyle = '#ef4444'; x.beginPath(); x.arc(pa, pb, 7, 0, 7); x.fill();
@@ -333,8 +334,7 @@ function frame(now) { requestAnimationFrame(frame); const cap = SV.set.fps || (m
     // 红灯 / 测速
     const n = nearestNode(c.x, c.z); if (n && n.light && Math.hypot(n.x - c.x, n.z - c.z) < n.W / 2 && Math.abs(c.speed) > 9 && n !== lastNode) { lastNode = n; const st = lightState(n, clock.t); const [fx2, fz2] = c.fwd; const horiz = Math.abs(Math.cos(c.h - n.ax)) > .7071; const red = st === 3 || st === 1 || (st === 0 && !horiz) || (st === 2 && horiz); if (red) { if (police.length || rnd() < .3) { addHeat(.6); toast('🚦 闯红灯！') } } }
     if (n && Math.hypot(n.x - c.x, n.z - c.z) > CELL * .4) lastNode = null;
-    if (Math.abs(c.speed) * 3.6 > 110 && camT <= 0 && onRoad(c.x, c.z)) { camT = 8; SV.stats.fines++; money(-120, '超速罚单'); flashT = .3; AU.tone(1500, .1, 'square', .1); toast('📸 测速相机：' + Math.round(Math.abs(c.speed) * 3.6) + ' km/h') }
-    camT -= dt; P.x = c.x; P.z = c.z; P.y = c.y }
+    updSpeedCams(c, dt); P.x = c.x; P.z = c.z; P.y = c.y }
   else { // 步行
     const sp = Math.hypot(inp.mx, inp.my); if (sp > .1) { const ang = camYaw - Math.atan2(inp.mx, -inp.my); const v = (sp > .8 ? 8 : 4) * Math.min(1, sp); P.x += Math.sin(ang) * v * dt; P.z += Math.cos(ang) * v * dt; P.h = ang; P.sp = v; P.walkPh += dt * v * 1.6 } else P.sp = 0;
     const q = { x: P.x, z: P.z, y: P.y || 0 }; collideCircle(q, .5); P.x = q.x; P.z = q.z; if (inRiver(P.x, P.z) && (P.y || 0) < .8) { const n = nearestNode(P.x, P.z); P.x = n.x; P.z = n.z; P.y = n.y; toast('别下河游泳！') }
@@ -459,6 +459,19 @@ function updSteal(dt) { const m = mission; if (!m || m.id !== 'steal') return; c
 const SPRAY = [['米尔顿喷漆房', -27.46920, 153.00720], ['伍伦加巴喷漆房', -27.48700, 153.03380]].map(([n, la, lo]) => ({ n, ...SN(la, lo) }));
 const sprayM = SPRAY.map(s => { const g = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 6, 24, 1, true), markerMat(0xa78bfa)); g.position.set(s.x, 3, s.z); scene.add(g); return g });
 let sprayCd = 0;
+// 固定测速相机：主干道上看得见的测速杆（小地图橙色方块），超过 110 km/h 驶过才开罚单；正式比赛期间（封路）不拍
+const SPEED_LIM = 110, CAMS = (() => { const out = [], R = (BX1 - BX0) / 2 - 60, R2 = (BZ1 - BZ0) / 2 - 60, mx0 = (BX0 + BX1) / 2, mz0 = (BZ0 + BZ1) / 2;
+  const cand = edges.filter(e => e.car && e.c >= 2 && e.c <= 4 && e.L >= 45 && e.y < .3 && !e.br && !e.wet && nodes[e.a].y < .3 && nodes[e.b].y < .3).sort((a, b) => b.L - a.L || a.id - b.id);
+  for (const e of cand) { if (out.length >= 10) break; const A = nodes[e.a], B = nodes[e.b], mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2; if (Math.abs(mx - mx0) > R || Math.abs(mz - mz0) > R2 || Math.hypot(mx - start.x, mz - start.z) < 150 || out.some(o => Math.hypot(o.x - mx, o.z - mz) < 420)) continue;
+    let spot = null; for (const sd of [1, -1]) { const [px, pz, h] = lanePos(A, B, .5, sd * (e.w / 2 + 1.4)); if (!inBuilding(px, pz) && !inRiver(px, pz)) { spot = { px, pz, h, sd }; break } } if (!spot) continue;
+    out.push({ x: mx, z: mz, ...spot, n: e.name || '', t: 0, w: 0 }) } return out })();
+{ const n = CAMS.length, pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(.11, .14, 5.4, 6).translate(0, 2.7, 0), new THREE.MeshLambertMaterial({ color: 0x8a9096 }), n),
+    box = new THREE.InstancedMesh(new THREE.BoxGeometry(.62, .58, 1.05).translate(0, 5.3, 0), new THREE.MeshLambertMaterial({ color: 0xf2c230 }), n), lens = new THREE.InstancedMesh(new THREE.BoxGeometry(.5, .4, .06).translate(0, 5.28, -.55), new THREE.MeshBasicMaterial({ color: 0x0b0f14 }), n), o = new THREE.Object3D();
+  CAMS.forEach((k, i) => { o.position.set(k.px, 0, k.pz); o.rotation.set(0, k.h, 0); o.updateMatrix(); pole.setMatrixAt(i, o.matrix); box.setMatrixAt(i, o.matrix); lens.setMatrixAt(i, o.matrix) }); for (const m of [pole, box, lens]) { m.computeBoundingSphere(); scene.add(m) } }
+function updSpeedCams(c, dt) { const kmh = Math.abs(c.speed) * 3.6, off = mission && mission.id.startsWith('race'), fx = Math.sin(c.h), fz = Math.cos(c.h);
+  for (const k of CAMS) { k.t -= dt; k.w -= dt; const dx = k.x - c.x, dz = k.z - c.z, d = Math.hypot(dx, dz); if (d > 160) continue;
+    if (!off && d < 14 && kmh > SPEED_LIM && k.t <= 0 && onRoad(c.x, c.z)) { k.t = 8; SV.stats.fines++; money(-120, '超速罚单'); flashT = .3; AU.tone(1500, .1, 'square', .1); toast('📸 测速相机：' + Math.round(kmh) + ' km/h（限速 ' + SPEED_LIM + '）') }
+    else if (!off && d > 25 && d < 110 && kmh > SPEED_LIM - 15 && k.w <= 0 && (dx * fx + dz * fz) / d > .85) { k.w = 20; toast('📸 前方测速点' + (k.n ? ' · ' + k.n : '') + '，限速 ' + SPEED_LIM) } } }
 function updSpray(dt) { sprayCd -= dt; if (P.mode !== 'car' || sprayCd > 0) return; for (const s of SPRAY) if (Math.hypot(s.x - P.car.x, s.z - P.car.z) < 5.5 && Math.abs(P.car.speed) < 4) { sprayCd = 8; const fee = wanted ? 250 * wanted : 100; if (SV.money < fee) { toast('喷漆要 $' + fee + '，钱不够'); return } money(-fee, '喷漆'); const pal = PAINTS.filter(p => p !== P.car.paint); P.car.dmg = 0; if (P.car.setPaint) P.car.setPaint(pick(pal)); const had = wanted; wanted = 0; heat = 0; bustT = 0; big('🎨 焕然一新', had ? '换了颜色，警察认不出你了' : '车已修好'); return } }
 // 路障（3 星以上）
 let blockT = 0;
@@ -512,5 +525,5 @@ addEventListener('pagehide', storeOnExit); addEventListener('blur', storeOnExit)
 restoreParking();
 
 window.__TOP = (x, z, size = 160, px = 1000) => { const cam = new THREE.OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, 1, 2000); cam.position.set(x, 600, z); cam.up.set(0, 0, -1); cam.lookAt(x, 0, z); const rt = new THREE.WebGLRenderTarget(px, px); const f = scene.fog; scene.fog = null; const sv = skyMesh.visible; skyMesh.visible = false; renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); scene.fog = f; skyMesh.visible = sv; const buf = new Uint8Array(px * px * 4); renderer.readRenderTargetPixels(rt, 0, 0, px, px, buf); rt.dispose(); const c = document.createElement('canvas'); c.width = c.height = px; const id = c.getContext('2d').createImageData(px, px); for (let y = 0; y < px; y++) id.data.set(buf.subarray((px - 1 - y) * px * 4, (px - y) * px * 4), y * px * 4); c.getContext('2d').putImageData(id, 0, 0); return c.toDataURL('image/jpeg', .85) };
-window.__G = { nearMiss: updNearMiss, AU, W, renderer, camera, scene, BRIDGES, nodes, edges, parked, police, story, npcs, P, SV, traffic, peds, startJob, JOBS, get wanted() { return wanted }, addHeat, get mission() { return mission }, setTime: h => time = h * 60, setRain: r => { raining = r }, swapCar };
+window.__G = { nearMiss: updNearMiss, CAMS, speedCams: updSpeedCams, AU, W, renderer, camera, scene, BRIDGES, nodes, edges, parked, police, story, npcs, P, SV, traffic, peds, startJob, JOBS, get wanted() { return wanted }, addHeat, get mission() { return mission }, setTime: h => time = h * 60, setRain: r => { raining = r }, swapCar };
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });
