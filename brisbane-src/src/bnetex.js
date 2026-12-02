@@ -10,16 +10,24 @@ const glassGrad = (x, X, Y, W, H, dark) => { const g = x.createLinearGradient(X,
 
 // 0 玻璃写字楼：12m×12m（4 层 × 6 格）
 function office() { const W = 512, H = 512; const [c, x] = cv(W, H); const [e, y] = cv(W, H); y.fillStyle = '#000'; y.fillRect(0, 0, W, H);
-  const fl = 4, col = 6, fh = H / fl, cw = W / col;
-  for (let f = 0; f < fl; f++) for (let k = 0; k < col; k++) { const X = k * cw, Y = f * fh; x.fillStyle = glassGrad(x, X, Y, cw, fh, R() < .35); x.fillRect(X, Y, cw, fh);
-    // 天空反射条纹
-    x.fillStyle = `rgba(200,225,240,${rr(.04, .16)})`; x.beginPath(); x.moveTo(X + cw * rr(.1, .5), Y); x.lineTo(X + cw * rr(.5, 1), Y); x.lineTo(X + cw * rr(.2, .6), Y + fh); x.lineTo(X, Y + fh); x.fill();
-    if (R() < .3) { y.fillStyle = R() < .7 ? `rgba(255,236,190,${rr(.45, .85)})` : `rgba(200,225,255,${rr(.5, .9)})`; y.fillRect(X + 4, Y + 10, cw - 8, fh - 22) } }
-  // 楼板带
-  for (let f = 0; f <= fl; f++) { x.fillStyle = '#1b232c'; x.fillRect(0, f * fh - 7, W, 14); x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(0, f * fh - 7, W, 2) }
-  // 竖梃
-  for (let k = 0; k <= col; k++) { x.fillStyle = '#9aa6b0'; x.fillRect(k * cw - 3, 0, 6, H); x.fillStyle = 'rgba(0,0,0,.3)'; x.fillRect(k * cw + 3, 0, 2, H) }
-  noise(x, W, H, 10, 3000); return [T(c), T(e)] }
+  const fl = 4, col = 6, fh = H / fl, cw = W / col, sp = fh * .24; // 每层：玻璃 + 底部不透明拱肩板
+  // 整面统一的天空/城市反射（避免逐格随机深浅造成的马赛克）
+  const g0 = x.createLinearGradient(0, 0, W * .35, H); g0.addColorStop(0, '#6f8fa6'); g0.addColorStop(.38, '#46647c'); g0.addColorStop(.62, '#3a566d'); g0.addColorStop(1, '#2e475b'); x.fillStyle = g0; x.fillRect(0, 0, W, H);
+  for (let f = 0; f < fl; f++) for (let k = 0; k < col; k++) { const X = k * cw, Y = f * fh, t = rr(-.05, .05);
+    x.fillStyle = t > 0 ? `rgba(220,235,245,${t * 1.6})` : `rgba(10,20,30,${-t * 2})`; x.fillRect(X, Y, cw, fh - sp); // 单块玻璃轻微色差（变形反射）
+    const sg = x.createLinearGradient(X, Y, X, Y + fh - sp); sg.addColorStop(0, 'rgba(255,255,255,.07)'); sg.addColorStop(1, 'rgba(0,0,0,.10)'); x.fillStyle = sg; x.fillRect(X, Y, cw, fh - sp);
+    // 部分百叶/卷帘放下（室内浅色）
+    if (R() < .3) { const bh = (fh - sp) * rr(.15, .6); x.fillStyle = `rgba(205,200,186,${rr(.28, .42)})`; x.fillRect(X + 4, Y + 4, cw - 8, bh); x.fillStyle = 'rgba(0,0,0,.12)'; x.fillRect(X + 4, Y + 4 + bh - 2, cw - 8, 2) }
+    if (R() < .12) { y.fillStyle = `rgba(255,240,205,${rr(.35, .6)})`; y.fillRect(X + 4, Y + 6, cw - 8, fh - sp - 10) } }
+  // 夜间整层亮灯（写字楼常见成片亮）
+  for (let f = 0; f < fl; f++) if (R() < .35) { const k0 = Math.floor(rr(0, col - 2)), k1 = Math.min(col, k0 + 2 + Math.floor(rr(0, 4))); y.fillStyle = R() < .75 ? `rgba(255,244,215,${rr(.5, .8)})` : `rgba(210,230,255,${rr(.5, .8)})`; y.fillRect(k0 * cw + 4, f * fh + 6, (k1 - k0) * cw - 8, fh - sp - 10) }
+  // 两条连续斜向反光带（跨越整面）
+  for (const [o, a] of [[.15, .10], [.55, .06]]) { x.fillStyle = `rgba(215,232,245,${a})`; x.beginPath(); x.moveTo(W * o, 0); x.lineTo(W * (o + .22), 0); x.lineTo(W * (o + .02), H); x.lineTo(W * (o - .2), H); x.fill() }
+  // 拱肩板（深灰蓝釉面玻璃）+ 楼板线
+  for (let f = 0; f < fl; f++) { const Y = f * fh + fh - sp; const g = x.createLinearGradient(0, Y, 0, Y + sp); g.addColorStop(0, '#2b3946'); g.addColorStop(1, '#222d37'); x.fillStyle = g; x.fillRect(0, Y, W, sp); x.fillStyle = 'rgba(255,255,255,.10)'; x.fillRect(0, Y, W, 2); x.fillStyle = '#5d6872'; x.fillRect(0, f * fh + fh - 4, W, 4) }
+  // 竖梃（细铝框，带高光与阴影）
+  for (let k = 0; k <= col; k++) { x.fillStyle = '#8e99a3'; x.fillRect(k * cw - 3, 0, 6, H); x.fillStyle = 'rgba(255,255,255,.28)'; x.fillRect(k * cw - 3, 0, 1, H); x.fillStyle = 'rgba(0,0,0,.28)'; x.fillRect(k * cw + 3, 0, 2, H) }
+  noise(x, W, H, 6, 2000); return [T(c), T(e)] }
 
 // 1 公寓：12m（4 层 × 3 单元）阳台 + 玻璃栏杆
 function apartment() { const W = 512, H = 512; const [c, x] = cv(W, H); const [e, y] = cv(W, H); y.fillStyle = '#000'; y.fillRect(0, 0, W, H);
