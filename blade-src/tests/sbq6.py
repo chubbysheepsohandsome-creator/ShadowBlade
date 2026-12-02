@@ -23,16 +23,16 @@ async def run(b,name,w,h):
     await pg.evaluate("for(const e of G.en.slice())if(e.named==='shirayuki'){e.hp=.01;G.hitEnemy(e,{force:1})}");await pg.wait_for_timeout(1500)
     await pg.evaluate("for(const e of G.en.slice())G.kill(e,true)");await pg.wait_for_timeout(300)
     for k in range(4):
-        await pg.evaluate("if(G.state==='LVL')document.querySelector('#cards .card').click()");await pg.wait_for_timeout(300)
+        await pg.evaluate("if(G.state==='LVL')document.querySelector('#cards .card')?.click()");await pg.wait_for_timeout(300)
     r['killed']=await pg.evaluate("!!SV.world.named.shirayuki");r['live_after']=await pg.evaluate("itemLive(WORLD.items.find(i=>i.k==='flute'),WS())")
     for k in range(8):
-        await pg.evaluate("if(G.state==='LVL')document.querySelector('#cards .card').click();G.p.x=14640;G.p.face=1");await pg.wait_for_timeout(250)
+        await pg.evaluate("if(G.state==='LVL')document.querySelector('#cards .card')?.click();G.p.x=14640;G.p.face=1");await pg.wait_for_timeout(250)
     await pg.wait_for_timeout(1500);await pg.screenshot(path=SP+f'{name}_flute.png')
     for k in range(12):
-        await pg.evaluate("if(G.state==='LVL')document.querySelector('#cards .card').click();G.p.x=14740");await pg.wait_for_timeout(250)
+        await pg.evaluate("if(G.state==='LVL')document.querySelector('#cards .card')?.click();G.p.x=14740");await pg.wait_for_timeout(250)
     r['flute']=await pg.evaluate("JSON.stringify([SV.world.inv.flute,G.state,G.p.x,G.p.y,GY,G.lock])");r['mark1']=await pg.evaluate("questMark('jubei')")
     await pg.evaluate("for(const e of G.en.slice())G.kill(e,true);G.p.x=13310");await pg.wait_for_timeout(500)
-    await pg.evaluate("if(G.state==='LVL')document.querySelector('#cards .card').click()");await pg.wait_for_timeout(500)
+    await pg.evaluate("if(G.state==='LVL')document.querySelector('#cards .card')?.click()");await pg.wait_for_timeout(500)
     r['pre']=await pg.evaluate("G.state+' '+(W_.near&&W_.near.o.id)")
     em0=await pg.evaluate("G.p.maxEm")
     await pg.evaluate("worldInteract()");await pg.wait_for_timeout(300);await pg.evaluate("TALK.finish()");await pg.wait_for_timeout(1500)
