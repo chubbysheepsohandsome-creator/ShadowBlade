@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { KIT, kitCar } from './assets.js';
 import { groundShadowTex } from './extras.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { box, cyl, merge, colorGeo, nodes, edges, CELL, HALF, ROADW, rnd, rr, pick, clamp, collideCircle, ground, onBridge, inRiver, inBuilding, N, edgeOf, roadAt, surfaceY, edgesNear } from './world.js';
 
 // ---------- 车型 ----------
@@ -42,7 +43,7 @@ export function makeCar(type, color) {
   if (KIT.ok) { const k = kitCar(type, color, T.len * (T.bus ? .55 : 1)); if (k) { const g = k.group; const l = []; const L = T.len, W = T.w; const lb = carLamps(new THREE.Box3().setFromObject(g), T); const lm = lb.night; g.add(lm, lb.brake);
     let siren = null; if (T.police) { siren = [new THREE.Mesh(new THREE.BoxGeometry(.45, .2, .25), new THREE.MeshBasicMaterial({ color: 0xff0000 })), new THREE.Mesh(new THREE.BoxGeometry(.45, .2, .25), new THREE.MeshBasicMaterial({ color: 0x0044ff }))]; siren[0].position.set(-.28, T.h + .25, 0); siren[1].position.set(.28, T.h + .25, 0); g.add(...siren) }
     const sh = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.2, L * 1.05), new THREE.MeshBasicMaterial({ map: groundShadowTex(), color: 0xffffff, transparent: true, opacity: .58, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = .06; g.add(sh);
-    g.traverse(o => { if (o.isMesh && o !== sh) o.castShadow = true }); g.userData = { T, wheels: k.wheels, front: k.front, siren, lights: lm, brake: lb.brake, kit: 1 }; return g } }
+    g.traverse(o => { if (o.isMesh && o !== sh) o.castShadow = true }); const wl = wheelLOD(type + ':' + T.len, k.wheels, g); g.userData = { T, wheels: k.wheels, front: k.front, siren, lights: lm, brake: lb.brake, kit: 1, wl }; return g } }
   const g = new THREE.Group(); const L = T.len, W = T.w, H = T.h; const b = [], l = [];
   const col = T.taxi ? 0xf5c518 : T.police ? 0xf4f4f4 : T.bus ? 0xf2c230 : color;
   const lowH = T.low ? .5 : .65;
@@ -64,6 +65,27 @@ export function makeCar(type, color) {
 }
 
 // ---------- 车辆实体 ----------
+
+// 远处车轮合批 LOD：远车把 4 个独立旋转车轮换成 1 个合并的静态网格（每车省 ~3 次 draw call，远处看不出轮子转动）
+const WL_CACHE = new Map(), WL_FAR = 62, WL_NEAR = 54;
+function wheelLOD(key, wheels, g) {
+  if (!wheels || wheels.length !== 4) return null;
+  let geo = WL_CACHE.get(key);
+  if (geo === undefined) {
+    geo = null;
+    try {
+      g.updateMatrixWorld(true); const by = new Map();
+      for (const w of wheels) w.traverse(o => { if (!o.isMesh) return; const m = o.material; if (Array.isArray(m)) throw 0; const src = o.geometry, gg = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv', 'color']) { const a = src.attributes[k]; if (!a) continue; const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) f[i * a.itemSize + c] = a.getComponent(i, c); gg.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)) } if (src.index) gg.setIndex(src.index.clone()); gg.applyMatrix4(o.matrixWorld); /* meshopt 量化属性是归一化 Int16，直接 applyMatrix4 会被钳到 ±1，所以先转 Float32 */ if (!by.has(m)) by.set(m, []); by.get(m).push(gg.index ? gg.toNonIndexed() : gg) });
+      const mats = [...by.keys()], parts = mats.map(m => mergeGeometries(by.get(m)));
+      if (mats.length && parts.every(Boolean)) { const mg = mats.length > 1 ? mergeGeometries(parts, true) : parts[0]; if (mg) { mg.computeBoundingSphere(); geo = { g: mg, m: mats.length > 1 ? mats : mats[0] } } }
+    } catch (e) { geo = null }
+    WL_CACHE.set(key, geo);
+  }
+  if (!geo) return null;
+  const mesh = new THREE.Mesh(geo.g, geo.m); mesh.castShadow = true; mesh.visible = false; mesh.name = 'wheels-lod'; g.add(mesh); return mesh
+}
+// 每帧（渲染前）按与相机的距离切换；带回差，避免在阈值附近闪动
+export function carLOD(v, cx, cz) { const u = v.mesh.userData, wl = u.wl; if (!wl) return; const d2 = (v.x - cx) ** 2 + (v.z - cz) ** 2; const far = wl.visible ? d2 > WL_NEAR * WL_NEAR : d2 > WL_FAR * WL_FAR; if (far === wl.visible) return; wl.visible = far; for (const w of u.wheels) w.visible = !far }
 export class Vehicle {
   constructor(scene, type, color, x, z, h = 0) { this.mesh = makeCar(type, color); scene.add(this.mesh); this.T = this.mesh.userData.T; this.type = type; this.color = color; this.x = x; this.z = z; this.y = 0; this.h = h; this.vx = 0; this.vz = 0; this.speed = 0; this.steer = 0; this.r = Math.max(this.T.w, this.T.len) * .5; this.dmg = 0; this.wheelRot = 0; this.skid = 0; this.place() }
   get fwd() { return [Math.sin(this.h), Math.cos(this.h)] }

@@ -6,7 +6,7 @@ import { cloudTex } from './bnetex.js';
 import { makeBroadcast } from './broadcast.js';
 import { ndWet } from './extras.js';
 import { IN_DT } from './vehicles.js';
-import { LAMP, Vehicle, Traffic, Peds, makePerson, CARS, PAINTS, lightState, lanePos, laneOff, sideOff, pedEdges, carEdges } from './vehicles.js';
+import { LAMP, Vehicle, Traffic, Peds, makePerson, CARS, PAINTS, lightState, lanePos, laneOff, sideOff, pedEdges, carEdges, carLOD } from './vehicles.js';
 import { loadKit, loadHQ } from './assets.js';
 import { StoryRunner, MISSIONS } from './storyrun.js';
 try { await loadKit(window.KENNEY_B64) } catch (e) { console.warn('kit', e) }
@@ -370,6 +370,7 @@ function frame(now) { requestAnimationFrame(frame); const cap = SV.set.fps || (m
   headL.visible = P.mode === 'car' && U.night.value > .3; if (headL.visible) { const c = P.car, [fx, fz] = c.fwd; headL.position.set(c.x + fx * 2, c.y + 1, c.z + fz * 2); headL.target.position.set(c.x + fx * 25, c.y, c.z + fz * 25); headL.target.updateMatrixWorld() }
   flashT -= dt; $('flash').style.opacity = Math.max(0, flashT * 3);
   updCam(dt); AU.update(dt, rpm, load, skid, siren ? 1 : 0, raining);
+  { const cx = camera.position.x, cz = camera.position.z; for (const v of traffic.cars) carLOD(v, cx, cz); for (const v of parked) carLOD(v, cx, cz); for (const v of police) carLOD(v, cx, cz); for (const n of npcs) carLOD(n.v, cx, cz); if (myCar) carLOD(myCar, cx, cz) }
   renderer.render(scene, camera);
   // HUD
   hudT -= dt; if (hudT <= 0) { hudT = .1; const h = tod(); $('clock').textContent = `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`; $('cash').textContent = '$' + SV.money; $('stars').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i <= wanted ? 'on' : ''}">★</i>`).join('');
