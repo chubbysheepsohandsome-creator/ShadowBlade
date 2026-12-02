@@ -17,6 +17,7 @@ const $ = id => document.getElementById(id);
 const SAVE0 = { money: 800, cars: ['hatch'], car: 'hatch', paint: 0, koala: [], seen: [], best: {}, taxi: 0, deliv: 0, stats: { dist: 0, fines: 0, busted: 0 }, set: { snd: 1, radio: 1, q: 1, scheme: 0, auto: 0, assist: 1 } };
 let SV; try { SV = Object.assign({}, SAVE0, JSON.parse(localStorage.getItem('b3d_touring_v1') || localStorage.getItem('b3d_save') || '{}')) } catch (e) { SV = { ...SAVE0 } } SV.set = Object.assign({}, SAVE0.set, SV.set); try { if (localStorage.getItem('b3d_touring_v1')) { localStorage.setItem('b3d_save', JSON.stringify(SV)); localStorage.removeItem('b3d_touring_v1') } } catch (e) { }
 const save = () => { try { localStorage.setItem('b3d_save', JSON.stringify(SV)) } catch (e) { } };
+const TLC = new THREE.Color(); // 红绿灯颜色复用
 
 // ---------- 渲染 ----------
 const cv = $('cv'); const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: SV.set.q > 0, powerPreference: 'high-performance' });
@@ -363,7 +364,8 @@ function frame(now) { requestAnimationFrame(frame); const cap = SV.set.fps || (m
   city.wheel.tick(clock.t, U.night.value, camera.position.x, camera.position.z);
   city.ferries.forEach(f => { f.userData.t = (f.userData.t + dt * .0006 * f.userData.dir + 1) % 1; const p = river.getPointAt(f.userData.t), q = river.getPointAt((f.userData.t + .002) % 1); const side = f.userData.dir > 0 ? 1 : -1; const nx = -(q.z - p.z), nz = q.x - p.x, nl = Math.hypot(nx, nz) || 1; f.position.set(p.x + nx / nl * 28 * side, .1, p.z + nz / nl * 28 * side); f.rotation.y = Math.atan2(q.x - p.x, q.z - p.z) + (f.userData.dir > 0 ? Math.PI / 2 : -Math.PI / 2) });
   towerLights.forEach((m, i) => m.visible = Math.floor(clock.t * 1.2 + i) % 2 === 0);
-  const tl = city.bulbs.userData.tl; const col = new THREE.Color(); tl.forEach((n, k) => { const s = lightState(n, clock.t); city.bulbs.setColorAt(k * 2, col.setHex(s === 0 ? 0x22ff55 : s === 1 ? 0xffcc00 : 0xff2222)); city.bulbs.setColorAt(k * 2 + 1, col.setHex(s === 2 ? 0x22ff55 : s === 1 ? 0xffcc00 : 0xff2222)) }); if (city.bulbs.instanceColor) city.bulbs.instanceColor.needsUpdate = true;
+  // 红绿灯颜色：只写入并上传切换了相位的灯（以前每帧重写 2722 个颜色并整块上传 32 KB）
+  { const B = city.bulbs, tl = B.userData.tl, ls = B.userData.ls || (B.userData.ls = new Uint8Array(tl.length).fill(255)); let ch = false; for (let k = 0; k < tl.length; k++) { const s = lightState(tl[k], clock.t); if (s === ls[k]) continue; ls[k] = s; ch = true; B.setColorAt(k * 2, TLC.setHex(s === 0 ? 0x22ff55 : s === 1 ? 0xffcc00 : 0xff2222)); B.setColorAt(k * 2 + 1, TLC.setHex(s === 2 ? 0x22ff55 : s === 1 ? 0xffcc00 : 0xff2222)); B.instanceColor.addUpdateRange(k * 6, 6) } if (ch) { const ic = B.instanceColor; if (ic.updateRanges.length > 32) ic.clearUpdateRanges(); ic.needsUpdate = true } }
   goal.rotation.y += dt; ringM.rotation.z += dt * 2;
   // 车灯（夜间）
   LAMP.night.visible = U.night.value > .3; if (P.mode === 'car' && P.car.mesh.userData.brake) P.car.mesh.userData.brake.visible = (inp.brake > 0 || inp.hand > 0) && Math.abs(P.car.speed) > .3 || Math.abs(P.car.speed) < .3 && !(inp.gas > 0);
