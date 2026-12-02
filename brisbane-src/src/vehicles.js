@@ -23,13 +23,26 @@ const wheelGeo = (() => { const g = new THREE.CylinderGeometry(.38, .38, .3, 10)
 const wheelMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 const bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 const lightMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+// 夜间车灯：柔光光晕（加色混合，贴在车模真实包围盒的前后端）+ 车头前方路面光斑；刹车灯单独一层。
+// 所有车共用两个材质：LAMP.night.visible 由 main.js 按夜色开关（白天 0 draw call）。
+const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.18, 'rgba(255,255,255,.85)'); g.addColorStop(.45, 'rgba(255,255,255,.28)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t })();
+const lampMat = () => new THREE.MeshBasicMaterial({ map: glowTex, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2 });
+export const LAMP = { night: lampMat(), brake: lampMat() }; LAMP.night.visible = false;
+function quads(list) { const P = [], C = [], UV = [], I = []; for (const [cx, cy, cz, w, h, c, f] of list) { const n = P.length / 3, hw = w / 2, hh = h / 2; const pts = f === 'y' ? [[-hw, 0, -hh], [hw, 0, -hh], [hw, 0, hh], [-hw, 0, hh]] : [[-hw, -hh, 0], [hw, -hh, 0], [hw, hh, 0], [-hw, hh, 0]]; for (const [px, py, pz] of pts) { P.push(cx + px, cy + py, cz + pz); C.push(c[0], c[1], c[2]) } UV.push(0, 0, 1, 0, 1, 1, 0, 1); I.push(n, n + 1, n + 2, n, n + 2, n + 3, n, n + 2, n + 1, n, n + 3, n + 2) }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(I); return g }
+function carLamps(bb, T) { const W = bb.max.x - bb.min.x, H = bb.max.y - bb.min.y, zf = bb.max.z + .04, zr = bb.min.z - .04; const big = T.bus || T.h > 2;
+  const yh = bb.min.y + H * (big ? .28 : T.low ? .5 : .43), yt = bb.min.y + H * (big ? .3 : T.low ? .55 : .5), x = W * (big ? .4 : .33), s = big ? 1.15 : 1;
+  const HEAD = [1, .93, .78], TAIL = [.55, .03, .02], N = [], B = [];
+  for (const sx of [-1, 1]) { N.push([sx * x, yh, zf, .62 * s, .42 * s, HEAD, 'z'], [sx * x, yh, zf + .02, .26 * s, .18 * s, HEAD, 'z'], [sx * x, yt, zr, .55 * s, .36 * s, TAIL, 'z']); B.push([sx * x, yt, zr - .03, 1.0 * s, .62 * s, [1, .07, .04], 'z'], [sx * x, yt, zr - .05, .3 * s, .2 * s, [1, .35, .3], 'z']) }
+  N.push([0, bb.min.y + .1, zf + 5.2, W * 1.9, 9.5, [.2, .18, .14], 'y']);
+  const night = new THREE.Mesh(quads(N), LAMP.night), brake = new THREE.Mesh(quads(B), LAMP.brake); night.renderOrder = brake.renderOrder = 2; brake.visible = false; night.frustumCulled = brake.frustumCulled = true; return { night, brake } }
 
 export function makeCar(type, color) {
   const T = CARS.find(c => c.id === type) || CARS[0];
-  if (KIT.ok) { const k = kitCar(type, color, T.len * (T.bus ? .55 : 1)); if (k) { const g = k.group; const l = []; const L = T.len, W = T.w; for (const sx of [-1, 1]) { l.push(box(.4, .2, .06, sx * W * .3, .75, L / 2 - .02, 0xfff8dd)); l.push(box(.4, .18, .06, sx * W * .3, .8, -L / 2 + .02, 0xff2a2a)) } const lm = new THREE.Mesh(merge(l), lightMat); lm.visible = false; g.add(lm);
+  if (KIT.ok) { const k = kitCar(type, color, T.len * (T.bus ? .55 : 1)); if (k) { const g = k.group; const l = []; const L = T.len, W = T.w; const lb = carLamps(new THREE.Box3().setFromObject(g), T); const lm = lb.night; g.add(lm, lb.brake);
     let siren = null; if (T.police) { siren = [new THREE.Mesh(new THREE.BoxGeometry(.45, .2, .25), new THREE.MeshBasicMaterial({ color: 0xff0000 })), new THREE.Mesh(new THREE.BoxGeometry(.45, .2, .25), new THREE.MeshBasicMaterial({ color: 0x0044ff }))]; siren[0].position.set(-.28, T.h + .25, 0); siren[1].position.set(.28, T.h + .25, 0); g.add(...siren) }
     const sh = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.2, L * 1.05), new THREE.MeshBasicMaterial({ map: groundShadowTex(), color: 0xffffff, transparent: true, opacity: .58, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = .06; g.add(sh);
-    g.traverse(o => { if (o.isMesh && o !== sh) o.castShadow = true }); g.userData = { T, wheels: k.wheels, front: k.front, siren, lights: lm, kit: 1 }; return g } }
+    g.traverse(o => { if (o.isMesh && o !== sh) o.castShadow = true }); g.userData = { T, wheels: k.wheels, front: k.front, siren, lights: lm, brake: lb.brake, kit: 1 }; return g } }
   const g = new THREE.Group(); const L = T.len, W = T.w, H = T.h; const b = [], l = [];
   const col = T.taxi ? 0xf5c518 : T.police ? 0xf4f4f4 : T.bus ? 0xf2c230 : color;
   const lowH = T.low ? .5 : .65;
@@ -114,7 +127,7 @@ export class Traffic {
       // 前车
       for (const o of this.cars) { if (o === v) continue; const dx = o.x - v.x, dz = o.z - v.z; const [fx, fz] = v.fwd; const ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx); if (ahead > 0 && ahead < 11 && side < 2.5) target = Math.min(target, (ahead - 6) * 1.5) }
       if (player) { const dx = player.x - v.x, dz = player.z - v.z; const [fx, fz] = v.fwd; const ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx); if (ahead > 0 && ahead < 12 && side < 3) { target = Math.min(target, (ahead - 6) * 1.3); if (ahead < 9) a.honk += dt } }
-      a.sp += clamp(Math.max(0, target) - a.sp, -14 * dt, 6 * dt); v.speed = a.sp; a.t += a.sp * dt / L;
+      a.bk = target < a.sp - .4 || (a.sp < .5 && target <= 0) ? .5 : (a.bk || 0) - dt; if (v.mesh.userData.brake) v.mesh.userData.brake.visible = a.bk > 0; a.sp += clamp(Math.max(0, target) - a.sp, -14 * dt, 6 * dt); v.speed = a.sp; a.t += a.sp * dt / L;
       if (a.t >= 1) { let nb = a.B.out.map(i => nodes[i]).filter(n => n !== a.A); if (!nb.length) nb = a.B.out.map(i => nodes[i]); if (!nb.length) nb = [a.A]; const L1 = a.t - 1; const nx = nb.length > 1 ? pickTurn(a.A, a.B, nb) : nb[0]; a.A = a.B; a.B = nx; a.t = L1 * L / Math.max(1, Math.hypot(nx.x - a.A.x, nx.z - a.A.z)); a.want = wantSp(edgeOf(a.A.id, a.B.id)) }
       const [x, z, h] = lanePos(a.A, a.B, a.t); const dh = ((h - v.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI; const turn = Math.abs(dh) > .1;
       v.x += (x - v.x) * Math.min(1, dt * (turn ? 3 : 8)); v.z += (z - v.z) * Math.min(1, dt * (turn ? 3 : 8)); v.h += dh * Math.min(1, dt * 4); v.steer = clamp(dh, -.6, .6); v.y = a.A.y + (a.B.y - a.A.y) * clamp(a.t, 0, 1); v.placeAt();

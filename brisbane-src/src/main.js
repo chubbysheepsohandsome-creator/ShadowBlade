@@ -6,7 +6,7 @@ import { cloudTex } from './bnetex.js';
 import { makeBroadcast } from './broadcast.js';
 import { ndWet } from './extras.js';
 import { IN_DT } from './vehicles.js';
-import { Vehicle, Traffic, Peds, makePerson, CARS, PAINTS, lightState, lanePos, laneOff, sideOff, pedEdges, carEdges } from './vehicles.js';
+import { LAMP, Vehicle, Traffic, Peds, makePerson, CARS, PAINTS, lightState, lanePos, laneOff, sideOff, pedEdges, carEdges } from './vehicles.js';
 import { loadKit, loadHQ } from './assets.js';
 import { StoryRunner, MISSIONS } from './storyrun.js';
 try { await loadKit(window.KENNEY_B64) } catch (e) { console.warn('kit', e) }
@@ -366,6 +366,7 @@ function frame(now) { requestAnimationFrame(frame); const cap = SV.set.fps || (m
   const tl = city.bulbs.userData.tl; const col = new THREE.Color(); tl.forEach((n, k) => { const s = lightState(n, clock.t); city.bulbs.setColorAt(k * 2, col.setHex(s === 0 ? 0x22ff55 : s === 1 ? 0xffcc00 : 0xff2222)); city.bulbs.setColorAt(k * 2 + 1, col.setHex(s === 2 ? 0x22ff55 : s === 1 ? 0xffcc00 : 0xff2222)) }); if (city.bulbs.instanceColor) city.bulbs.instanceColor.needsUpdate = true;
   goal.rotation.y += dt; ringM.rotation.z += dt * 2;
   // 车灯（夜间）
+  LAMP.night.visible = U.night.value > .3; if (P.mode === 'car' && P.car.mesh.userData.brake) P.car.mesh.userData.brake.visible = (inp.brake > 0 || inp.hand > 0) && Math.abs(P.car.speed) > .3 || Math.abs(P.car.speed) < .3 && !(inp.gas > 0);
   headL.visible = P.mode === 'car' && U.night.value > .3; if (headL.visible) { const c = P.car, [fx, fz] = c.fwd; headL.position.set(c.x + fx * 2, c.y + 1, c.z + fz * 2); headL.target.position.set(c.x + fx * 25, c.y, c.z + fz * 25); headL.target.updateMatrixWorld() }
   flashT -= dt; $('flash').style.opacity = Math.max(0, flashT * 3);
   updCam(dt); AU.update(dt, rpm, load, skid, siren ? 1 : 0, raining);
