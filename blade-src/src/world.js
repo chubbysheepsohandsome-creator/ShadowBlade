@@ -19,6 +19,16 @@ const WORLD={L:0,R:RW*6,
   {id:'b1',k:'bead',x:8400},{id:'b2',k:'bead',x:10200},{id:'b3',k:'bead',x:11900},{id:'b4',k:'bead',x:13500},{id:'b5',k:'bead',x:15050},
   {id:'g1',k:'cache',x:4750},{id:'g2',k:'cache',x:8800},{id:'g3',k:'cache',x:11150},{id:'g4',k:'cache',x:14350},{id:'g5',k:'cache',x:17600},{id:'g6',k:'cache',x:18100},{id:'fl',k:'flute',x:14740}],
  named:[{id:'onimaru',x:4250,n:'浪人头目·鬼丸',type:'ONI',r:1},{id:'kongo',x:8550,n:'破戒力士·金刚',type:'MONK',r:2},{id:'shuten',x:11850,n:'赤鬼·酒吞',type:'ONI',r:3},{id:'shirayuki',x:14650,n:'雪女·白雪',type:'SHINOBI',r:4},{id:'kurogane',x:17850,n:'黑铁武者',type:'SHIELD',r:5}]};
+// 名将绝技：五名名将各有独门招式（出招时显示招名），初遇时提示破解方法
+Object.assign(MOVES,{nm_rush:[{k:'SWEEP',wd:1.05,act:'charge'},{k:'NORMAL',wd:.5}],nm_quake:[{k:'NORMAL',wd:1.2,dmg:2,post:2,act:'shock'},{k:'GRAB',wd:.75}],
+ nm_flame:[{k:'NORMAL'},{k:'ACT',wd:.8,act:'breath'},{k:'THRUST',wd:.6}],nm_blink:[{k:'ACT',wd:.3,act:'tele'},{k:'NORMAL',wd:.42},{k:'ACT',wd:.3,act:'tele'},{k:'SWEEP',wd:.55}],
+ nm_wall:[{k:'NORMAL',post:1.6},{k:'NORMAL',wd:.45,post:1.6},{k:'THRUST',wd:.65}]});
+const NAMEDK={
+ onimaru:{mv:{combo2:2,sweep:1,nm_rush:1.3,slam:.8},mn:{nm_rush:'野太刀·突进',slam:'碎地斩'},tip:'突进与横扫是下段「危」，看到就跳'},
+ kongo:{mv:{combo3:2,thrust:1,nm_quake:1.2,grab:.6},mn:{nm_quake:'金刚震·擒',grab:'金刚擒',thrust:'金刚杵'},tip:'震地之后必接投技，冲刺闪开；突刺可看破'},
+ shuten:{mv:{combo2:1.5,sweep:1,nm_flame:1.3,firepillars:.8},mn:{nm_flame:'酒吞吐焰',firepillars:'赤火柱'},tip:'吐焰前先挥一刀，弹开后立刻拉开距离'},
+ shirayuki:{melee:1,mv:{combo2:1.4,nm_blink:1.4,icespikes:.9,shurifan:.7},mn:{nm_blink:'雪隐·回身斩',icespikes:'冰华',shurifan:'雪华三连'},tip:'消失后会从背后现身，收尾一击是下段'},
+ kurogane:{mv:{bash:1.4,nm_wall:1.3,slam:.8,thrust:.6},mn:{nm_wall:'铁壁三连',slam:'铁山崩',thrust:'破甲突'},tip:'每刀都重削架势，稳住弹刀；突刺用看破'}};
 // 每境的场景物件（确定性随机）
 const PROPS=(()=>{const out=[];const keep=[...WORLD.houses,...WORLD.shrines.map(s=>s.x),...WORLD.camps.map(c=>c.x),...WORLD.gates.map(g=>g.x),...WORLD.lairs.map(l=>l.x+130),...WORLD.npcs.map(n=>n.x)];const sets=[['boat','post','toro','net'],['bamboo','bamboo','grave','bamboo'],['toro','pagoda','grave','sotoba'],['wreck','banner','burnt','wreck'],['pine','pine','tower','pine'],['wall','pine','banner','wall']];let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;for(let reg=0;reg<6;reg++){for(let x=reg*RW+140;x<(reg+1)*RW-140;x+=180+r()*200){if(keep.some(k=>Math.abs(k-x)<150))continue;out.push({x,k:sets[reg][Math.floor(r()*4)],s:.8+r()*.5,v:r()})}}return out})();
 const MAINQ=[{id:'m1',n:'清剿村外的野武士营地',t:'c0',r:300,x:2500},{id:'m2',n:'讨伐竹林之主·胧',t:'oboro',r:800,x:6000},{id:'m3',n:'讨伐破戒僧·玄冥',t:'genmei',r:1000,x:9150},{id:'m4',n:'讨伐赤备将·焰鬼',t:'enki',r:1200,x:12350},{id:'m5',n:'讨伐雪鬼·冰牙',t:'hyoga',r:1500,x:15550},{id:'m6',n:'问剑剑圣·白鬓',t:'saint',r:2500,x:18650}];
@@ -68,7 +78,7 @@ function worldUpdate(g,dt){const p=g.p,w=WS();g.stTime+=dt;worldRegion(g);W_.fad
  // 营地激活
  for(const c of WORLD.camps){const st=w.camps[c.id];if(st==='done'||W_.active[c.id])continue;if(Math.abs(c.x-p.x)<g.W*1.2){W_.active[c.id]={left:c.types.length};c.types.forEach((t,i)=>{const e=g.spawn(t,{x:c.x+(i-(c.types.length-1)/2)*70,side:-1});e.camp=c.id;e.home=e.x;e.aggro=false;e.in=1;e.face=Math.random()<.5?1:-1})}}
  // 命名精锐
- for(const nm of WORLD.named){if(w.named[nm.id]||W_.active[nm.id]||Math.abs(nm.x-p.x)>g.W*1.1)continue;W_.active[nm.id]=1;const e=g.spawn(nm.type,{x:nm.x,elite:1});e.named=nm.id;e.name=nm.n;e.hp*=2.2;e.maxHp=e.hp;e.maxPost*=1.4;e.home=e.x;e.aggro=false;e.in=1;e.sc*=1.1}
+ for(const nm of WORLD.named){if(w.named[nm.id]||W_.active[nm.id]||Math.abs(nm.x-p.x)>g.W*1.1)continue;W_.active[nm.id]=1;const e=g.spawn(nm.type,{x:nm.x,elite:1});e.named=nm.id;e.name=nm.n;const K=NAMEDK[nm.id];if(K){e.moves=K.mv;e.mvn=K.mn;e.ntip=K.tip;if(K.melee)e.ranged=null}e.hp*=2.2;e.maxHp=e.hp;e.maxPost*=1.4;e.home=e.x;e.aggro=false;e.in=1;e.sc*=1.1}
  // 游荡巡逻
  const safe=p.x<1900||WORLD.shrines.some(s=>Math.abs(s.x-p.x)<260);W_.spawnT-=dt;const roam=g.en.filter(e=>e.roam).length;
  if(W_.spawnT<=0&&!safe&&!g.lock&&roam<2&&!g.en.some(e=>e.amb)&&Math.random()<.14){W_.spawnT=rand(14,20);const R=WORLD.regions[regAt(p.x)];g.stamp('伏击',g.cx(),LH*.34,'#ef4444',40);AU.danger();for(const dx of[-150,150,-260]){const e=g.spawn(regAt(p.x)>=3?pick(R.pool):'SHINOBI',{x:clamp(p.x+dx,40,worldRight()-40)});e.amb=1;e.roam=1;e.aggro=true;e.in=1;e.y=GY;g.dust(e.x,10)}}
@@ -94,7 +104,7 @@ function worldUpdate(g,dt){const p=g.p,w=WS();g.stTime+=dt;worldRegion(g);W_.fad
 function bossIntro(g,bk,go){const L=STORY['B_'+bk+'_in']||STORY['B_'+bk];W_.lairStarted=0;const start=()=>{go();W_.lairStarted=1;g.stTime=0};if(L&&Array.isArray(L)){g.state='TALK';$('ctl').classList.add('hide');talk(L,()=>{g.state='PLAY';$('ctl').classList.remove('hide');start()})}else start()}
 /* 敌人：未发现玩家时巡逻 */
 function worldEnemyIdle(g,e,dt){if(g.mode!=='world'||e.aggro||e.boss)return false;const p=g.p,d=Math.abs(p.x-e.x);
- if(d<(e.ranged?430:340)||e.hc>0||e.post>0){e.aggro=true;g.text(e.x,GY-e.h-30,'！','#fbbf24',.8);for(const o of g.en)if(o.camp&&o.camp===e.camp)o.aggro=true;return false}
+ if(d<(e.ranged?430:340)||e.hc>0||e.post>0){e.aggro=true;if(e.ntip&&!e.met){e.met=1;e.st='RECOVER';e.stT=2.2;e.face=p.x>=e.x?1:-1;g.stamp('将',g.cx(),LH*.36,'#fdba74',46);AU.play('sheath',.7,.8);toast(`<b>名将 · ${e.name}</b><br>${e.ntip}`)}g.text(e.x,GY-e.h-30,'！','#fbbf24',.8);for(const o of g.en)if(o.camp&&o.camp===e.camp)o.aggro=true;return false}
  e.pt=(e.pt||rand(1,3))-dt;if(e.pt<=0){e.pt=rand(2,4);e.pdir=Math.random()<.5?-1:Math.random()<.5?1:0}const tx=(e.home||e.x)+(e.pdir||0)*90;if(Math.abs(tx-e.x)>6){e.face=tx>e.x?1:-1;e.x+=e.face*e.sp*.3*dt}return true}
 function worldKill(g,e){const w=WS();btyAdd('kill',e.x);if(e.elite)btyAdd('elite',e.x);if(e.amb&&!g.en.some(o=>o.amb)){btyAdd('ambush',e.x);g.stamp('破',g.cx(),LH*.36,'#86efac',44);g.soulRun+=150}if(e.named&&e.named!=='onimaru'){w.named[e.named]=1;worldGive(g,'steel');const v=400+regAt(e.x)*120;g.soulRun+=v;g.stamp('讨',g.cx(),LH*.36,'#fca5a5',50);toast(`讨伐「${e.name}」· +${v} 魂玉 · 玉钢`);worldSave(g);return}if(e.camp&&W_.active[e.camp]){const a=W_.active[e.camp];a.left--;if(a.left<=0){w.camps[e.camp]='done';btyAdd('camp',e.x);const c=WORLD.camps.find(c=>c.id===e.camp);g.stamp('制压',g.cx(),LH*.36,'#86efac',40);const v=200+c.r*120;g.soulRun+=v;toast(`营地「${c.n}」已制压 · +${v} 魂玉`);mainAdvance(g,e.camp);worldSave(g)}}
  if(e.named){w.named[e.named]=1;if(e.named==='onimaru'){worldGive(g,'steel');if(w.q.s2===1){w.q.s2=3}toast('讨伐「浪人头目·鬼丸」！回去告诉村长')}}
