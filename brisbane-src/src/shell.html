@@ -25,7 +25,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-f
 #spdBox{position:fixed;bottom:max(14px,var(--sb));left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;text-shadow:0 2px 6px #000}
 #street{font-size:12px;font-weight:700;color:#fff;background:#0b6b3a;border:1.5px solid #fff;border-radius:4px;padding:1px 8px;display:inline-block;margin-bottom:2px}#street:empty{display:none}#spd{font-size:30px;font-weight:900;font-variant-numeric:tabular-nums}#spd small{font-size:11px;margin-left:3px;color:#cbd5e1}
 #dmgBar{width:90px;height:4px;background:rgba(255,255,255,.2);border-radius:2px;margin:2px auto 0}#dmg{height:100%;background:#86efac;border-radius:2px}
-#toast{position:fixed;top:30%;left:50%;transform:translate(-50%,-10px);background:rgba(15,23,42,.85);padding:8px 16px;border-radius:18px;font-size:14px;opacity:0;transition:.3s;pointer-events:none;white-space:nowrap;max-width:90vw}
+#toast{position:fixed;z-index:40;top:30%;left:50%;transform:translate(-50%,-10px);background:rgba(15,23,42,.85);padding:8px 16px;border-radius:18px;font-size:14px;opacity:0;transition:.3s;pointer-events:none;white-space:nowrap;max-width:90vw}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #big{position:fixed;top:18%;left:0;right:0;text-align:center;pointer-events:none;opacity:0}#big b{display:block;font-size:40px;font-weight:900;text-shadow:0 3px 12px #000,0 0 30px rgba(0,0,0,.6)}#big small{font-size:15px;text-shadow:0 2px 6px #000}
 #big.on{animation:bg 2.6s}@keyframes bg{0%{opacity:0;transform:scale(1.5)}12%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0}}
@@ -50,7 +50,7 @@ body[data-auto="1"] #bGas{display:none}
 #job small{color:#cbd5e1;font-size:12px}
 #propBox{position:fixed;left:50%;top:max(70px,calc(var(--st) + 60px));transform:translateX(-50%);background:rgba(8,47,73,.9);border:1px solid rgba(34,211,238,.6);border-radius:12px;padding:9px 14px;display:flex;flex-direction:column;gap:4px;align-items:center;width:min(340px,58vw);text-align:center;z-index:6}#propBox small{color:#cbd5e1;font-size:12px}#propBox button{padding:6px 16px;border-radius:8px;border:0;background:#22d3ee;color:#082f49;font-weight:700}#propBox.hide{display:none}#job button,#panel button,.ov button{background:#fde047;color:#111;border:0;border-radius:8px;padding:8px 18px;font-weight:800;font-size:14px}
 #mQuit{position:fixed;top:max(76px,calc(var(--st) + 70px));left:50%;transform:translateX(-50%);background:rgba(127,29,29,.7);color:#fff;border:0;border-radius:10px;font-size:11px;padding:3px 10px;display:none}
-.ov,#panel{position:fixed;inset:0;background:rgba(5,8,18,.92);display:flex;flex-direction:column;padding:max(12px,var(--st)) max(16px,var(--sr)) max(12px,var(--sb)) max(16px,var(--sl));gap:8px;overflow:auto}
+.ov,#panel{position:fixed;inset:0;z-index:30;background:rgba(5,8,18,.92);display:flex;flex-direction:column;padding:max(12px,var(--st)) max(16px,var(--sr)) max(12px,var(--sb)) max(16px,var(--sl));gap:8px;overflow:auto}
 #mapc{flex:1;width:100%;border-radius:10px;min-height:0}.mrow{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:13px}
 .ph{display:flex;justify-content:space-between;align-items:center;font-size:18px;gap:10px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px}.card.sel{border-color:#fde047}.card small{color:#94a3b8;font-size:11px}.card button:disabled{opacity:.5}
@@ -58,7 +58,7 @@ body[data-auto="1"] #bGas{display:none}
 .menu{display:grid;grid-template-columns:1fr 1fr;gap:8px}.menu button{padding:12px!important}.stats{color:#94a3b8;font-size:12px;line-height:1.8}
 #dlg{position:fixed;left:50%;transform:translateX(-50%);bottom:max(110px,calc(var(--sb) + 100px));width:min(620px,70vw);background:rgba(10,14,28,.92);border:1px solid rgba(253,224,71,.5);border-radius:12px;padding:10px 16px;z-index:20}#dlg b{color:#fde047}#dlg p{margin:4px 0;font-size:15px;line-height:1.6}#dlg small{color:#94a3b8;float:right}
 #help .box{max-width:640px;margin:auto;line-height:1.8;font-size:14px}#help h2{margin:0 0 6px;color:#fde047}
-#loading{position:fixed;inset:0;background:#0b1026;display:flex;align-items:center;justify-content:center;font-size:18px;letter-spacing:4px}
+#loading{position:fixed;inset:0;z-index:100;background:#0b1026;display:flex;align-items:center;justify-content:center;font-size:18px;letter-spacing:4px}
 #rot{position:fixed;inset:0;background:#0b1026;display:none;align-items:center;justify-content:center;font-size:18px;z-index:99;text-align:center;padding:20px}
 
 #journey{z-index:110;display:grid;place-items:center;background:#0d1d22b8}#journey.hide{display:none}
@@ -100,7 +100,7 @@ body.car #bGun{right:calc(var(--sr) + 232px);bottom:calc(var(--sb) + 88px)}
 <b>警察</b>：闯红灯、撞车、撞行人都会加通缉星。甩开警车一段时间就会解除；车速太慢被警车围住就会被逮捕罚款。<br>
 <b>收集</b>：城里藏着 20 只考拉 🐨，还有 16 个真实地标等你打卡。<br>
 <b>地图</b>：真实布里斯班街道和楼房（数据 © OpenStreetMap 贡献者，ODbL）。左下角绿色路牌显示你所在的街道。<br>
-<b>车模</b>：「赛道超跑」改编自 Khronos glTF 示例 Car Concept（Eric Chadwick / Darmstadt Graphics Group，CC BY 4.0；原型来自 Unity Fan 的 CC0 模型），已简化并去除标志。其余车辆为 Kenney Car Kit（CC0）。<br>
+<b>车模</b>：「赛道超跑」改编自 Khronos glTF 示例 Car Concept（Eric Chadwick / Darmstadt Graphics Group，CC BY 4.0；原型来自 Unity Fan 的 CC0 模型），已简化并去除标志。「家用轿车」为本项目原创程序化模型。其余车辆为 Kenney Car Kit（CC0）。<br>
 <b>路人</b>：下车走近路人会出现 💬，点它可以聊天、问路、帮忙跑腿赚钱，有人还会告诉你考拉在哪。<br>
 <b>电台</b>：开车时点 📻 换台——4QG 留声机老唱片（1906–1915）、4BC 蓝调与爵士歌厅（Mamie Smith、Bessie Smith 与 Louis Armstrong、Marion Harris…）、2UE 战时金曲（1917–1919）、3AW 新闻与谈话（罗斯福 1933 炉边谈话、1937 兴登堡号现场直播）、4KQ 乡村民谣与小调（Vernon Dalhart、Gene Austin…）。全部是真人原版老录音，来自 Wikimedia Commons 的公有领域馆藏，联网时播放、听过的会缓存；完全离线时自动切到本地备用节目。<br>
 <b>抢车 & 枪</b>：走近路上任何车按「上车」就能抢（司机会跑掉，会被通缉），连警车、公交、救护车都能开。右下「开火」自动瞄准，「🔫」切换武器；福地谷枪械店买枪和子弹。3 星以上警察会开枪，血量见左上红绿条。<br>
