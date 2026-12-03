@@ -18,7 +18,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-f
 #stars i{font-style:normal;font-size:18px;color:rgba(255,255,255,.25);margin-right:1px}#stars i.on{color:#fde047;text-shadow:0 0 8px #f59e0b;animation:st .5s infinite alternate}@keyframes st{to{transform:scale(1.15)}}
 #mini{position:fixed;top:max(8px,var(--st));right:max(10px,var(--sr));width:120px;height:120px;border-radius:50%;box-shadow:0 0 12px rgba(0,0,0,.6)}
 #topBtns{position:fixed;top:max(132px,calc(var(--st) + 128px));right:max(10px,var(--sr));display:flex;gap:6px}
-.sb{width:38px;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(15,23,42,.6);color:#fff;font-size:17px;display:flex;align-items:center;justify-content:center;padding:0}
+.sb{width:44px;height:44px;border-radius:11px;border:1px solid rgba(255,255,255,.25);background:rgba(15,23,42,.6);color:#fff;font-size:19px;display:flex;align-items:center;justify-content:center;padding:0}
 #district{position:fixed;top:max(14px,var(--st));left:50%;transform:translateX(-50%);font-size:15px;font-weight:700;letter-spacing:2px;opacity:0;text-shadow:0 2px 6px #000;pointer-events:none;white-space:nowrap}
 #district.on{animation:dn 3.5s}@keyframes dn{0%{opacity:0;transform:translate(-50%,-8px)}15%,75%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
 #mtext{position:fixed;top:max(44px,calc(var(--st) + 38px));left:50%;transform:translateX(-50%);background:rgba(15,23,42,.72);padding:6px 14px;border-radius:16px;font-size:13px;white-space:nowrap;pointer-events:none;border:1px solid rgba(255,255,255,.15)}
@@ -67,7 +67,7 @@ body[data-auto="1"] #bGas{display:none}
 #journey button,#tourBtn,.pack button{color:#f7f4df;background:#25423e;border:1px solid #71938a;border-radius:8px;padding:7px 10px;min-height:34px}#tripExit{float:right}
 #tripList button{display:block;text-align:left;width:100%;margin:6px 0}#tripList strong,#tripList span{display:block}#tripList span{font-size:12px;color:#c6d5c8;margin-top:3px}
 .pack{border-top:1px solid #68817b66;padding:9px 0 5px;color:#dbedda;font-size:13px}.pack p,#tripNote{font-size:13px;line-height:1.45;margin:4px 0}.cached [data-offline]{color:#bfe997}
-#help .box{overflow:auto;max-height:89%;touch-action:pan-y}#map>.mrow{flex-wrap:wrap;gap:4px}
+#help .box{overflow:auto;max-height:89%;touch-action:pan-y}#hxBar{position:sticky;bottom:-1px;margin-top:6px;padding:16px 0 4px;text-align:center;background:linear-gradient(rgba(5,8,18,0),rgba(5,8,18,.97) 40%)}#helpX{min-width:180px;min-height:44px;font-size:16px!important}#map>.mrow{flex-wrap:wrap;gap:4px}
 #bFire{width:76px;height:76px;right:calc(var(--sr) + 22px);bottom:calc(var(--sb) + 22px);border-color:#f87171;color:#fecaca;font-size:15px}
 body.car #bFire{right:calc(var(--sr) + 236px);bottom:calc(var(--sb) + 16px);width:62px;height:62px;font-size:13px}
 #bGun{width:auto;min-width:64px;height:38px;border-radius:19px;padding:0 10px;right:calc(var(--sr) + 108px);bottom:calc(var(--sb) + 30px);font-size:13px}
@@ -109,7 +109,7 @@ body.car #bGun{right:calc(var(--sr) + 232px);bottom:calc(var(--sb) + 88px)}
 <b>街头事件</b>：随机出现运钞车（打坏抢钱，会被通缉）或在逃劫匪车（撞停领赏）。<br>
 <b>回收订单</b>：码头附近的绿色光圈接单，找到指定豪车开回码头仓库。<br>
 <b>其他</b>：主干道上有固定测速相机（黄色测速杆，小地图橙色方块、大地图 📸），超过 110 km/h 驶过会开罚单，接近时会提醒；正式比赛封路期间不拍。掉进布里斯班河会被拖回岸边。高速（约 60 km/h 以上）贴着车流擦过而不碰撞有小额奖金，4 秒内连续擦过可叠加连击（最多 x5）。昼夜和天气会变化，夜里车灯会自动打开。<br><br>
-<div class="pack"><b data-offline>检查离线包…</b><p>iPhone 请添加到主屏幕，从新图标打开并等到“离线包已就绪”。</p></div><button id="helpX">开车出发！</button></div></div>
+<div class="pack"><b data-offline>检查离线包…</b><p>iPhone 请添加到主屏幕，从新图标打开并等到“离线包已就绪”。</p></div><div id="hxBar"><button id="helpX">开车出发！</button></div></div></div>
 <div id="loading">正在生成布里斯班…</div></div>
 <script>
 window.ROT=false;
