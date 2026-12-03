@@ -248,9 +248,12 @@ for (let i = 0; i < RAIN_N; i++) { const x = rr(-RAIN_R, RAIN_R), y = rr(0, 50),
 
 // ---------- 昼夜 ----------
 const C = (h) => new THREE.Color(h);
-function lighting() { const h = tod(); const day = clamp(Math.sin((h - 6) / 12 * Math.PI) * 1.4, 0, 1); const dusk = Math.max(0, 1 - Math.abs(h - 18.5) / 1.5) + Math.max(0, 1 - Math.abs(h - 6) / 1.2);
-  const skyC = C(0x0b1026).lerp(C(0x87b8e8), day).lerp(C(0xf08a4b), dusk * .55); if (raining) skyC.lerp(C(0x56606b), .6 * day); sky.copy(skyC); scene.fog.color.copy(skyC); scene.fog.far = raining ? 380 : 700; scene.fog.near = raining ? 60 : 200;
-  sun.intensity = (.12 + day * 2.1) * (raining ? .45 : 1); sun.color.copy(C(0xfff1d6).lerp(C(0xff9a5a), dusk * .7)); const a = (h - 6) / 12 * Math.PI; sunDir.set(Math.cos(a) * .8, Math.sin(a), .45).normalize(); const fo = P.mode === 'car' && P.car ? P.car : P; sun.position.set(fo.x + sunDir.x * 400, Math.max(40, sunDir.y * 400), fo.z + sunDir.z * 400); sun.target.position.set(fo.x, 0, fo.z); hemi.intensity = .65 + day * .45;
+// 布里斯班式日照：日出 ~05:12，日落 ~18:36；sunS = 太阳高度代理（正午 1，日出/日落 0，夜里为负），日落后约 25 分钟民用暮光 + 蓝调天空
+const SUN_R = 5.2, SUN_S = 18.6, SUN_D = SUN_S - SUN_R;
+const sunA = h => h >= SUN_R && h <= SUN_S ? (h - SUN_R) / SUN_D * Math.PI : Math.PI + ((h - SUN_S + 24) % 24) / (24 - SUN_D) * Math.PI;
+function lighting() { const h = tod(); const sA = sunA(h), sS = Math.sin(sA); const day = clamp((sS + .1) * 2.4, 0, 1); const dusk = clamp(1 - Math.abs(sS + .03) / .22, 0, 1) * (h > 12 ? 1 : .8); const tw = clamp((sS + .22) / .22, 0, 1);
+  const skyC = C(0x0b1026).lerp(C(0x34477a), tw).lerp(C(0x87b8e8), day).lerp(C(0xf08a4b), dusk * .55); if (raining) skyC.lerp(C(0x56606b), .6 * day); sky.copy(skyC); scene.fog.color.copy(skyC); scene.fog.far = raining ? 380 : 700; scene.fog.near = raining ? 60 : 200;
+  sun.intensity = (.12 + day * 2.1) * (raining ? .45 : 1); sun.color.copy(C(0xfff1d6).lerp(C(0xff9a5a), dusk * .7)); const a = sA; sunDir.set(Math.cos(a) * .8, Math.sin(a), .45).normalize(); const fo = P.mode === 'car' && P.car ? P.car : P; sun.position.set(fo.x + sunDir.x * 400, Math.max(40, sunDir.y * 400), fo.z + sunDir.z * 400); sun.target.position.set(fo.x, 0, fo.z); hemi.intensity = .65 + day * .45;
   skyMesh.position.copy(camera.position); stars.position.copy(camera.position); clouds.position.copy(camera.position);
   { const dl = clamp(day, 0, 1); cloudMat.uniforms.cov.value += ((raining ? 1 : .45) - cloudMat.uniforms.cov.value) * .01; cloudMat.uniforms.lit.value.setRGB(.25 + dl * .75 + dusk * .3, .27 + dl * .7 + dusk * .1, .32 + dl * .66 - dusk * .1).multiplyScalar(raining ? .6 : 1); cloudMat.uniforms.shade.value.copy(cloudMat.uniforms.lit.value).multiplyScalar(raining ? .55 : .72); }
   if (W.ROADMAT) W.ROADMAT.roughness = .9 - ndWet.value * .62;
