@@ -8,6 +8,7 @@ import { ndWet } from './extras.js';
 import { IN_DT } from './vehicles.js';
 import { LAMP, Vehicle, Traffic, Peds, makePerson, CARS, PAINTS, lightState, lanePos, laneOff, sideOff, pedEdges, carEdges, carLOD } from './vehicles.js';
 import { loadKit, loadHQ } from './assets.js';
+import { makeDynRes } from './dynres.js';
 import { StoryRunner, MISSIONS } from './storyrun.js';
 try { await loadKit(window.KENNEY_B64) } catch (e) { console.warn('kit', e) }
 try { await loadHQ(window.CAR_HQ) } catch (e) { console.warn('hq cars', e) }
@@ -21,7 +22,7 @@ const TLC = new THREE.Color(); // 红绿灯颜色复用
 
 // ---------- 渲染 ----------
 const cv = $('cv'); const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: SV.set.q > 0, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, SV.set.q ? 1.6 : 1));
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, SV.set.q ? 1.6 : 1)); const COARSE = matchMedia('(pointer:coarse)'); const fpsCap = () => SV.set.fps || (COARSE.matches ? 30 : 60); const dynRes = makeDynRes(renderer.getPixelRatio());
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .95; renderer.outputColorSpace = THREE.SRGBColorSpace; if (SV.set.q) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap }
 const scene = new THREE.Scene(); const sky = new THREE.Color(0x87b8e8); scene.fog = new THREE.Fog(sky, 220, 720);
 const skyMesh = new Sky(); skyMesh.scale.setScalar(700); skyMesh.material.depthWrite = false; skyMesh.renderOrder = -1; skyMesh.frustumCulled = false; scene.add(skyMesh); const SU = skyMesh.material.uniforms; SU.turbidity.value = 6; SU.rayleigh.value = 1.6; SU.mieCoefficient.value = .006; SU.mieDirectionalG.value = .85; const sunDir = new THREE.Vector3();
@@ -321,9 +322,9 @@ function openMenu() { const o = $('panel'); o.classList.remove('hide'); o.innerH
   $('gX').onclick = () => o.classList.add('hide'); o.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { SV.set[b.dataset.k] = SV.set[b.dataset.k] ? 0 : 1; if (b.dataset.k === 'snd') { AU.broadcast?.sync(); AU.master?.gain.setTargetAtTime(SV.set.snd ? .5 : 0, AU.ctx.currentTime, .025) } save(); applyScheme(); openMenu() }); $('mFps').onclick = () => { const cur = SV.set.fps || (matchMedia('(pointer:coarse)').matches ? 30 : 60); SV.set.fps = cur === 30 ? 60 : 30; save(); openMenu() }; $('mScheme').onclick = async () => { SV.set.scheme = (SV.set.scheme + 1) % 3; save(); applyScheme(); if (SV.set.scheme === 2 && !tiltOn) await enableTilt(); openMenu() }; $('mHelp').onclick = () => { o.classList.add('hide'); $('help').classList.remove('hide') }; $('mReset').onclick = () => { const c = P.car || myCar; c.x = start.x + 3.4; c.z = start.z + 20; c.vx = c.vz = 0; P.mode = 'car'; P.car = myCar; myCar.x = c.x; myCar.z = c.z; person.visible = false; o.classList.add('hide') } }
 
 // ---------- 主循环 ----------
-let last = performance.now(), hudT = 0, fps = 60, lowT = 0; const clock = { t: 0 };
+let last = performance.now(), hudT = 0, rawDt = 0; const clock = { t: 0 };
 let lastPauseDraw = -1000, lastAutoSave = 0;
-function frame(now) { requestAnimationFrame(frame); const cap = SV.set.fps || (matchMedia('(pointer:coarse)').matches ? 30 : 60); if (cap < 60 && now - lastF < 1000 / cap - 3) return; lastF = now; let dt = Math.min(.05, (now - last) / 1000); last = now; if (document.hidden) return; if (!$('panel').classList.contains('hide') || !$('map').classList.contains('hide') || !$('help').classList.contains('hide') || !$('journey').classList.contains('hide')) { if (now - lastPauseDraw > 220) { renderer.render(scene, camera); lastPauseDraw = now } return }
+function frame(now) { requestAnimationFrame(frame); const cap = fpsCap(); if (cap < 60 && now - lastF < 1000 / cap - 3) return; lastF = now; rawDt = (now - last) / 1000; let dt = Math.min(.05, rawDt); last = now; if (document.hidden) return; if (!$('panel').classList.contains('hide') || !$('map').classList.contains('hide') || !$('help').classList.contains('hide') || !$('journey').classList.contains('hide')) { if (now - lastPauseDraw > 220) { renderer.render(scene, camera); lastPauseDraw = now } return }
   IN.dt = dt; IN_DT.v = dt; ndWet.value += ((raining ? 1 : 0) - ndWet.value) * .04; clock.t += dt; time += dt / 20 * 60 / 60 * 3; U.time.value = clock.t; const inp = input();
   // 天气
   rainT -= dt; if (rainT <= 0) { rainT = rr(60, 160); raining = !raining && rnd() < .4 ? 1 : 0; if (raining) toast('🌧️ 午后雷阵雨来了') }
@@ -385,7 +386,7 @@ function frame(now) { requestAnimationFrame(frame); const cap = SV.set.fps || (m
     $('spd').innerHTML = P.mode === 'car' ? `${Math.round(Math.abs(P.car.speed) * 3.6)}<small>km/h</small>` : '<small>步行</small>'; $('dmg').style.width = (P.mode === 'car' ? (1 - P.car.dmg) * 100 : 100) + '%';
     let mt = ''; if (mission) { const m = mission; if (m.id === 'steal') mt = `🗝️ ${m.stage === 'find' ? '找到 ' + m.car.T.n : '开到 ' + m.dest.n} · 车况 ${Math.round((1 - (m.car.dmg || 0)) * 100)}%`; else if (m.id === 'taxi') mt = `🚕 ${m.stage === 'pick' ? '去接乘客' : '送到 ' + m.dest.n + ' · ' + (m.sat >= 70 ? '😀' : m.sat >= 35 ? '😟' : '😡') + Math.max(0, Math.round(m.sat)) + '%'} · ${m.n}/${m.total}`; else if (m.id === 'deliv') mt = `🍔 送到 ${m.dest.n} · <b style="color:${m.left < 10 ? '#f87171' : '#fde047'}">${Math.max(0, m.left).toFixed(0)}s</b> · ${m.n}/${m.total}`; else mt = `🏁 ${m.n} · 检查点 ${m.i}/${m.R.pts.length - 1} · ${m.t.toFixed(1)}s` } else if (story.active) mt = story.hud(); else if (waypoint) mt = `📍 ${waypoint.label} · ${Math.round(Math.hypot(waypoint.x - me.x, waypoint.z - me.z))} m`;
     $('mtext').innerHTML = mt; $('mtext').style.display = mt ? '' : 'none'; $('ctlCar').style.display = P.mode === 'car' ? '' : 'none'; document.body.classList.toggle('car', P.mode === 'car'); $('steerBtns').style.display = P.mode === 'car' ? '' : 'none'; $('bEnter').textContent = P.mode === 'car' ? '下车' : '上车'; $('mQuit').style.display = mission || story.active ? '' : 'none'; drawMini(); saveT -= .1; if (saveT <= 0) { saveT = 3; save() } }
-  fps += (1 / Math.max(dt, .001) - fps) * .05; const capF = SV.set.fps || (matchMedia('(pointer:coarse)').matches ? 30 : 60); if (fps < capF * .82) { lowT += dt; if (lowT > 4 && renderer.getPixelRatio() > .9) { renderer.setPixelRatio(Math.max(.8, renderer.getPixelRatio() - .3)); lowT = 0 } } else lowT = 0 }
+  { const pr = dynRes.tick(rawDt, cap); if (pr) renderer.setPixelRatio(pr) } }
 let lastNode = null, camT = 0, flashT = 0, lastHand = 0, saveT = 3, lastF = 0;
 const headL = new THREE.SpotLight(0xfff4d0, 40, 70, .5, .5, 1.2); scene.add(headL, headL.target);
 $('mQuit').onclick = () => { if (mission) failMission('已放弃'); if (story.active) story.abort('已放弃') };
@@ -534,5 +535,5 @@ addEventListener('pagehide', storeOnExit); addEventListener('blur', storeOnExit)
 restoreParking();
 
 window.__TOP = (x, z, size = 160, px = 1000) => { const cam = new THREE.OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, 1, 2000); cam.position.set(x, 600, z); cam.up.set(0, 0, -1); cam.lookAt(x, 0, z); const rt = new THREE.WebGLRenderTarget(px, px); const f = scene.fog; scene.fog = null; const sv = skyMesh.visible; skyMesh.visible = false; renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); scene.fog = f; skyMesh.visible = sv; const buf = new Uint8Array(px * px * 4); renderer.readRenderTargetPixels(rt, 0, 0, px, px, buf); rt.dispose(); const c = document.createElement('canvas'); c.width = c.height = px; const id = c.getContext('2d').createImageData(px, px); for (let y = 0; y < px; y++) id.data.set(buf.subarray((px - 1 - y) * px * 4, (px - y) * px * 4), y * px * 4); c.getContext('2d').putImageData(id, 0, 0); return c.toDataURL('image/jpeg', .85) };
-window.__G = { laneOff, nearMiss: updNearMiss, taxiHit, CAMS, speedCams: updSpeedCams, AU, W, renderer, camera, scene, BRIDGES, nodes, edges, parked, police, story, npcs, P, SV, traffic, peds, startJob, JOBS, get wanted() { return wanted }, addHeat, get mission() { return mission }, setTime: h => time = h * 60, setRain: r => { raining = r }, swapCar };
+window.__G = { dynRes, laneOff, nearMiss: updNearMiss, taxiHit, CAMS, speedCams: updSpeedCams, AU, W, renderer, camera, scene, BRIDGES, nodes, edges, parked, police, story, npcs, P, SV, traffic, peds, startJob, JOBS, get wanted() { return wanted }, addHeat, get mission() { return mission }, setTime: h => time = h * 60, setRain: r => { raining = r }, swapCar };
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });
