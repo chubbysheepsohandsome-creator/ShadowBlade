@@ -4,13 +4,14 @@
 // door shut lines, side skirts), mirrors, arch liners, and 5-spoke wheels as 4 separate spinning nodes.
 // Materials: paint (recoloured by Vehicle paint), glass (vertex-coloured glass/trim/chrome/lamps), wheel (vertex-coloured).
 // usage: node tools/build_sedan.mjs assets/car_sedan.glb
+//        node tools/build_sedan.mjs assets/car_taxi.glb taxi   (same body + fixed taxi-yellow paint, roof sign, checker band)
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune, dedup, meshopt, quantize } from '@gltf-transform/functions';
 import { MeshoptEncoder } from 'meshoptimizer';
 import fs from 'fs';
 await MeshoptEncoder.ready;
-const out = process.argv[2] || 'assets/car_sedan.glb';
+const out = process.argv[2] || 'assets/car_sedan.glb', VAR = process.argv[3] || 'sedan';
 
 // ---------- dimensions (metres, +Z = front, +X = left) ----------
 const ZF = 2.3, ZR = -2.3, WF = 1.40, WR = -1.36, HUB = .33, TR = .33, RA = .415, TRACK = .775;
@@ -33,7 +34,7 @@ function yb(z) { let y = .27 + .08 * sstep(2.0, 2.3, z) + .1 * sstep(-2.0, -2.3,
 
 // ---------- mesh helpers ----------
 const COL = { paint: [1, 1, 1], glass: [.045, .06, .075], black: [.018, .018, .02], chrome: [.72, .73, .75], head: [.86, .87, .84], tail: [.32, .005, .01], tailhi: [.95, .08, .06],
-  amber: [.95, .45, .05], plate: [.86, .86, .82], grille: [.01, .01, .012], tire: [.045, .045, .048], dish: [.13, .135, .14], rim: [.66, .67, .69] };
+  amber: [.95, .45, .05], signw: [.9, .88, .8], plate: [.86, .86, .82], grille: [.01, .01, .012], tire: [.045, .045, .048], dish: [.13, .135, .14], rim: [.66, .67, .69] };
 class Mesh { constructor() { this.p = []; this.n = []; this.c = []; this.i = [] }
   v(p, n, c) { this.p.push(...p); this.n.push(...n); this.c.push(...c); return this.p.length / 3 - 1 }
   tris() { return this.i.length / 3 } }
@@ -158,6 +159,24 @@ for (const w of [WF, WR]) { const G = []; for (let a = 0; a <= 14; a++) { const 
   for (const x of [-.86, .86]) row.push([x, HUB + Math.sin(t) * (RA - .01), w + Math.cos(t) * (RA - .01)]); G.push(row) }
   loft(G, () => ['glass', 'black'], p => [p[0], HUB, w], false, true) }
 
+// ---------- taxi variant: checker band on the doors, roof sign with pixel 'TAXI' lettering ----------
+if (VAR === 'taxi') {
+  const z0 = WR + RA + .1, z1 = WF - RA - .1, n = 18, dz = (z1 - z0) / n, y0 = .56, dy = .045;
+  for (let r = 0; r < 2; r++) for (let c = 0; c < n; c++) decal('side', z0 + c * dz, z0 + (c + 1) * dz, y0 + r * dy, y0 + (r + 1) * dy, 1, 1, (r + c) % 2 ? 'black' : 'signw', .005);
+  const ry = roof(-.35) + .005; // sign sits on the roof, centred just behind the B-pillar
+  box([0, ry + .015, -.35], [.3, .015, .13], 'black', 'glass');                  // base / mounts
+  box([0, ry + .1, -.35], [.34, .07, .11], 'paint', 'paint');                    // yellow shell
+  box([0, ry + .1, -.35], [.3, .055, .114], 'signw', 'glass');                   // light panels (front/back faces show)
+  const F = { T: ['111', '010', '010', '010', '010'], A: ['010', '101', '111', '101', '101'], X: ['101', '101', '010', '101', '101'], I: ['1', '1', '1', '1', '1'] };
+  const px = .021, word = ['T', 'A', 'X', 'I']; let wid = 0; for (const ch of word) wid += F[ch][0].length * px + px; wid -= px;
+  for (const sz of [1, -1]) { let x0 = -wid / 2;
+    for (const ch of word) { const g = F[ch]; for (let r = 0; r < 5; r++) for (let c = 0; c < g[r].length; c++) if (g[r][c] === '1') {
+      const x = (x0 + (c + .5) * px) * sz, y = ry + .1 + (2 - r) * px, z = -.35 + sz * .1155, h = px * .46, m = M.glass;
+      const ids = [[-h, -h], [h, -h], [h, h], [-h, h]].map(([a, b]) => m.v([x + a, y + b, z], [0, 0, sz], COL.black));
+      if (sz > 0) m.i.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]); else m.i.push(ids[0], ids[2], ids[1], ids[0], ids[3], ids[2]) }
+      x0 += g[0].length * px + px } }
+}
+
 // ---------- wheel (left: outer face +X) ----------
 function wheel(sg) { const m = new Mesh(), S = 18;
   const ring = (prof, ck, flat) => { // prof: [[r, x]...] revolved round X
@@ -181,7 +200,7 @@ function wheel(sg) { const m = new Mesh(), S = 18;
 
 // ---------- write glTF ----------
 const doc = new Document(); const buf = doc.createBuffer();
-const mat = { paint: doc.createMaterial('paint').setBaseColorFactor([.5, .5, .52, 1]).setMetallicFactor(.55).setRoughnessFactor(.3),
+const mat = { paint: doc.createMaterial('paint').setBaseColorFactor(VAR === 'taxi' ? [.91, .58, .01, 1] : [.5, .5, .52, 1]).setMetallicFactor(.55).setRoughnessFactor(.3),
   glass: doc.createMaterial('glass').setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(.9).setRoughnessFactor(.1),
   wheel: doc.createMaterial('wheel').setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(.3).setRoughnessFactor(.55) };
 const prim = (m, mk, colours) => { const p = doc.createPrimitive().setMaterial(mat[mk])
@@ -189,7 +208,7 @@ const prim = (m, mk, colours) => { const p = doc.createPrimitive().setMaterial(m
   .setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(new Float32Array(m.n)).setBuffer(buf))
   .setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(m.i)).setBuffer(buf));
   if (colours) p.setAttribute('COLOR_0', doc.createAccessor().setType('VEC3').setArray(new Float32Array(m.c)).setBuffer(buf)); return p };
-const top_ = doc.createNode('car_sedan');
+const top_ = doc.createNode('car_' + VAR);
 const bodyMesh = doc.createMesh('body').addPrimitive(prim(M.paint, 'paint', false)).addPrimitive(prim(M.glass, 'glass', true));
 top_.addChild(doc.createNode('body').setMesh(bodyMesh));
 let tris = M.paint.tris() + M.glass.tris();
