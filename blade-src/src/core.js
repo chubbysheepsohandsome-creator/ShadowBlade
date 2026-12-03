@@ -111,7 +111,7 @@ class Game{
   this.dmgMul=this.W_.dmg*(1+.12*this.wlvl)*(1+.1*(pm.dmg||0))*(CH.has('onimask')?1.25:1)*(opt.mod==='blade'?.5:1);this.eyeMul=(1+.12*(pm.eye||0))*(CH.has('mirror')?1.35:1);this.xpMul=1+.2*(pm.wis||0);
   if(opt.mod==='tools'){p.maxEm=99;p.em=99}
   if(this.school==='PARRY')this.eyeMul*=1.25;if(this.school==='SHURA')this.dmgMul*=1.1;
-  {const tier=Math.min(2,Math.floor((this.mode==='story'?this.ci:this.mode==='world'?2:1)/2));const pool=BOUNTIES.slice().sort(()=>Math.random()-.5).slice(0,3);this.bounties=pool.map(b=>({b,goal:b.g[tier],done:false}))}
+  {const tier=Math.min(2,Math.floor((this.mode==='story'?(opt.ch??0):this.mode==='world'?2:1)/2));const pool=BOUNTIES.slice().sort(()=>Math.random()-.5).slice(0,3);this.bounties=pool.map(b=>({b,goal:b.g[tier],done:false}))}
   this.stageCfg=null;this.ci=opt.ch??0;this.si=0;this.wave=1;this.rushI=0;this.lock=null;this.camX=0;if(mode==='world')worldBegin(this);else this.startStage();
   if(pm.start&&mode==='story')setTimeout(()=>{if(this.state==='PLAY')this.levelUp()},900)}
  startStage(){this.clearStage();const p=this.p;p.x=this.W*.3;p.y=GY;p.vx=p.vy=0;p.hp=p.maxHp;p.post=0;p.gourd=p.maxGourd;p.em=Math.max(p.em,Math.min(p.maxEm,3));p.undying=this.CH.has('undying')?1:0;p.st='IDLE';p.inv=1;
@@ -468,7 +468,7 @@ this.en.splice(i,1);if(e.clone)return;this.killed++;this.runKills++;this.rc.kill
   if(this.mode==='world'&&window.drawWorld)drawWorld(c,this,'mid');for(const e of this.en)this.drawEnemy(c,e);
   this.drawPlayer(c);
   this.drawFX(c);this.drawCuts(c);this.drawHazards(c,true);if(this.mode==='world'&&window.drawWorld)drawWorld(c,this,true);c.restore();
-  this.drawFront(c);if(this.mode==='world'&&window.drawNpcTags)drawNpcTags(c,this);this.drawOverlay(c);if(this.mode==='world')drawWorldHUD(c,this)}
+  this.drawFront(c);if(this.mode==='world'&&window.drawNpcTags)drawNpcTags(c,this);this.drawOverlay(c);if(this.mode==='world')drawWorldHUD(c,this);if(this.ghostBtns)this.ghostBtns()}
  drawHazards(c,top){const t=this.time;for(const h of this.hz){if(!top&&!h.erupt){const k=1-Math.max(0,h.delay)/1.2;const col=h.type==='ice'?'147,197,253':h.type==='bolt'?'192,132,252':'251,146,60';c.fillStyle=`rgba(${col},${.25+.35*Math.abs(Math.sin(t*18))})`;c.beginPath();c.ellipse(h.x,GY+2,h.w/2,6+k*4,0,0,7);c.fill();c.strokeStyle=`rgba(${col},.9)`;c.lineWidth=1.5;c.stroke()}
    if(top&&h.erupt){const a=Math.min(1,h.life*3);if(h.type==='fire'){c.save();c.globalCompositeOperation='lighter';const g=c.createLinearGradient(0,GY,0,GY-160);g.addColorStop(0,`rgba(255,200,80,${a})`);g.addColorStop(1,'rgba(255,60,0,0)');c.fillStyle=g;c.fillRect(h.x-h.w/2,GY-160,h.w,160);c.restore()}
     else if(h.type==='ice'){c.fillStyle=`rgba(220,240,255,${a})`;c.strokeStyle=`rgba(120,180,240,${a})`;for(let i=-2;i<=2;i++){const hh=90-Math.abs(i)*22;c.beginPath();c.moveTo(h.x+i*12-8,GY);c.lineTo(h.x+i*12,GY-hh);c.lineTo(h.x+i*12+8,GY);c.fill();c.stroke()}}

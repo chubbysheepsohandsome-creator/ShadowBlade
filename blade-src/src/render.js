@@ -69,4 +69,19 @@ Object.assign(Game.prototype,{
 }
 
  /* ---------- HUD ---------- */
+
+ /* ---------- 透视按钮 ----------
+  敌人、它的「危」预警、敌方飞镖或地面危险落在某个按钮后面时，那个按钮变成半透明（仍可点），
+  手机小屏上不再被按钮挡住看不到出招。带滞后：离开后 .35 秒才恢复，不会闪烁。 */
+ ,ghostBtns(){const now=performance.now(),dt=Math.min(.1,((now-(this._gbN||now))/1000));this._gbN=now;
+  if(!this._gb)this._gb=['bSlash','bParry','bJump','bDash','bArt','bTool','bHeal','bAct','bSwap'].map(id=>({el:$(id),t:0,g:0,r:null})).filter(o=>o.el);
+  const live=this.state==='PLAY'&&!$('ctl').classList.contains('hide');this._gbR=(this._gbR||0)-dt;
+  if(live&&this._gbR<=0){this._gbR=.5;for(const b of this._gb){const R=b.el.getBoundingClientRect();b.r=b.el.offsetWidth&&!b.el.classList.contains('hide')?[R.left,R.top,R.right,R.bottom]:null}}
+  const S=this.S,ox=this.kx||0,box=[];
+  if(live){const X=x=>(x-this.camX+ox)*S;
+   for(const e of this.en){if(e.dead||e.hp<=0)continue;const hw=Math.max(18,(e.w||40)*.5),wu=e.st==='WINDUP'||e.st==='FUSE'||e.st==='AIM';box.push([X(e.x-hw),(GY-(e.h||100)-(wu?62:14))*S,X(e.x+hw),GY*S])}
+   for(const pr of this.proj)if(pr.own!=='p')box.push([X(pr.x-16),(pr.y-16)*S,X(pr.x+16),(pr.y+16)*S]);
+   for(const h of this.hz)box.push([X(h.x-h.w/2),(GY-(h.erupt?150:24))*S,X(h.x+h.w/2),(GY+8)*S])}
+  for(const b of this._gb){let hit=false;if(live&&b.r){const[l,t,r,d]=b.r,m=6;for(const q of box)if(q[0]<r-m&&q[2]>l+m&&q[1]<d-m&&q[3]>t+m){hit=true;break}}
+   if(hit)b.t=.35;else b.t=Math.max(0,b.t-dt);const g=b.t>0?1:0;if(g!==b.g){b.g=g;b.el.classList.toggle('gh',!!g)}}},
 });
