@@ -21,8 +21,7 @@ function office() { const W = 512, H = 512; const [c, x] = cv(W, H); const [e, y
     if (R() < .12) { y.fillStyle = `rgba(255,240,205,${rr(.35, .6)})`; y.fillRect(X + 4, Y + 6, cw - 8, fh - sp - 10) } }
   // 夜间整层亮灯（写字楼常见成片亮）
   for (let f = 0; f < fl; f++) if (R() < .35) { const k0 = Math.floor(rr(0, col - 2)), k1 = Math.min(col, k0 + 2 + Math.floor(rr(0, 4))); y.fillStyle = R() < .75 ? `rgba(255,244,215,${rr(.5, .8)})` : `rgba(210,230,255,${rr(.5, .8)})`; y.fillRect(k0 * cw + 4, f * fh + 6, (k1 - k0) * cw - 8, fh - sp - 10) }
-  // 两条连续斜向反光带（跨越整面）
-  for (const [o, a] of [[.15, .10], [.55, .06]]) { x.fillStyle = `rgba(215,232,245,${a})`; x.beginPath(); x.moveTo(W * o, 0); x.lineTo(W * (o + .22), 0); x.lineTo(W * (o + .02), H); x.lineTo(W * (o - .2), H); x.fill() }
+  // 斜向反光带改由 world.js 着色器按世界坐标连续绘制（贴图 12m 平铺时会断成锯齿）
   // 拱肩板（深灰蓝釉面玻璃）+ 楼板线
   for (let f = 0; f < fl; f++) { const Y = f * fh + fh - sp; const g = x.createLinearGradient(0, Y, 0, Y + sp); g.addColorStop(0, '#2b3946'); g.addColorStop(1, '#222d37'); x.fillStyle = g; x.fillRect(0, Y, W, sp); x.fillStyle = 'rgba(255,255,255,.10)'; x.fillRect(0, Y, W, 2); x.fillStyle = '#5d6872'; x.fillRect(0, f * fh + fh - 4, W, 4) }
   // 竖梃（细铝框，带高光与阴影）
