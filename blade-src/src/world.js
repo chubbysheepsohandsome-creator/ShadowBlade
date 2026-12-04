@@ -39,22 +39,34 @@ const DUELK={PARRY:{mv:{combo3:1.2,mu_tsubame:1.6,iai:.8,mu_iai:.7},say:'铁壁�
  none:{mv:{combo3:1,mu_ken:1,mu_kasumi:1,mu_tsubame:1},say:'连流派都没有？也罢，刀会替你回答。',tip:'看清起手：刀光弹刀、突刺看破、下段跳'}};
 const DUELN={mu_tsubame:'无名·燕返四连',mu_ken:'无名·见突',mu_kasumi:'无名·霞刈',mu_iai:'无名·一之太刀',iai:'居合',slam:'碎地斩',grab:'擒',thrust:'突刺',sweep:'横扫'};
 function duelPath(g){if(g.school)return g.school;let b=null,m=0;for(const k in PATHS)if((g.pc[k]||0)>m){m=g.pc[k];b=k}return b}
-function duelStart(g,n){const w=WS(),p=g.p,K=DUELK[g.school]||DUELK.none;w.q.s7=w.q.s7||1;const x0=clamp(n.x-g.W*.34,0,WORLD.R-g.W);g.lock=[x0,x0+g.W];W_.duel=1;W_.hold=[];
+function duelStart(g,n,spar){const w=WS(),p=g.p,K=DUELK[g.school]||DUELK.none;w.q.s7=w.q.s7||1;W_.spar=spar?1:0;const x0=clamp(n.x-g.W*.34,0,WORLD.R-g.W);g.lock=[x0,x0+g.W];W_.duel=1;W_.hold=[];
  for(const e of g.en.slice()){if(e.boss||Math.abs(e.x-n.x)>g.W*1.6)continue;const id=e.camp||e.named;if(id&&!W_.hold.includes(id))W_.hold.push(id);g.en.splice(g.en.indexOf(e),1)}
  p.x=n.x-110;p.face=1;p.vx=0;p.inv=1;g.camX=x0;W_.fade=.6;
  const e=g.spawn('RONIN',{x:n.x+100,elite:1});e.named='mumei';e.duel=1;e.name='剑冢守·无名';e.v='#cbd5e1';e.moves=K.mv;e.mvn=DUELN;e.ntip=K.tip;e.ranged=null;e.face=-1;
- e.hp*=2.4;e.maxHp=e.hp;e.maxPost*=1.4;e.lives=e.maxLives=2;e.sp*=1.08;e.home=e.x;e.aggro=false;e.in=1;e.sc*=1.06;g.stamp('問刀',g.cx(),LH*.3,'#cbd5e1',56);AU.play('draw',.9);saveSV();g.hud()}
+ e.hp*=2.4;e.maxHp=e.hp;e.maxPost*=1.4;e.lives=e.maxLives=2;e.sp*=1.08;e.home=e.x;e.aggro=false;e.in=1;e.sc*=1.06;g.stamp(spar?'切磋':'問刀',g.cx(),LH*.3,'#cbd5e1',56);AU.play('draw',.9);saveSV();g.hud()}
 // 二之型：第一次被处决后起身，招更快、一之太刀更常出
 function duelP2(g,e){e.wd*=.85;e.sp*=1.12;e.moves=Object.assign({},e.moves,{mu_iai:1.4,mu_tsubame:1.2});g.stamp('二之型',g.cx(),LH*.4,'#cbd5e1',56);g.text(e.x,GY-e.h-60,'……再来。','#e2e8f0',1.6);AU.danger();g.flash=.25;g.flashC='#cbd5e1';g.ring(e.x,GY-e.h*.5,'#e2e8f0',180,5)}
 function duelEnd(){if(W_.calm)W_.spawnT=Math.max(W_.spawnT,8);W_.calm=0;W_.duel=0;for(const id of W_.hold||[])delete W_.active[id];W_.hold=[]}
-function duelWin(g,e){const w=WS();W_.duel=0;W_.calm=1;g.lock=null;w.q.s7=2;setTimeout(()=>{g.corpses=g.corpses.filter(c=>c.v!=='#cbd5e1')},0);g.soulRun+=600;g.stamp('一本',g.cx(),LH*.36,'#e2e8f0',60);worldSave(g);
+function duelWin(g,e){const w=WS();W_.duel=0;W_.calm=1;g.lock=null;if(W_.spar){sparWin(g);return}w.q.s7=2;setTimeout(()=>{g.corpses=g.corpses.filter(c=>c.v!=='#cbd5e1')},0);g.soulRun+=600;g.stamp('一本',g.cx(),LH*.36,'#e2e8f0',60);worldSave(g);
  const path=duelPath(g),P=path&&PATHS[path],sk=path&&SKILLS.find(s=>s.path===path&&!g.skills.has(s.id));
  const lines=[['mumei','……好刀。'],['mumei','我和白鬓同门学剑。他成了剑圣，我守着这座刀冢，替输给我的人看着他们的刀。'],
   sk?['mumei',`这一式是${P.name}的真传「${sk.name}」，我替死人保管了很多年。拿去吧。`]:['mumei','我能教你的，你已经全会了。这些魂玉，算是刀冢的供奉。'],
   ['mumei','去天守。替我问他一句——当年那一刀，他后悔过没有。']];
+ if(w.bossDone.saint)lines.push(...s8Lines(1));
  const give=()=>{if(sk){g.pickSkill(sk);w.skills=[...g.skills];g.text(g.p.x,GY-140,'真传 · '+sk.name,P.color,1.6)}else g.soulRun+=1500;worldSave(g);g.hud();toast(`支线完成：剑冢问刀 · ${sk?'习得「'+sk.name+'」':'+1500 魂玉'} · +600 魂玉`)};
  const go=()=>{if(g.mode!=='world')return;if(g.state==='LVL'||g.state==='TALK'||g.state==='PAUSE'){setTimeout(go,400);return}g.state='TALK';$('ctl').classList.add('hide');const n=WORLD.npcs.find(o=>o.id==='mumei');g.p.x=n.x-70;g.p.face=1;g.p.vx=0;g.camX=clamp(g.p.x-g.W*.45,0,WORLD.R-g.W);W_.fade=.5;
-  talk(lines,()=>{g.state='PLAY';$('ctl').classList.remove('hide');give();duelEnd()})};setTimeout(go,1300)}
+  talk(lines,()=>{g.state='PLAY';$('ctl').classList.remove('hide');give();duelEnd();if(s8Ready())setTimeout(()=>s8Done(g),1600)})};setTimeout(go,1300)}
+// 半寸（s8）：剑冢问刀 + 问剑剑圣 两者都完成后，把白鬓的回答带回剑冢；之后可随时与无名切磋
+const SAINT_ASK=[['p','剑冢的无名托我问你一句——当年那一刀，你后悔过没有？'],['saint','……无名。他还守着那座冢啊。'],['saint','那一刀，我收了半寸。我赢了剑圣的名号，却再没敢回去见他。'],['saint','把这个刀穗还给他。告诉他——是我输了。'],['nar','获得「白鬓的刀穗」· 支线：半寸（把它带回剑冢）']];
+function s8Ready(){const w=WS();return w.q.s7===2&&w.q.s8!==2&&(w.q.s8===1||!!w.bossDone.saint)}
+function s8Lines(late){const w=WS();return [...(late?[['mumei','……你身上有天守的刀气。你已经见过他了。']]:[['mumei','你从天守回来了。……他怎么说？']]),
+ ...(w.q.s8===1?[['p','他说，那一刀他收了半寸。是他输了。'],['nar','你把白鬓的刀穗放在剑冢最高的那把刀上。']]:[['p','我没来得及问。他最后只说——我的刀，比他当年更干净。'],['mumei','……是么。他还是那样，从不说自己。']]),
+ ['mumei','当年师父让我们比一场。赢的下山做剑圣，输的留下守冢。'],['mumei','我一直以为，是我输了。'],['mumei','刀冢我还会守下去。往后想练刀就来——不收你的命，只陪你过招。']]}
+function s8Done(g){const w=WS();if(w.q.s8===2)return;w.q.s8=2;g.soulRun+=2000;worldSave(g);g.hud();AU.play('sheath',.8,1,0,.4);g.stamp('半寸',g.cx(),LH*.36,'#e2e8f0',54);toast('支线完成：半寸 · +2000 魂玉 · 可随时与无名切磋')}
+const SPARL=['……好。今天的刀比昨天稳。','刀慢了半拍。不过，赢了就是赢了。','白鬓要是看见，也会点头的。','再来。刀要磨，人也要磨。'];
+function sparWin(g){setTimeout(()=>{g.corpses=g.corpses.filter(c=>c.v!=='#cbd5e1')},0);g.soulRun+=400;g.stamp('一本',g.cx(),LH*.36,'#e2e8f0',60);worldSave(g);
+ const go=()=>{if(g.mode!=='world')return;if(g.state==='LVL'||g.state==='TALK'||g.state==='PAUSE'){setTimeout(go,400);return}g.state='TALK';$('ctl').classList.add('hide');const n=WORLD.npcs.find(o=>o.id==='mumei');g.p.x=n.x-70;g.p.face=1;g.p.vx=0;g.camX=clamp(g.p.x-g.W*.45,0,WORLD.R-g.W);W_.fade=.5;
+  talk([['mumei',SPARL[Math.floor(Math.random()*SPARL.length)]]],()=>{g.state='PLAY';$('ctl').classList.remove('hide');W_.spar=0;g.hud();toast('切磋获胜 · +400 魂玉');duelEnd()})};setTimeout(go,1300)}
 // 每境的场景物件（确定性随机）
 const PROPS=(()=>{const out=[];const keep=[...WORLD.houses,...WORLD.shrines.map(s=>s.x),...WORLD.camps.map(c=>c.x),...WORLD.gates.map(g=>g.x),...WORLD.lairs.map(l=>l.x+130),...WORLD.npcs.map(n=>n.x)];const sets=[['boat','post','toro','net'],['bamboo','bamboo','grave','bamboo'],['toro','pagoda','grave','sotoba'],['wreck','banner','burnt','wreck'],['pine','pine','tower','pine'],['wall','pine','banner','wall']];let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;for(let reg=0;reg<6;reg++){for(let x=reg*RW+140;x<(reg+1)*RW-140;x+=180+r()*200){if(keep.some(k=>Math.abs(k-x)<150))continue;out.push({x,k:sets[reg][Math.floor(r()*4)],s:.8+r()*.5,v:r()})}}return out})();
 const MAINQ=[{id:'m1',n:'清剿村外的野武士营地',t:'c0',r:300,x:2500},{id:'m2',n:'讨伐竹林之主·胧',t:'oboro',r:800,x:6000},{id:'m3',n:'讨伐破戒僧·玄冥',t:'genmei',r:1000,x:9150},{id:'m4',n:'讨伐赤备将·焰鬼',t:'enki',r:1200,x:12350},{id:'m5',n:'讨伐雪鬼·冰牙',t:'hyoga',r:1500,x:15550},{id:'m6',n:'问剑剑圣·白鬓',t:'saint',r:2500,x:18650}];
@@ -65,7 +77,8 @@ const SIDEQ={
  s4:{n:'带回三块玉钢给源五郎',giver:'smith',need:['steel',3],rw:'当前武器免费锻造 +1'},
  s5:{n:'镇压妖狐祠的阳炎',giver:'hermit',rw:'1500 魂玉 + 护符「不屈之念」'},
  s6:{n:'雪岭的笛声：找回与一的竹笛',giver:'jubei',need:['flute',1],rw:'灵符上限 +1 + 800 魂玉'},
- s7:{n:'剑冢问刀：以本流派胜过无名',giver:'mumei',rw:'本流派真传一式 + 600 魂玉'}};
+ s7:{n:'剑冢问刀：以本流派胜过无名',giver:'mumei',rw:'本流派真传一式 + 600 魂玉'},
+ s8:{n:'半寸：把剑圣的回答带回剑冢',giver:'mumei',rw:'2000 魂玉 + 随时与无名切磋'}};
 CAST.board={n:'悬赏告示',c:'#fde68a'};CAST.smith={n:'铁匠 · 源五郎',c:'#fdba74'};CAST.merchant={n:'行商 · 阿竹',c:'#86efac'};CAST.hermit={n:'隐僧 · 空也',c:'#fde68a'};CAST.fox={n:'妖狐祠',c:'#fca5a5'};CAST.jubei={n:'逃兵 · 十藏',c:'#fca5a5'};CAST.mumei={n:'剑冢守 · 无名',c:'#cbd5e1'};
 const WV={mumei:'#cbd5e1',jubei:'#64748b',smith:'#8a6d4f',merchant:'villager',hermit:'monk',elder:'villager',sayo:'villager'};
 let W_={near:null,regI:-1,fade:0,lair:null,spawnT:4,saveT:0,active:{}};
@@ -88,15 +101,15 @@ function worldRegion(g,force){const r=regAt(g.p.x);if(r===W_.regI&&!force)return
 function worldSave(g){const w=WS();w.lvl=g.level;w.xp=g.xp;w.xpNext=g.xpNext;w.skills=[...g.skills];w.awaken=g.awaken;w.pos=g.p.x;saveSV()}
 function worldExit(){if(!G||G.mode!=='world')return;const w=WS();if(G.soulRun>0){SV.soul+=Math.round(G.soulRun);G.soulRun=0}worldSave(G);$('bMap').classList.add('hide');$('bAct').classList.add('hide');G.lock=null}
 function worldLeave(){$('pause').classList.add('hide');const banked=Math.round(G.soulRun);worldExit();toast(`已离开大世界 · 携带的 ${banked} 魂玉已存入`);toHub()}
-function worldDeath(g){const w=WS();const lost=Math.round(g.soulRun*.5);g.soulRun-=lost;g.state='WAIT';setTimeout(()=>{g.clearStage();g.lock=null;W_.lair=null;duelEnd();$('boss').classList.add('hide');w.pos=WORLD.shrines[w.lastShr||0].x+60;
+function worldDeath(g){const w=WS();const sp=W_.spar;W_.spar=0;const lost=sp?0:Math.round(g.soulRun*.5);g.soulRun-=lost;g.state='WAIT';setTimeout(()=>{g.clearStage();g.lock=null;W_.lair=null;duelEnd();$('boss').classList.add('hide');w.pos=sp?16380:WORLD.shrines[w.lastShr||0].x+60;
   const p=g.p;p.dead=false;p.x=w.pos;p.y=GY;p.hp=p.maxHp;p.gourd=p.maxGourd;p.post=0;p.inv=2;p.st='IDLE';g.camX=clamp(p.x-g.W*.45,0,WORLD.R-g.W);for(const id in W_.active)delete W_.active[id];
-  g.state='PLAY';worldRegion(g,true);g.stamp('死',g.cx(),LH*.42,'#e11d48',90);toast(`刀折魂散……在${WORLD.shrines[w.lastShr||0].n}醒来 · 遗失 ${lost} 魂玉`);g.hud()},1300)}
+  g.state='PLAY';worldRegion(g,true);if(sp){g.stamp('負',g.cx(),LH*.42,'#cbd5e1',80);toast('切磋落败 · 无名收了刀（魂玉无损）')}else{g.stamp('死',g.cx(),LH*.42,'#e11d48',90);toast(`刀折魂散……在${WORLD.shrines[w.lastShr||0].n}醒来 · 遗失 ${lost} 魂玉`)};g.hud()},1300)}
 function worldBty(){const w=WS();const d=todayKey();if(!w.bty||w.bty.d!==d){const r=seeded(d*13+5);const reg=Math.min(5,Math.max(1,Object.keys(w.bossDone).length+1));const L=[{k:'kill',reg:Math.floor(r()*reg),goal:8,rw:500},{k:'camp',goal:1,rw:600},{k:'elite',goal:3,rw:700},{k:'ambush',goal:1,rw:450}];w.bty={d,list:L.sort(()=>r()-.5).slice(0,3).map(x=>Object.assign(x,{prog:0,claimed:0}))};saveSV()}return w.bty}
 function btyName(b){return b.k==='kill'?`在「${WORLD.regions[b.reg].n}」斩敌 ${b.goal} 人`:b.k==='camp'?'制压任意营地 1 处':b.k==='elite'?`斩杀精锐 ${b.goal} 名`:'击退一次伏击'}
 function btyAdd(k,x){const B=worldBty();for(const b of B.list){if(b.claimed||b.prog>=b.goal||b.k!==k)continue;if(k==='kill'&&regAt(x)!==b.reg)continue;b.prog++;if(b.prog>=b.goal)toast(`📜 悬赏达成：${btyName(b)} · 回村子告示板领赏`)}}
 function questDone(id){return WS().q[id]===2}
 function giveMain(g){const w=WS();const m=MAINQ[w.main];if(!m)return;toast(`◆ 新的主线：<b>${m.n}</b>`)}
-function mainAdvance(g,target){const w=WS();const m=MAINQ[w.main];if(!m||m.t!==target)return;g.soulRun+=m.r;w.main++;g.stamp('任务完成',g.cx(),LH*.33,'#fbbf24',36);toast(`◆ 主线完成：${m.n} · +${m.r} 魂玉`);AU.awaken();if(w.main<MAINQ.length)setTimeout(()=>giveMain(g),1800);else setTimeout(()=>{g.state='TALK';$('ctl').classList.add('hide');talk([['saint','……你的刀，比我当年更干净。'],['nar','六境首领尽数讨平。血月渐渐褪去了颜色。'],['nar','【大世界通关】你可以继续游历、清剿营地、完成支线。']],()=>{g.state='PLAY';$('ctl').classList.remove('hide')})},2600);worldSave(g)}
+function mainAdvance(g,target){const w=WS();const m=MAINQ[w.main];if(!m||m.t!==target)return;g.soulRun+=m.r;w.main++;g.stamp('任务完成',g.cx(),LH*.33,'#fbbf24',36);toast(`◆ 主线完成：${m.n} · +${m.r} 魂玉`);AU.awaken();if(w.main<MAINQ.length)setTimeout(()=>giveMain(g),1800);else setTimeout(()=>{g.state='TALK';$('ctl').classList.add('hide');talk([['saint','……你的刀，比我当年更干净。'],...(w.q.s7===2&&!w.q.s8?(w.q.s8=1,saveSV(),SAINT_ASK):[]),['nar','六境首领尽数讨平。血月渐渐褪去了颜色。'],['nar','【大世界通关】你可以继续游历、清剿营地、完成支线。']],()=>{g.state='PLAY';$('ctl').classList.remove('hide')})},2600);worldSave(g)}
 function worldGive(g,what){const w=WS();if(what==='steel'){w.inv.steel++;toast('获得 <b>玉钢</b>（'+w.inv.steel+'）')}}
 /* ---------- 每帧逻辑 ---------- */
 function worldUpdate(g,dt){const p=g.p,w=WS();g.stTime+=dt;worldRegion(g);W_.fade=Math.max(0,W_.fade-dt);
@@ -124,7 +137,7 @@ function worldUpdate(g,dt){const p=g.p,w=WS();g.stTime+=dt;worldRegion(g);W_.fad
  let near=null,nd=60;const cand=WORLD.npcs.map(n=>({k:'npc',o:n,x:n.x})).concat(WORLD.shrines.map(s=>({k:'shrine',o:s,x:s.x})));for(const c of cand){const d=Math.abs(c.x-p.x);if(d<nd){nd=d;near=c}}
  W_.near=near;const b=$('bAct');if(near&&!g.lock){if(b._k!==near.o.n){b._k=near.o.n;b.innerHTML=icon(near.k==='shrine'?'shinto-shrine':'conversation')+`<span>${near.k==='shrine'?'参拜':'交谈'}</span>`}b.classList.remove('hide')}else b.classList.add('hide');
  // 任务追踪
- const m=MAINQ[w.main];let s='';if(g.lock)s=W_.duel?'問刀 · 击败剑冢守·无名':'击败首领';else if(m){const gx=m.x,dx=gx-p.x;s=`◆ ${m.n}|${Math.abs(dx)<80?'就在附近':(dx>0?'▶ ':'◀ ')+Math.round(Math.abs(dx)/10)+' 步'}`;const gate=WORLD.gates.find(q=>!gateOpen(q));if(gate&&p.x>gate.x-300&&m.x>gate.x)s='结界封路 · 先完成本境的主线'}else s='自由游历 · 支线与营地';
+ const m=MAINQ[w.main];let s='';if(g.lock)s=W_.duel?(W_.spar?'切磋 · 剑冢守·无名（不失魂玉）':'問刀 · 击败剑冢守·无名'):'击败首领';else if(m){const gx=m.x,dx=gx-p.x;s=`◆ ${m.n}|${Math.abs(dx)<80?'就在附近':(dx>0?'▶ ':'◀ ')+Math.round(Math.abs(dx)/10)+' 步'}`;const gate=WORLD.gates.find(q=>!gateOpen(q));if(gate&&p.x>gate.x-300&&m.x>gate.x)s='结界封路 · 先完成本境的主线'}else if(w.q.s8===1){const dx=16450-p.x;s=`◇ 白鬓的刀穗 · 带回剑冢|${Math.abs(dx)<80?'就在附近':(dx>0?'▶ ':'◀ ')+Math.round(Math.abs(dx)/10)+' 步'}`}else s='自由游历 · 支线与营地';
  {const fl=WORLD.items.find(i=>i.k==='flute');if(!g.lock&&itemLive(fl,w)&&Math.abs(fl.x-p.x)<900){const d=fl.x-p.x;s=`◇ 与一的竹笛|${Math.abs(d)<60?'就在脚下':(d>0?'▶ ':'◀ ')+Math.round(Math.abs(d)/10)+' 步'}`}}
  const ob=$('obj');if(ob._s!==s){ob._s=s;const k=s.indexOf('|');if(k<0)ob.textContent=s;else{ob.innerHTML='<span class="on"></span><span class="od"></span>';ob.firstChild.textContent=s.slice(0,k);ob.lastChild.textContent=s.slice(k+1)}ob.classList.toggle('split',k>=0);ob.classList.remove('warn')}
  W_.saveT-=dt;if(W_.saveT<=0){W_.saveT=10;worldSave(g)}}
@@ -166,6 +179,8 @@ function worldInteract(){const g=G;if(g.mode!=='world'||g.state!=='PLAY'||!W_.ne
    setTimeout(()=>{if(g.mode!=='world'||g.state!=='WAIT'){toast('支线完成：灵符上限 +1 · +800 魂玉');return}T([['nar','笛声顺着雪岭飘远。风雪，像是停了一瞬。'],['jubei','……谢谢你。这些灵符是我从军营里带出来的，留给用得上的人吧。'],['jubei','等腿好了，我就回家，替与一看看娘。']],()=>toast('支线完成：灵符上限 +1 · +800 魂玉'))},3400)});
   else T([['jubei',w.q.s6===2?'笛子我收好了。等雪停了就动身。':w.named.shirayuki?'白雪死了？那笛子应该就落在她盘踞的雪地上……再往东一点。':'白雪就在东边的雪原上。小心她的刀，比风雪还冷。']]);return}
  if(id==='mumei'){const K=DUELK[g.school]||DUELK.none,pn=g.school?PATHS[g.school].name:'';
+   if(s8Ready()){T(s8Lines(),()=>s8Done(g));return}
+   if(w.q.s8===2){C('无名坐在剑冢前擦刀。「想练刀？」',[['切磋 · 无名（胜 +400 魂玉）','go'],['改日再来','bye']],v=>{if(v==='go')duelStart(g,n.o,1)});return}
    if(w.q.s7===2){T([['mumei','刀冢里多了一把空鞘——是我的。去天守吧。']]);return}
    const ask=()=>C('无名按住刀柄，等你拔刀。',[['拔刀 · 问刀','go'],['改日再来','bye']],v=>{if(v==='go')duelStart(g,n.o);else{w.q.s7=w.q.s7||1;saveSV()}});
    if(!w.q.s7)T([['mumei','……又一个提着刀的人。'],['mumei','这里是剑冢。插在这里的每一把刀，主人都输给了我。'],['mumei',(pn?`你修的是${pn}。`:'')+K.say],['nar','支线：'+SIDEQ.s7.n+' · 胜者可得本流派真传一式']],ask);
@@ -174,7 +189,7 @@ function worldInteract(){const g=G;if(g.mode!=='world'||g.state!=='PLAY'||!W_.ne
 /* 剑冢：土丘上斜插着输家的刀，刀穗随风摆动 */
 function swordMound(c,x,t){const b=GY+4;c.fillStyle=WCOL;c.beginPath();c.moveTo(x-40,b);c.quadraticCurveTo(x+60,b-46,x+160,b);c.fill();
  const sw=[[-10,-.32,64],[18,-.12,72],[44,.08,80],[70,-.2,66],[96,.22,74],[122,.34,58],[30,.4,50],[84,-.4,52]];for(const[dx,a,h]of sw){const bx=x+dx,by=b-Math.max(4,30-Math.abs(dx-60)*.45);c.save();c.translate(bx,by);c.rotate(a);
-  c.fillStyle='rgba(150,160,180,.55)';c.fillRect(-1.5,-h,3,h);c.fillStyle=WCOL;c.fillRect(-7,-h-2,14,4);c.fillRect(-2,-h-18,4,16);c.fillStyle=`rgba(190,30,40,${.55+.1*Math.sin(t*2+dx)})`;c.fillRect(1,-h-14+Math.sin(t*2.2+dx)*2,2+Math.sin(t*1.7+dx)*1.5,10);c.restore()}
+  c.fillStyle='rgba(150,160,180,.55)';c.fillRect(-1.5,-h,3,h);c.fillStyle=WCOL;c.fillRect(-7,-h-2,14,4);c.fillRect(-2,-h-18,4,16);c.fillStyle=`rgba(190,30,40,${.55+.1*Math.sin(t*2+dx)})`;c.fillRect(1,-h-14+Math.sin(t*2.2+dx)*2,2+Math.sin(t*1.7+dx)*1.5,10);if(dx===44&&WS().q.s8===2){c.fillStyle='rgba(241,245,249,.9)';c.beginPath();c.shadowColor='rgba(226,232,240,.8)';c.shadowBlur=8;c.moveTo(3,-h-15);c.quadraticCurveTo(10+Math.sin(t*1.6)*3,-h,6+Math.sin(t*2.1)*5,-h+22);c.lineTo(0,-h+20);c.quadraticCurveTo(4,-h-2,-2,-h-14);c.fill();c.shadowBlur=0;c.fillStyle='#f8fafc';c.fillRect(-2,-h-18,7,4)}c.restore()}
  c.fillStyle=WCOL;c.fillRect(x-58,b-44,16,44);c.fillRect(x-62,b-48,24,6);c.fillStyle='rgba(203,213,225,.5)';c.font='900 10px SBSerif,serif';c.textAlign='center';c.fillText('剑',x-50,b-30);c.fillText('冢',x-50,b-17)}
 /* 十藏的笛声：尺八式五声音阶，轻柔不刺耳 */
 function fluteSong(g,x){const N=[[587,0,.55],[698,.55,.4],[784,.95,.8],[698,1.8,.35],[587,2.15,.5],[523,2.65,1.1]];for(const[f,d,l]of N){AU.tone(f,l+.15,'sine',.07,f*.985,d);AU.tone(f/2,l+.1,'triangle',.025,null,d);setTimeout(()=>{if(g.mode==='world')g.text(x+rand(-18,18),GY-118,'〜','#bae6fd',1.4)},d*1000)}}
@@ -186,7 +201,7 @@ function worldMap(){const g=G;if(g.mode!=='world'||g.state!=='PLAY')return;g.sta
  const sq=Object.entries(SIDEQ).filter(([k])=>w.q[k]).map(([k,q])=>`<div class="${w.q[k]===2?'ok':''}">${w.q[k]===2?'✓':'◇'} ${q.n}${q.need&&w.q[k]!==2?`（${Math.min(w.inv[q.need[0]]||0,q.need[1])}/${q.need[1]}）`:''}${w.q[k]===2?'':` <small style="display:block;padding-left:1.2em">奖励：${q.rw}</small>`}</div>`).join('')||'<div style="color:#888">与村里的人交谈来接取支线。</div>';
  el.innerHTML=`<h2 class="serif">苇名 · 六境图</h2><div class="wbar">${WORLD.regions.map((r,i)=>`<div class="rg${regAt(g.p.x)===i?' cur':''}"><span>${r.n}</span></div>`).join('')}${mk.join('')}</div>
  <div class="wq"><div><b class="serif">主线</b><div>${m?'◆ '+m.n:'✓ 六境首领尽数讨平'}</div><div style="color:#aaa;font-size:11px">首领 ${Object.keys(w.bossDone).length}/6 · 营地制压 ${Object.values(w.camps).filter(v=>v==='done').length}/${WORLD.camps.length}</div></div><div><b class="serif">支线</b>${sq}</div>
- <div><b class="serif">行囊</b><div>护身符 ${w.inv.charm} · 佛珠 ${w.inv.bead} · 玉钢 ${w.inv.steel}${w.inv.flute?' · 与一的竹笛':''}</div><div>携带魂玉 ${Math.round(g.soulRun)}（死亡会遗失一半，到地藏处存入）</div></div></div>
+ <div><b class="serif">行囊</b><div>护身符 ${w.inv.charm} · 佛珠 ${w.inv.bead} · 玉钢 ${w.inv.steel}${w.inv.flute?' · 与一的竹笛':''}${w.q.s8===1?' · 白鬓的刀穗':''}</div><div>携带魂玉 ${Math.round(g.soulRun)}（死亡会遗失一半，到地藏处存入）</div></div></div>
  <div class="row2"><button class="bigbtn" id="wmClose">返回</button><button class="smallbtn" id="wmLeave">离开大世界</button></div>`;
  el.classList.remove('hide');$('wmClose').onclick=()=>{el.classList.add('hide');g.state='PLAY'};$('wmLeave').onclick=()=>{el.classList.add('hide');g.state='PLAY';worldLeave()}}
 /* ---------- 绘制 ---------- */
@@ -240,7 +255,7 @@ function drawWorld(c,g,layer){const t=g.time,w=WS(),x0=g.camX-200,x1=g.camX+g.W+
   return}
  if(layer===true&&SV.set.fx){const reg=regAt(g.cx()),fk=['post','bamboo','bamboo','burnt','pine','pine'][reg];c.save();c.globalAlpha=.9;for(let i=-1;i<4;i++){const base=Math.floor(g.camX*1.35/700)*700+i*700+((i*131)%3)*90,xw=base-g.camX*.35;if(xw<g.camX-200||xw>g.camX+g.W+200)continue;c.save();c.translate(xw,LH+30);c.scale(1.5,1.5);c.translate(-xw,-(GY+4));prop(c,{x:xw,k:fk,s:1,v:.5},t);c.restore()}c.restore()}
  if(layer===true&&W_.fade>0){c.fillStyle=`rgba(0,0,0,${W_.fade*.5})`;c.fillRect(g.camX-20,0,g.W+40,LH)}}
-function questMark(id){const w=WS();if(id==='board'){const B=w.bty;return B&&B.d===todayKey()&&B.list.some(b=>b.prog>=b.goal&&!b.claimed)?'?':(!B||B.d!==todayKey())?'!':''}if(id==='elder')return w.main>=1&&!w.q.s2?'!':w.q.s2===3?'?':'';if(id==='sayo')return!w.q.s1?'!':w.q.s1===1&&w.inv.charm>=3?'?':'';if(id==='hermit')return!w.q.s3?'!':w.q.s3===1&&w.inv.bead>=5?'?':'';if(id==='smith')return!w.q.s4?'!':w.q.s4===1&&w.inv.steel>=3?'?':'';if(id==='jubei')return!w.q.s6?'!':w.q.s6===1&&w.inv.flute>=1?'?':'';if(id==='mumei')return w.q.s7===2?'':'!';return''}
+function questMark(id){const w=WS();if(id==='board'){const B=w.bty;return B&&B.d===todayKey()&&B.list.some(b=>b.prog>=b.goal&&!b.claimed)?'?':(!B||B.d!==todayKey())?'!':''}if(id==='elder')return w.main>=1&&!w.q.s2?'!':w.q.s2===3?'?':'';if(id==='sayo')return!w.q.s1?'!':w.q.s1===1&&w.inv.charm>=3?'?':'';if(id==='hermit')return!w.q.s3?'!':w.q.s3===1&&w.inv.bead>=5?'?':'';if(id==='smith')return!w.q.s4?'!':w.q.s4===1&&w.inv.steel>=3?'?':'';if(id==='jubei')return!w.q.s6?'!':w.q.s6===1&&w.inv.flute>=1?'?':'';if(id==='mumei')return w.q.s7!==2?'!':s8Ready()?'?':'';return''}
 /* NPC 名牌：画在前景竹影之上（屏幕坐标），带底板，靠近时金边高亮，不再被竹子/按钮遮住 */
 function drawNpcTags(c,g){if(g.zoom>1.01||g.state==='TALK')return;const t=g.time,ox=g.kx||0;c.save();c.textAlign='center';c.textBaseline='middle';
  for(const n of WORLD.npcs){if(n.id==='fox'||n.id==='mumei'&&W_.duel)continue;const sx=n.x-g.camX+ox;if(sx<-60||sx>g.W+60)continue;const y=GY-112,near=W_.near&&W_.near.o===n,mark=questMark(n.id);
