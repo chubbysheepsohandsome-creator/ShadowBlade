@@ -360,7 +360,7 @@ function buildLandmarks(scene, lam) { const out = {}; const g = new GB();
   const wp = LL(-27.47505, 153.02085); out.wheel = ndWheel(scene, wp.x, wp.z); addSolid(wp.x, wp.z, 14, 10, 30, 'wheel');
   // 人造海滩 Streets Beach
   const bp = LL(-27.47790, 153.02265); const beach = new THREE.Mesh(new THREE.CircleGeometry(24, 24), new THREE.MeshPhongMaterial({ color: 0x3fc8e0, emissive: 0x0b3040, shininess: 90 })); beach.rotation.x = -Math.PI / 2; beach.scale.set(1.6, 1, 1); beach.position.set(bp.x, .32, bp.z); scene.add(beach); g.box(bp.x, .14, bp.z, 90, .25, 56, C3(0xe8d8a8));
-  ndCityHall(scene);
+  NIGHT_MATS.push([ndCityHall(scene), 1]);
   // 袋鼠角悬崖（河边岩壁）
   for (let i = 0; i < 26; i++) { const t = i / 25; const a = LL(-27.4745 - t * .0080, 153.0322 + Math.sin(t * 3) * .0006); if (inRiver(a.x, a.z) || inBuilding(a.x, a.z)) continue; g.box(a.x, 7, a.z, 9, 14 + rnd() * 6, 9, C3(0x8a6f58, rr(-.05, .05)), rnd()) }
   scene.add(new THREE.Mesh(g.build(), lam));

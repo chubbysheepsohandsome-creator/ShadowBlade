@@ -161,18 +161,27 @@ function cityHall(b) {
     const radii=[16.8,15.9,13.7,10.1,3.1], levels=[20,22.4,24.4,26.2,27.5];
     b.tube([0,levels[i],-5],[0,levels[i+1],-5],radii[i],radii[i+1],copper,24);
   }
+  // Windows: recessed glass, sandstone surround, sill, and (main floors) mullion, transom and hood.
+  // glass is a unique colour; extras.js hallMat() finds it to tint panes and light them at night.
+  const glass=0x2f4650;
+  const win=(ax,s,face,u,y,w,h,full)=>{
+    const P=(d,uu,yy)=>ax==='x'?[s*(face+d),yy,uu]:[uu,yy,s*(face+d)];
+    const S=(dn,du,dy)=>ax==='x'?[dn,dy,du]:[du,dy,dn];
+    b.box(P(.06,u,y),S(.12,w,h),glass);
+    for (const k of [-1,1]) b.box(P(.15,u+k*(w/2+.14),y),S(.3,.28,h+.56),trim);
+    b.box(P(.15,u,y+h/2+.14),S(.3,w,.28),trim);
+    b.box(P(.21,u,y-h/2-.12),S(.42,w+.62,.2),trim);
+    if (!full) return;
+    b.box(P(.1,u,y),S(.2,.09,h),trim);
+    b.box(P(.1,u,y+h*.2),S(.2,w,.09),trim);
+    b.box(P(.25,u,y+h/2+.44),S(.5,w+.9,.24),trim);
+  };
+  const rows=[[2.45,1.4,1.6,0],[6.9,1.8,3.5,1],[11.3,1.8,3.1,1],[16.05,1.4,1.5,0]];
   for (const s of [-1,1]) {
-    for (let i=0;i<8;i++) {
-      const z=-22+i*5.65;
-      b.box([s*31.57,9.5,z],[.16,5,1.81],slate);
-      b.box([s*31.59,4.15,z],[.16,1.98,1.48],dark);
-    }
-    for (let i=0;i<3;i++) {
-      const x=s*(18.9+i*4.62);
-      b.box([x,9.8,22.59],[2.16,4.50,.16],slate);
-      b.box([x,15.45,22.59],[2,2.20,.16],slate);
-    }
+    for (let i=0;i<8;i++) for (const [y,w,h,f] of rows) win('x',s,31.5,-22+i*5.65,y,w,h,f);
+    for (let i=0;i<3;i++) for (const [y,w,h,f] of rows) win('z',1,22.5,s*(18.9+i*4.62),y,w+.3,h,f);
   }
+  for (let i=0;i<10;i++) for (const [y,w,h,f] of rows) win('z',-1,26.5,-27+i*6,y,w,h,f);
   for (let i=0;i<5;i++) {
     b.box([0,(5-i)*.155,24.1+i*.55],[31.4+i*.51,(5-i)*.31,2.4],trim);
   }
