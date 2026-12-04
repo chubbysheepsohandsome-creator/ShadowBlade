@@ -41,7 +41,10 @@ function carLamps(bb, T) { const W = bb.max.x - bb.min.x, H = bb.max.y - bb.min.
 export function makeCar(type, color) {
   const T = CARS.find(c => c.id === type) || CARS[0];
   if (KIT.ok) { const k = kitCar(type, color, T.len * (T.bus ? .55 : 1)); if (k) { const g = k.group; const l = []; const L = T.len, W = T.w; const lb = carLamps(new THREE.Box3().setFromObject(g), T); const lm = lb.night; g.add(lm, lb.brake);
-    let siren = null; if (T.police) { siren = [new THREE.Mesh(new THREE.BoxGeometry(.45, .2, .25), new THREE.MeshBasicMaterial({ color: 0xff0000 })), new THREE.Mesh(new THREE.BoxGeometry(.45, .2, .25), new THREE.MeshBasicMaterial({ color: 0x0044ff }))]; siren[0].position.set(-.28, T.h + .25, 0); siren[1].position.set(.28, T.h + .25, 0); g.add(...siren) }
+    let siren = null; if (T.police) { siren = [new THREE.Mesh(new THREE.BoxGeometry(.45, .2, .25), new THREE.MeshBasicMaterial({ color: 0xff0000 })), new THREE.Mesh(new THREE.BoxGeometry(.45, .2, .25), new THREE.MeshBasicMaterial({ color: 0x0044ff }))]; siren[0].position.set(-.28, T.h + .25, 0); siren[1].position.set(.28, T.h + .25, 0);
+      // HQ police model (build_sedan.mjs police) has a modelled light bar at z=-.2: lay the flashing lenses exactly over its red (+X) / blue (-X) halves
+      if (k.hq) { const top = new THREE.Box3().setFromObject(k.group.children[0]).max.y, s = k.scale; for (const [i, x] of [[0, .285], [1, -.285]]) { const m = siren[i]; m.geometry = new THREE.BoxGeometry(.56 * s, .092 * s, .24 * s); m.position.set(x * s, top - .042 * s, -.2 * s) } }
+      g.add(...siren) }
     const sh = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.2, L * 1.05), new THREE.MeshBasicMaterial({ map: groundShadowTex(), color: 0xffffff, transparent: true, opacity: .58, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = .06; g.add(sh);
     g.traverse(o => { if (o.isMesh && o !== sh) o.castShadow = true }); const wl = wheelLOD(type + ':' + T.len, k.wheels, g); g.userData = { T, wheels: k.wheels, front: k.front, siren, lights: lm, brake: lb.brake, kit: 1, wl }; return g } }
   const g = new THREE.Group(); const L = T.len, W = T.w, H = T.h; const b = [], l = [];

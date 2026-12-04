@@ -5,6 +5,7 @@
 // Materials: paint (recoloured by Vehicle paint), glass (vertex-coloured glass/trim/chrome/lamps), wheel (vertex-coloured).
 // usage: node tools/build_sedan.mjs assets/car_sedan.glb
 //        node tools/build_sedan.mjs assets/car_taxi.glb taxi   (same body + fixed taxi-yellow paint, roof sign, checker band)
+//        node tools/build_sedan.mjs assets/car_police.glb police (same body + white paint, blue checker band, POLICE lettering, light bar)
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune, dedup, meshopt, quantize } from '@gltf-transform/functions';
@@ -34,7 +35,7 @@ function yb(z) { let y = .27 + .08 * sstep(2.0, 2.3, z) + .1 * sstep(-2.0, -2.3,
 
 // ---------- mesh helpers ----------
 const COL = { paint: [1, 1, 1], glass: [.045, .06, .075], black: [.018, .018, .02], chrome: [.72, .73, .75], head: [.86, .87, .84], tail: [.32, .005, .01], tailhi: [.95, .08, .06],
-  amber: [.95, .45, .05], signw: [.9, .88, .8], plate: [.86, .86, .82], grille: [.01, .01, .012], tire: [.045, .045, .048], dish: [.13, .135, .14], rim: [.66, .67, .69] };
+  amber: [.95, .45, .05], qblue: [.025, .09, .38], lensr: [.55, .02, .02], lensb: [.03, .08, .5], signw: [.9, .88, .8], plate: [.86, .86, .82], grille: [.01, .01, .012], tire: [.045, .045, .048], dish: [.13, .135, .14], rim: [.66, .67, .69] };
 class Mesh { constructor() { this.p = []; this.n = []; this.c = []; this.i = [] }
   v(p, n, c) { this.p.push(...p); this.n.push(...n); this.c.push(...c); return this.p.length / 3 - 1 }
   tris() { return this.i.length / 3 } }
@@ -114,7 +115,7 @@ function hit(o, d) { let best = null;
   return best }
 // view: 'front' | 'rear' | 'side' ; (u,v) are (x,y) for front/rear, (z,y) for side (left; mirrored for right)
 function decal(view, u0, u1, v0, v1, nu, nv, ck, off = .004, shape = (u, v) => [u, v], both = true) {
-  const sides = both ? [1, -1] : [1];
+  const sides = Array.isArray(both) ? both : both ? [1, -1] : [1];
   for (const sg of sides) { const g = [];
     for (let a = 0; a <= nu; a++) { const row = []; for (let b = 0; b <= nv; b++) {
       let [u, v] = shape(lerp(u0, u1, a / nu), lerp(v0, v1, b / nv));
@@ -177,6 +178,32 @@ if (VAR === 'taxi') {
       x0 += g[0].length * px + px } }
 }
 
+// ---------- police variant (generic state-police look): white body, 3-row blue/white checker band, pixel 'POLICE' on the
+// front doors (reads correctly on both sides), roof light bar (red | blue lenses; vehicles.js lays its flashing siren over them) ----------
+if (VAR === 'police') {
+  const z0 = WR + RA + .08, z1 = WF - RA - .08, n = 18, dz = (z1 - z0) / n, y0 = .5, dy = .042;
+  for (let r = 0; r < 3; r++) for (let c = 0; c < n; c++) if ((r + c) % 2) decal('side', z0 + c * dz, z0 + (c + 1) * dz, y0 + r * dy, y0 + (r + 1) * dy, 1, 1, 'qblue', .005);
+  decal('side', z0, z1, y0 + 3 * dy, y0 + 3 * dy + .012, 6, 1, 'qblue', .005);   // thin top rule
+  const F = { P: ['110', '101', '110', '100', '100'], O: ['111', '101', '101', '101', '111'], L: ['100', '100', '100', '100', '111'], I: ['1', '1', '1', '1', '1'], C: ['111', '100', '100', '100', '111'], E: ['111', '100', '110', '100', '111'] };
+  const px = .04, word = 'POLICE'.split(''); let wid = 0; for (const ch of word) wid += F[ch][0].length * px + px; wid -= px;
+  const zc = .34, ly0 = .665; // front door centre
+  // rectangles: horizontal runs per row, merged downwards when the same span continues
+  const rects = []; let x0 = 0;
+  for (const ch of word) { const g = F[ch], open = {};
+    for (let r = 0; r < 5; r++) { const row = g[r] + '0'; let st = -1; const now = {};
+      for (let c = 0; c < row.length; c++) { if (row[c] === '1' && st < 0) st = c; if (row[c] !== '1' && st >= 0) { const k = st + ':' + c; if (open[k]) { open[k].r1 = r; now[k] = open[k] } else { const R = { c0: x0 + st, c1: x0 + c, r0: r, r1: r }; rects.push(R); now[k] = R } st = -1 } }
+      for (const k in open) delete open[k]; Object.assign(open, now) }
+    x0 += g[0].length + 1 }
+  for (const sg of [1, -1]) for (const R of rects) { // left side reads towards -z, right side towards +z
+    const a = -wid / 2 + R.c0 * px, b = -wid / 2 + R.c1 * px, u0 = sg > 0 ? zc - b : zc + a, u1 = sg > 0 ? zc - a : zc + b;
+    decal('side', u0, u1, ly0 + (4 - R.r1) * px, ly0 + (5 - R.r0) * px, 1, 1, 'qblue', .006, (u, v) => [u, v], [sg]) }
+  const ry = roof(-.2) + .004;
+  box([0, ry + .014, -.2], [.46, .014, .08], 'black', 'glass');                   // feet / base
+  box([.285, ry + .065, -.2], [.27, .04, .11], 'lensr', 'glass');                // left (+X) red lens
+  box([-.285, ry + .065, -.2], [.27, .04, .11], 'lensb', 'glass');               // right blue lens
+  box([0, ry + .065, -.2], [.025, .043, .113], 'black', 'glass');                // centre divider
+}
+
 // ---------- wheel (left: outer face +X) ----------
 function wheel(sg) { const m = new Mesh(), S = 18;
   const ring = (prof, ck, flat) => { // prof: [[r, x]...] revolved round X
@@ -200,7 +227,7 @@ function wheel(sg) { const m = new Mesh(), S = 18;
 
 // ---------- write glTF ----------
 const doc = new Document(); const buf = doc.createBuffer();
-const mat = { paint: doc.createMaterial('paint').setBaseColorFactor(VAR === 'taxi' ? [.91, .58, .01, 1] : [.5, .5, .52, 1]).setMetallicFactor(.55).setRoughnessFactor(.3),
+const mat = { paint: doc.createMaterial('paint').setBaseColorFactor(VAR === 'taxi' ? [.91, .58, .01, 1] : VAR === 'police' ? [.93, .94, .95, 1] : [.5, .5, .52, 1]).setMetallicFactor(.55).setRoughnessFactor(.3),
   glass: doc.createMaterial('glass').setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(.9).setRoughnessFactor(.1),
   wheel: doc.createMaterial('wheel').setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(.3).setRoughnessFactor(.55) };
 const prim = (m, mk, colours) => { const p = doc.createPrimitive().setMaterial(mat[mk])
