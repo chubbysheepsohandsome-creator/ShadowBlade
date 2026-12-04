@@ -9,3 +9,4 @@ run(){ timeout 300 python3 "tests/$1.py" > "/tmp/gates/$1.txt" 2>&1; echo "$1 ex
 for pair in "t14 t2" "t20 t22" "mob tui" "tauto treset" "tems tsteal"; do set -- $pair; run "$1" & run "$2"; wait; done
 run tbound
 node tests/tdynres.mjs | tail -n 1
+node tests/tfogcull.mjs | tail -n 1

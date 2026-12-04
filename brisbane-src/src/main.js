@@ -8,6 +8,7 @@ import { ndWet, WET_STREAK } from './extras.js';
 import { IN_DT } from './vehicles.js';
 import { LAMP, Vehicle, Traffic, Peds, makePerson, CARS, PAINTS, lightState, lanePos, laneOff, sideOff, pedEdges, carEdges, carLOD } from './vehicles.js';
 import { loadKit, loadHQ } from './assets.js';
+import { FOGCULL, fogCullBegin, fogCullEnd } from './fogcull.js';
 import { makeDynRes } from './dynres.js';
 import { StoryRunner, MISSIONS } from './storyrun.js';
 try { await loadKit(window.KENNEY_B64) } catch (e) { console.warn('kit', e) }
@@ -402,7 +403,7 @@ function frame(now) { requestAnimationFrame(frame); const cap = fpsCap(); if (ca
   flashT -= dt; $('flash').style.opacity = Math.max(0, flashT * 3);
   updCam(dt); AU.update(dt, rpm, load, skid, siren ? 1 : 0, raining);
   { const cx = camera.position.x, cz = camera.position.z; for (const v of traffic.cars) carLOD(v, cx, cz); for (const v of parked) carLOD(v, cx, cz); for (const v of police) carLOD(v, cx, cz); for (const n of npcs) carLOD(n.v, cx, cz); if (myCar) carLOD(myCar, cx, cz) }
-  renderer.render(scene, camera);
+  fogCullBegin(scene, camera, skyMesh.visible); renderer.render(scene, camera); fogCullEnd();
   // HUD
   hudT -= dt; if (hudT <= 0) { hudT = .1; const h = tod(); $('clock').textContent = `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`; $('cash').textContent = '$' + SV.money; $('stars').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i <= wanted ? 'on' : ''}">★</i>`).join('');
     $('spd').innerHTML = P.mode === 'car' ? `${Math.round(Math.abs(P.car.speed) * 3.6)}<small>km/h</small>` : '<small>步行</small>'; $('dmg').style.width = (P.mode === 'car' ? (1 - P.car.dmg) * 100 : 100) + '%';
@@ -557,5 +558,5 @@ addEventListener('pagehide', storeOnExit); addEventListener('blur', storeOnExit)
 restoreParking();
 
 window.__TOP = (x, z, size = 160, px = 1000) => { const cam = new THREE.OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, 1, 2000); cam.position.set(x, 600, z); cam.up.set(0, 0, -1); cam.lookAt(x, 0, z); const rt = new THREE.WebGLRenderTarget(px, px); const f = scene.fog; scene.fog = null; const sv = skyMesh.visible; skyMesh.visible = false; renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); scene.fog = f; skyMesh.visible = sv; const buf = new Uint8Array(px * px * 4); renderer.readRenderTargetPixels(rt, 0, 0, px, px, buf); rt.dispose(); const c = document.createElement('canvas'); c.width = c.height = px; const id = c.getContext('2d').createImageData(px, px); for (let y = 0; y < px; y++) id.data.set(buf.subarray((px - 1 - y) * px * 4, (px - y) * px * 4), y * px * 4); c.getContext('2d').putImageData(id, 0, 0); return c.toDataURL('image/jpeg', .85) };
-window.__G = { respawnCar, snapCam, hurt, dynRes, laneOff, nearMiss: updNearMiss, taxiHit, emsHit, HOSP, CAMS, speedCams: updSpeedCams, AU, W, renderer, camera, scene, BRIDGES, nodes, edges, parked, police, story, npcs, P, SV, traffic, peds, startJob, JOBS, get wanted() { return wanted }, addHeat, get mission() { return mission }, setTime: h => time = h * 60, setRain: r => { raining = r }, swapCar };
+window.__G = { FOGCULL, respawnCar, snapCam, hurt, dynRes, laneOff, nearMiss: updNearMiss, taxiHit, emsHit, HOSP, CAMS, speedCams: updSpeedCams, AU, W, renderer, camera, scene, BRIDGES, nodes, edges, parked, police, story, npcs, P, SV, traffic, peds, startJob, JOBS, get wanted() { return wanted }, addHeat, get mission() { return mission }, setTime: h => time = h * 60, setRain: r => { raining = r }, swapCar };
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });
