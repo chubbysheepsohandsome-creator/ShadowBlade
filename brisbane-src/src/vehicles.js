@@ -120,13 +120,13 @@ export class Vehicle {
 export const IN_DT = { v: 1 / 60 };
 // ---------- 交通 AI ----------
 let _CE = null, _PE = null;
-export const carEdges = () => _CE || (_CE = edges.filter(e => e.car));
+export const carEdges = () => _CE || (_CE = edges.filter(e => e.car && !e.oob));
 // 行人站位候选偏移（pedSpot 与 pedBlocked 共用，保证"能走的边"上每一处都有不在楼里的站位）
 const pedOffs = e => (e && e.c >= 8 ? [.8, 0, -.8, 1.6, -1.6] : [e ? e.w / 2 + 1.6 : 5.6, e ? e.w / 2 + .6 : 4.6, e ? e.w / 2 - .8 : 3.2, 0, e ? -(e.w / 2 + 1.6) : -5.6]);
 const pedFree = (x, z) => !inBuilding(x, z) && !inRiver(x, z);
 function pedBlocked(e) { if (e._pb != null) return e._pb; const A = nodes[e.a], B = nodes[e.b], L = Math.hypot(B.x - A.x, B.z - A.z) || 1, nx = -(B.z - A.z) / L, nz = (B.x - A.x) / L; const O = pedOffs(e); let bad = false; const st = Math.min(.5, L / 3); for (let s = 0; s <= L + 1e-6 && !bad; s += st) { const t = Math.min(1, s / L), cx = A.x + (B.x - A.x) * t, cz = A.z + (B.z - A.z) * t; let ok = false; for (const o of O) if (pedFree(cx + nx * o, cz + nz * o) || pedFree(cx - nx * o, cz - nz * o)) { ok = true; break } if (!ok) bad = true } return (e._pb = bad) }
 export const pedOK = e => e && e.c >= 2 && e.c !== 9 && e.c !== 10 && e.y < .5 && !pedBlocked(e);
-export const pedEdges = () => _PE || (_PE = edges.filter(e => pedOK(e) && nodes[e.a].y < .5 && nodes[e.b].y < .5));
+export const pedEdges = () => _PE || (_PE = edges.filter(e => !e.oob && pedOK(e) && nodes[e.a].y < .5 && nodes[e.b].y < .5));
 const wantSp = e => !e ? 12 : e.c <= 1 ? rr(19, 24) : e.c === 10 ? rr(13, 16) : e.c <= 3 ? rr(13, 16) : e.c === 4 ? rr(11, 14) : rr(8, 11);
 function pickTurn(P, Q, nb) { const h0 = Math.atan2(Q.x - P.x, Q.z - P.z); const sc = nb.map(n => { const d = Math.abs(((Math.atan2(n.x - Q.x, n.z - Q.z) - h0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI); return 1 / (.4 + d) }); let r = rnd() * sc.reduce((a, b) => a + b, 0); for (let i = 0; i < nb.length; i++) { r -= sc[i]; if (r <= 0) return nb[i] } return nb[0] }
 // 车道：沿边从 A→B，在行进方向左侧（澳洲靠左行驶）
@@ -160,7 +160,7 @@ export class Traffic {
       const [fx, fz] = v.fwd; v.vx = fx * a.sp; v.vz = fz * a.sp;
       if (player) { const dx = v.x - player.x, dz = v.z - player.z, d = Math.hypot(dx, dz); if (d > 680 || (d > 360 && (dx * Math.sin(player.h || 0) + dz * Math.cos(player.h || 0)) / d < -.3)) this.respawnNear(v, player) } }
   }
-  resnap(v) { let best = null, bd = 1e9; for (const e of edgesNear(v.x, v.z).concat(edgesNear(v.x + 24, v.z), edgesNear(v.x - 24, v.z), edgesNear(v.x, v.z + 24), edgesNear(v.x, v.z - 24))) { if (!e.car) continue; const A = nodes[e.a], B = nodes[e.b]; for (const [P, Q] of (e.ow ? [[A, B]] : [[A, B], [B, A]])) { const L = Math.hypot(Q.x - P.x, Q.z - P.z); const t = clamp(((v.x - P.x) * (Q.x - P.x) + (v.z - P.z) * (Q.z - P.z)) / (L * L), 0, 1); const [x, z, h] = lanePos(P, Q, t); const d = (x - v.x) ** 2 + (z - v.z) ** 2 + Math.abs(((h - v.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * 30; if (d < bd) { bd = d; best = { A: P, B: Q, t } } } } if (best) Object.assign(v.ai, best, { sp: 0 }); else this.respawnNear(v, v) }
+  resnap(v) { let best = null, bd = 1e9; for (const e of edgesNear(v.x, v.z).concat(edgesNear(v.x + 24, v.z), edgesNear(v.x - 24, v.z), edgesNear(v.x, v.z + 24), edgesNear(v.x, v.z - 24))) { if (!e.car || e.oob) continue; const A = nodes[e.a], B = nodes[e.b]; for (const [P, Q] of (e.ow ? [[A, B]] : [[A, B], [B, A]])) { const L = Math.hypot(Q.x - P.x, Q.z - P.z); const t = clamp(((v.x - P.x) * (Q.x - P.x) + (v.z - P.z) * (Q.z - P.z)) / (L * L), 0, 1); const [x, z, h] = lanePos(P, Q, t); const d = (x - v.x) ** 2 + (z - v.z) ** 2 + Math.abs(((h - v.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * 30; if (d < bd) { bd = d; best = { A: P, B: Q, t } } } } if (best) Object.assign(v.ai, best, { sp: 0 }); else this.respawnNear(v, v) }
   respawnNear(v, p) { const fx = Math.sin(p.h || 0), fz = Math.cos(p.h || 0); const cand = carEdges().filter(e => { const dx = nodes[e.a].x - p.x, dz = nodes[e.a].z - p.z, d = Math.hypot(dx, dz); return d < 470 && (d > 330 || (d > 120 && (dx * fx + dz * fz) / d < -.35)) }); if (!cand.length) return; const e = pick(cand); const fw = e.ow || rnd() < .5; v.ai.want = wantSp(e); v.ai.A = nodes[fw ? e.a : e.b]; v.ai.B = nodes[fw ? e.b : e.a]; v.ai.t = rnd() * .7; v.ai.sp = v.ai.want * .7; const [x, z, h] = lanePos(v.ai.A, v.ai.B, v.ai.t); v.x = x; v.z = z; v.h = h; v.y = v.ai.A.y + (v.ai.B.y - v.ai.A.y) * v.ai.t; v.placeAt() }
 }
 

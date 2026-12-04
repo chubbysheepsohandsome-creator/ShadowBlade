@@ -56,6 +56,12 @@ for (const [c, ni, fl, w, seq] of BNE.ways) for (let k = 1; k < seq.length; k++)
   const e = { id: edges.length, a, b, c, w, L, ow: !!(fl & 1), br: !!(fl & 2), name: BNE.names[ni], car: c !== 8 && c !== 9, y: 0 }; edges.push(e); EK.set(key(a, b), e); EK.set(key(b, a), e);
   A.edges.push(b); B.edges.push(a); if (e.car) { A.out.push(b); if (!e.ow) B.out.push(a) } A.W = Math.max(A.W, w); B.W = Math.max(B.W, w) }
 export const edgeOf = (a, b) => EK.get(key(a, b));
+// 可玩区边界（与 collideCircle 的 20 m 墙一致）：界外节点不进交通 / 寻路 / 红绿灯，路口处放路障
+export const PLAY = { x0: BX0 + 20, x1: BX1 - 20, z0: BZ0 + 20, z1: BZ1 - 20 };
+export const inPlay = (x, z) => x > PLAY.x0 && x < PLAY.x1 && z > PLAY.z0 && z < PLAY.z1;
+for (const n of nodes) n.oob = !inPlay(n.x, n.z);
+for (const n of nodes) n.out = n.oob ? [] : n.out.filter(j => !nodes[j].oob);
+for (const e of edges) e.oob = nodes[e.a].oob || nodes[e.b].oob;
 export const BRIDGES = [];
 // 空间哈希：边 / 节点
 const EH = new Map(), EG = 24; const NH = new Map(), NG = 40;
@@ -76,7 +82,7 @@ export const N = (i) => nodes[i];
 export function findPath(s, t) { if (!s || !t) return []; const dist = new Float64Array(nodes.length).fill(Infinity), prev = new Int32Array(nodes.length).fill(-1); const H = [[0, s.id]]; dist[s.id] = 0;
   const push = (d, i) => { H.push([d, i]); let k = H.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (H[p][0] <= H[k][0]) break; [H[p], H[k]] = [H[k], H[p]]; k = p } };
   const pop = () => { const top = H[0], last = H.pop(); if (H.length) { H[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < H.length && H[l][0] < H[m][0]) m = l; if (r < H.length && H[r][0] < H[m][0]) m = r; if (m === k) break; [H[m], H[k]] = [H[k], H[m]]; k = m } } return top };
-  let it = 0; while (H.length && it++ < 60000) { const [d, i] = pop(); if (i === t.id) break; if (d > dist[i]) continue; const n = nodes[i]; for (const j of (n.out.length ? n.out : n.edges)) { const e = edgeOf(i, j); const nd = d + e.L * (e.c <= 1 ? .8 : e.c >= 6 ? 1.15 : 1); if (nd < dist[j]) { dist[j] = nd; prev[j] = i; push(nd, j) } } }
+  let it = 0; while (H.length && it++ < 60000) { const [d, i] = pop(); if (i === t.id) break; if (d > dist[i]) continue; const n = nodes[i]; for (const j of (n.out.length ? n.out : n.edges)) { if (nodes[j].oob) continue; const e = edgeOf(i, j); const nd = d + e.L * (e.c <= 1 ? .8 : e.c >= 6 ? 1.15 : 1); if (nd < dist[j]) { dist[j] = nd; prev[j] = i; push(nd, j) } } }
   if (dist[t.id] === Infinity) return [s, t]; const path = []; let k = t.id; while (k >= 0) { path.push(nodes[k]); k = prev[k] } return path.reverse() }
 
 // ---------- 碰撞：墙段 + 物件 AABB ----------
@@ -150,7 +156,7 @@ function computeCrossings() { const segs = []; for (const e of edges) { if (e.c 
 const XINGS = [];
 function spans(e, t0, t1) { let out = [[t0, t1]]; for (const [t, hw] of e.cut || []) { const a = t - hw, b = t + hw; const nx = []; for (const [s, f] of out) { if (b <= s || a >= f) { nx.push([s, f]); continue } if (a > s) nx.push([s, a]); if (b < f) nx.push([b, f]) } out = nx } return out.filter(([s, f]) => f - s > .02) }
 // ---------- 红绿灯 ----------
-function computeLights() { const L = []; for (const n of nodes) { if (n.edges.length < 3 || n.y > .5) continue; const es = n.edges.map(j => edgeOf(n.id, j)); const major = es.filter(e => e.c <= 4 && e.car).length; if (major < 2) continue; n.light = true; const m = nodes[n.edges[0]]; n.ax = Math.atan2(m.x - n.x, m.z - n.z); L.push(n) }
+function computeLights() { const L = []; for (const n of nodes) { if (n.oob || n.edges.length < 3 || n.y > .5) continue; const es = n.edges.map(j => edgeOf(n.id, j)); const major = es.filter(e => e.c <= 4 && e.car).length; if (major < 2) continue; n.light = true; const m = nodes[n.edges[0]]; n.ax = Math.atan2(m.x - n.x, m.z - n.z); L.push(n) }
   for (let i = 0; i < L.length; i++) for (let j = 0; j < i; j++) if (Math.hypot(L[i].x - L[j].x, L[i].z - L[j].z) < 35) { L[i].ph = L[j].ph; L[i].ax = L[j].ax; break } return L }
 
 // ---------- 构建城市 ----------
@@ -277,6 +283,14 @@ export function buildCity(scene) {
   scene.add(new THREE.Mesh(tlG.build(), lam));
   const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.14, 8, 6), new THREE.MeshBasicMaterial(), Math.max(1, tl.length * 2)); bulbs.userData.tl = tl; scene.add(bulbs);
   const M2 = new THREE.Matrix4(); tl.forEach((n, k) => { const M = M2; M.makeTranslation(n.tlx + Math.sin(n.ax) * .4, 4.75, n.tlz + Math.cos(n.ax) * .4); bulbs.setMatrixAt(k * 2, M); M.makeTranslation(n.tlx + Math.sin(n.ax + Math.PI / 2) * .4, 4.75, n.tlz + Math.cos(n.ax + Math.PI / 2) * .4); bulbs.setMatrixAt(k * 2 + 1, M) });
+  // ===== 界线路障（红白条纹，车头刚好顶到时就是 20 m 墙）=====
+  { const bg = new GB(), M = 2.4, X0 = PLAY.x0 - M, X1 = PLAY.x1 + M, Z0 = PLAY.z0 - M, Z1 = PLAY.z1 + M, RED = C3(0xc8262a), WHT = C3(0xf2f2ee), LEG = C3(0x3a3d40);
+    for (const e of edges) { if (!e.car) continue; let A = nodes[e.a], B = nodes[e.b]; if (A.oob === B.oob) continue; if (A.oob) [A, B] = [B, A];
+      const dx = B.x - A.x, dz = B.z - A.z; let t = 1; if (dx < 0) t = Math.min(t, (X0 - A.x) / dx); if (dx > 0) t = Math.min(t, (X1 - A.x) / dx); if (dz < 0) t = Math.min(t, (Z0 - A.z) / dz); if (dz > 0) t = Math.min(t, (Z1 - A.z) / dz);
+      const x = A.x + dx * t, z = A.z + dz * t, y = A.y + (B.y - A.y) * t, h = Math.atan2(dx, dz), ux = Math.cos(h), uz = -Math.sin(h), w = e.w + 1.2, k = Math.max(3, Math.round(w / 1.1)), sw = w / k;
+      for (let i = 0; i < k; i++) { const o = (i + .5) * sw - w / 2; bg.box(x + ux * o, y + 1.05, z + uz * o, sw, .3, .1, i % 2 ? WHT : RED, h); bg.box(x + ux * o, y + .62, z + uz * o, sw, .22, .1, i % 2 ? RED : WHT, h) }
+      for (const sd of [-1, 1]) bg.box(x + ux * sd * (w / 2 - .1), y + .6, z + uz * sd * (w / 2 - .1), .12, 1.2, .12, LEG, h) }
+    scene.add(new THREE.Mesh(bg.build(), lam)) }
   // ===== 路牌（图集）=====
   { const jn = nodes.filter(n => n.edges.length >= 3 && n.y < .5 && Math.hypot(n.x, n.z) < 2300).map(n => { const nm = [...new Set(n.edges.map(j => edgeOf(n.id, j)).filter(e => e.name && e.car).map(e => e.name))]; return [n, nm] }).filter(([, nm]) => nm.length >= 2);
     const want = []; const seen = []; for (const [n, nm] of jn) { if (seen.some(m => Math.hypot(m.x - n.x, m.z - n.z) < 60)) continue; seen.push(n); want.push([n, nm.slice(0, 2)]) }

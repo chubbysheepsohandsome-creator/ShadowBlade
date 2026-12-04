@@ -7,4 +7,5 @@ mkdir -p /tmp/gates
 export B3D=${B3D:-http://localhost:8766/index.html}
 run(){ timeout 300 python3 "tests/$1.py" > "/tmp/gates/$1.txt" 2>&1; echo "$1 exit=$? :: $(grep -v 'agent-proxy\|accounts.google\|Allowed domains\|Use the Read' /tmp/gates/$1.txt | tail -n 2 | tr '\n' ' ' | cut -c1-220)"; }
 for pair in "t14 t2" "t20 t22" "mob tui" "tauto treset"; do set -- $pair; run "$1" & run "$2"; wait; done
+run tbound
 node tests/tdynres.mjs | tail -n 1
