@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { KIT, kitCar } from './assets.js';
-import { groundShadowTex } from './extras.js';
+import { groundShadowTex, wetCarLampMat } from './extras.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { box, cyl, merge, colorGeo, nodes, edges, CELL, HALF, ROADW, rnd, rr, pick, clamp, collideCircle, ground, onBridge, inRiver, inBuilding, N, edgeOf, roadAt, surfaceY, edgesNear } from './world.js';
 
@@ -28,14 +28,18 @@ const lightMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 // 所有车共用两个材质：LAMP.night.visible 由 main.js 按夜色开关（白天 0 draw call）。
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.18, 'rgba(255,255,255,.85)'); g.addColorStop(.45, 'rgba(255,255,255,.28)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t })();
 const lampMat = () => new THREE.MeshBasicMaterial({ map: glowTex, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2 });
-export const LAMP = { night: lampMat(), brake: lampMat() }; LAMP.night.visible = false;
+export const LAMP = { night: wetCarLampMat(lampMat()), brake: wetCarLampMat(lampMat()) }; LAMP.night.visible = false;
 function quads(list) { const P = [], C = [], UV = [], I = []; for (const [cx, cy, cz, w, h, c, f] of list) { const n = P.length / 3, hw = w / 2, hh = h / 2; const pts = f === 'y' ? [[-hw, 0, -hh], [hw, 0, -hh], [hw, 0, hh], [-hw, 0, hh]] : [[-hw, -hh, 0], [hw, -hh, 0], [hw, hh, 0], [-hw, hh, 0]]; for (const [px, py, pz] of pts) { P.push(cx + px, cy + py, cz + pz); C.push(c[0], c[1], c[2]) } UV.push(0, 0, 1, 0, 1, 1, 0, 1); I.push(n, n + 1, n + 2, n, n + 2, n + 3, n, n + 2, n + 1, n, n + 3, n + 2) }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(I); return g }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(I);
+  // aWet: 0 for normal glow quads; wet-road reflection streaks carry [1, lamp height above ground, half width, max half length] (shader in extras.js wetCarLampMat)
+  const Wt = []; for (const q of list) { const w = q[7] || [0, 0, 0, 0]; for (let k = 0; k < 4; k++) Wt.push(...w) } g.setAttribute('aWet', new THREE.Float32BufferAttribute(Wt, 4)); return g }
 function carLamps(bb, T) { const W = bb.max.x - bb.min.x, H = bb.max.y - bb.min.y, zf = bb.max.z + .04, zr = bb.min.z - .04; const big = T.bus || T.h > 2;
   const yh = bb.min.y + H * (big ? .28 : T.low ? .5 : .43), yt = bb.min.y + H * (big ? .3 : T.low ? .55 : .5), x = W * (big ? .4 : .33), s = big ? 1.15 : 1;
   const HEAD = [1, .93, .78], TAIL = [.55, .03, .02], N = [], B = [];
   for (const sx of [-1, 1]) { N.push([sx * x, yh, zf, .62 * s, .42 * s, HEAD, 'z'], [sx * x, yh, zf + .02, .26 * s, .18 * s, HEAD, 'z'], [sx * x, yt, zr, .55 * s, .36 * s, TAIL, 'z']); B.push([sx * x, yt, zr - .03, 1.0 * s, .62 * s, [1, .07, .04], 'z'], [sx * x, yt, zr - .05, .3 * s, .2 * s, [1, .35, .3], 'z']) }
   N.push([0, bb.min.y + .1, zf + 5.2, W * 1.9, 9.5, [.2, .18, .14], 'y']);
+  // wet-road reflections of head/tail lamps (collapsed to a point unless it rains)
+  const gy = bb.min.y + .03; for (const sx of [-1, 1]) { N.push([sx * x, gy, zf, 0, 0, [.62, .55, .42], 'y', [1, yh - bb.min.y, .3 * s, 7]], [sx * x, gy, zr, 0, 0, [.4, .035, .02], 'y', [1, yt - bb.min.y, .26 * s, 6]]); B.push([sx * x, gy, zr, 0, 0, [.75, .06, .03], 'y', [1, yt - bb.min.y, .34 * s, 7]]) }
   const night = new THREE.Mesh(quads(N), LAMP.night), brake = new THREE.Mesh(quads(B), LAMP.brake); night.renderOrder = brake.renderOrder = 2; brake.visible = false; night.frustumCulled = brake.frustumCulled = true; return { night, brake } }
 
 export function makeCar(type, color) {

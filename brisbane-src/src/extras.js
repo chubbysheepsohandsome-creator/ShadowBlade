@@ -79,3 +79,30 @@ export function wetRoad(material, U) { const prev = material.onBeforeCompile.bin
 export function riverShade(material, U) { const prev = material.onBeforeCompile.bind(material); material.onBeforeCompile = sh => { prev(sh); sh.uniforms.ndDusk = U.night;
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float ndDusk;').replace('#include <opaque_fragment>', `vec3 lookDir=normalize(cameraPosition-vWPw);float horizon=1.-clamp(lookDir.y,0.,1.);vec2 wc=vWPw.xz*.051;float ripple=sin(wc.x*3.15+wc.y*1.7+uT*1.04)+.48*sin(wc.y*4.3-uT*.83);float glint=smoothstep(1.20,1.46,ripple)*horizon*horizon;vec3 skyTone=mix(vec3(.25,.39,.42),vec3(.06,.10,.18),ndDusk);outgoingLight=mix(outgoingLight,skyTone,.29*horizon*horizon)+glint*mix(vec3(.10,.105,.075),vec3(.047,.045,.029),ndDusk);\n#include <opaque_fragment>`) };
   material.customProgramCacheKey = () => 'river-v1'; return material }
+// 雨夜湿路面倒影：路灯在湿沥青上拉出的竖向光带（朝向镜头、位于镜面反射点附近），只在 ndWet>0 且夜里画。
+// 每个 400 m 块一个合并网格；不下雨或白天 material.visible=false → 0 draw call。
+export const WET_STREAK = { mat: null };
+export function wetLampStreaks(scene, LAMPS) {
+  const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: false,
+    uniforms: { uK: { value: 0 }, uCol: { value: new THREE.Color(1, .74, .45) } },
+    vertexShader: `attribute vec2 aQ;uniform float uK;varying vec2 vQ;varying float vA;
+void main(){vec3 a=position;vec2 d=cameraPosition.xz-a.xz;float D=max(length(d),.001);d/=D;vec2 s=vec2(-d.y,d.x);float hl=7.4;float hc=max(cameraPosition.y-a.y,.4);
+float c0=D*hl/(hl+hc);float L=clamp(D*.2,1.4,24.);vec3 p=a;p.xz+=d*(c0+aQ.y*L)+s*aQ.x*(1.05+D*.004);p.y+=.12;
+vA=uK*smoothstep(4.,12.,D)*(1.-smoothstep(130.,300.,D));if(vA<.003)p=a;vQ=aQ;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+    fragmentShader: `uniform vec3 uCol;varying vec2 vQ;varying float vA;
+void main(){float w=exp(-vQ.x*vQ.x*4.5);float l=1.-smoothstep(.15,1.,abs(vQ.y));float core=exp(-vQ.x*vQ.x*30.)*(1.-smoothstep(0.,.8,abs(vQ.y+.25)));
+float flick=.82+.18*sin(vQ.y*9.+vQ.x*3.);gl_FragColor=vec4(uCol*(w*l*.85*flick+core*.75)*vA,1.);}` });
+  const CH = new Map();
+  for (const [x, y, z] of LAMPS) { const k = Math.floor(x / 400) * 4096 + Math.floor(z / 400); let g = CH.get(k); if (!g) CH.set(k, g = { p: [], q: [], i: [] }); const n = g.p.length / 3;
+    for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.p.push(x, y, z); g.q.push(u, v) } g.i.push(n, n + 2, n + 1, n, n + 3, n + 2) }
+  for (const g of CH.values()) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); geo.setAttribute('aQ', new THREE.Float32BufferAttribute(g.q, 2)); geo.setIndex(g.i); geo.computeBoundingSphere(); geo.boundingSphere.radius += 60;
+    const m = new THREE.Mesh(geo, mat); m.renderOrder = 2; scene.add(m) }
+  mat.visible = false; WET_STREAK.mat = mat; return mat }
+// 车灯湿地倒影：给 LAMP.night / LAMP.brake 加一段顶点着色器，aWet.x=1 的四边形在世界空间里朝镜头铺成光带。
+export function wetCarLampMat(m) { m.onBeforeCompile = sh => { sh.uniforms.ndWet = ndWet;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aWet;uniform float ndWet;varying float vWK;').replace('#include <project_vertex>', `#include <project_vertex>
+vWK=1.;if(aWet.x>.5){vec3 a=(modelMatrix*vec4(transformed,1.)).xyz;vec2 d=cameraPosition.xz-a.xz;float D=max(length(d),.001);d/=D;vec2 s=vec2(-d.y,d.x);float hl=aWet.y;float hc=max(cameraPosition.y-a.y,.3);
+vec2 q=uv*2.-1.;float c0=D*hl/(hl+hc);float L=clamp(D*.18,.5,aWet.w);vec3 p=a;p.xz+=d*(c0+q.y*L)+s*q.x*aWet.z;p.y+=.05;
+vWK=ndWet*smoothstep(1.5,5.,D)*(1.-smoothstep(110.,220.,D));if(vWK<.003)p=a;mvPosition=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mvPosition;}`);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWK;').replace('#include <opaque_fragment>', 'outgoingLight*=vWK;\n#include <opaque_fragment>') };
+  m.customProgramCacheKey = () => 'carlamp-wet-v1'; return m }

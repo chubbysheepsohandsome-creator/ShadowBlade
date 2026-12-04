@@ -4,7 +4,7 @@ import { KIT, instanceBuildings } from './assets.js';
 import { makeTextures } from './textures.js';
 import { makeBneTex, signAtlas, poolTex } from './bnetex.js';
 import { BNE } from './bnedata.js';
-import { ndWheel, ndStoryBridge, ndCityHall, isHallFootprint, ndStreetFurniture, wetRoad, riverShade } from './extras.js';
+import { ndWheel, ndStoryBridge, ndCityHall, isHallFootprint, ndStreetFurniture, wetRoad, riverShade, wetLampStreaks } from './extras.js';
 export let TX = null;
 
 // ---------- 随机 ----------
@@ -277,6 +277,7 @@ export function buildCity(scene) {
   { const ptx = poolTex(); const pm = new THREE.MeshBasicMaterial({ map: ptx, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); NIGHT_POOL.mat = pm; const PC = new Map();
     for (const [x, y, z] of LAMPS) { const k = Math.floor(x / 400) * 4096 + Math.floor(z / 400); let g = PC.get(k); if (!g) PC.set(k, g = new GB(false)); const r = 9; g.quad([x - r, y + .1, z - r], [x + r, y + .1, z - r], [x + r, y + .1, z + r], [x - r, y + .1, z + r], up, [0, 0], [1, 0], [1, 1], [0, 1]) }
     for (const g of PC.values()) { const m = new THREE.Mesh(g.build(), pm); m.renderOrder = 2; scene.add(m) } }
+  wetLampStreaks(scene, LAMPS);
   // ===== 红绿灯 =====
   const tlG = new GB(); const tl = [];
   for (const n of lights) { const a = n.ax + Math.PI / 4, o = n.W / 2 + 1.6; const x = n.x + Math.sin(a) * o, z = n.z + Math.cos(a) * o; if (inBuilding(x, z)) continue; tlG.box(x, 2.3, z, .16, 4.6, .16, C3(0x3a3d40)); for (const a2 of [n.ax, n.ax + Math.PI / 2]) tlG.box(x + Math.sin(a2) * .22, 4.6, z + Math.cos(a2) * .22, .42, 1.15, .3, C3(0x22262a), a2); addSolid(x, z, .4, .4, 5); n.tlx = x; n.tlz = z; tl.push(n) }
