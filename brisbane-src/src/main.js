@@ -419,6 +419,7 @@ function frame(now) { requestAnimationFrame(frame); const cap = fpsCap(); if (ca
   flashT -= dt; $('flash').style.opacity = Math.max(0, flashT * 3);
   updCam(dt); AU.update(dt, rpm, load, skid, siren ? 1 : 0, raining);
   { const cx = camera.position.x, cz = camera.position.z; for (const v of traffic.cars) carLOD(v, cx, cz); for (const v of parked) carLOD(v, cx, cz); for (const v of police) carLOD(v, cx, cz); for (const n of npcs) carLOD(n.v, cx, cz); if (myCar) carLOD(myCar, cx, cz) }
+  W.treeLOD(camera.position.x, camera.position.z);
   fogCullBegin(scene, camera, skyMesh.visible); renderer.render(scene, camera); fogCullEnd();
   // HUD
   hudT -= dt; if (hudT <= 0) { hudT = .1; const h = tod(); $('clock').textContent = `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`; $('cash').textContent = '$' + SV.money; $('stars').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i <= wanted ? 'on' : ''}">★</i>`).join(''); $('stars').classList.toggle('srch', searching());

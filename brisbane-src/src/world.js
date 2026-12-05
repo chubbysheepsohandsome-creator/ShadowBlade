@@ -267,14 +267,18 @@ export function buildCity(scene) {
   for (const e of edges) { if (e.c < 3 || e.c > 7 || e.y > .3) continue; const A = nodes[e.a], B = nodes[e.b]; const nx = -(B.z - A.z) / e.L, nz = (B.x - A.x) / e.L; for (let s = 6; s < e.L - 6; s += rr(10, 16)) for (const sd of [-1, 1]) { if (rnd() > .5) continue; const o = sd * (e.w / 2 + (e.c <= 4 ? 2.2 : 1.6)); const x = A.x + (B.x - A.x) * s / e.L + nx * o, z = A.z + (B.z - A.z) * s / e.L + nz * o; if (okTree(x, z)) trees.push([x, z, rr(.6, 1), e.c >= 5 && rnd() < .3 ? 1 : 0]) } }
   { const sb = LL(-27.4772, 153.0218); for (let i = 0; i < 120; i++) { const x = sb.x + rr(-160, 160), z = sb.z + rr(-260, 260); if (okTree(x, z)) trees.push([x, z, rr(.9, 1.2), 3]) } }
   if (trees.length > 14000) trees.length = 14000;
-  const tg = new THREE.CylinderGeometry(.18, .3, 1, 5); tg.translate(0, .5, 0); const cg = crownGeo(); const pg = palmGeo(); const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b5442 }), crownMat = foliageMat(BT.leaves);
+  const tg = new THREE.CylinderGeometry(.18, .3, 1, 5); tg.translate(0, .5, 0); const cg = crownGeo(2), cgL = crownGeo(1); TREE_LOD.length = 0; const pg = palmGeo(); const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b5442 }), crownMat = foliageMat(BT.leaves);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), V = new THREE.Vector3(), CC = new THREE.Color();
   const TCH = new Map(); for (const t of trees) { const k = Math.floor(t[0] / 400) * 4096 + Math.floor(t[1] / 400); let l = TCH.get(k); if (!l) TCH.set(k, l = []); l.push(t) }
   for (const list of TCH.values()) { const norm = list.filter(t => t[3] !== 3), palms = list.filter(t => t[3] === 3);
     if (norm.length) { const trunk = new THREE.InstancedMesh(tg, trunkMat, norm.length), crown = new THREE.InstancedMesh(cg, crownMat, norm.length);
       norm.forEach(([x, z, s, sp], i) => { const th = sp === 2 ? 4.5 : 3.2; M.compose(V.set(x, 0, z), Q.identity(), S.set(s * 1.3, th * s, s * 1.3)); trunk.setMatrixAt(i, M); const cr = (sp === 2 ? 4.2 : 2.9) * s; const col = CC.setHex(sp === 1 ? pick([0x8f6bd6, 0xa07de0, 0x7d5cc4]) : sp === 2 ? pick([0x37632e, 0x3e6a31]) : pick([0x4f7f3a, 0x5a8a3e, 0x6b8f45, 0x7d9a50, 0x46703a])).offsetHSL(0, 0, rr(-.04, .04));
         Q.setFromEuler(new THREE.Euler(rr(-.15, .15), rnd() * 6, rr(-.15, .15))); M.compose(V.set(x, th * s + cr * .6, z), Q, S.set(cr * rr(.9, 1.15), cr * (sp === 1 ? .72 : .9), cr * rr(.9, 1.15))); crown.setMatrixAt(i, M); crown.setColorAt(i, col); addSolid(x, z, .7 * s, .7 * s, 3) });
-      for (const m of [trunk, crown]) { m.castShadow = true; m.computeBoundingSphere(); scene.add(m) } }
+      for (const m of [trunk, crown]) { m.castShadow = true; m.computeBoundingSphere(); scene.add(m) }
+      // 远景低模树冠（80 面 vs 320 面），同一材质；treeLOD() 按相机距离把实例分给高/低模
+      const lo = new THREE.InstancedMesh(cgL, crownMat, norm.length); lo.setColorAt(0, CC); lo.boundingSphere = crown.boundingSphere.clone(); lo.visible = false; scene.add(lo);
+      const px = new Float32Array(norm.length * 2); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; norm.forEach(([x, z], i) => { px[i * 2] = x; px[i * 2 + 1] = z; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z) });
+      TREE_LOD.push({ hi: crown, lo, n: norm.length, MA: crown.instanceMatrix.array.slice(), CA: crown.instanceColor.array.slice(), px, x0, x1, z0, z1, mode: 'hi' }) }
     if (palms.length) { const palm = new THREE.InstancedMesh(pg, lam, palms.length); palms.forEach(([x, z, s], i) => { Q.setFromAxisAngle(V.set(0, 1, 0), rnd() * 6); M.compose(V.set(x, 0, z), Q, S.set(s, s, s)); palm.setMatrixAt(i, M); addSolid(x, z, .5, .5, 3) }); palm.castShadow = true; palm.computeBoundingSphere(); scene.add(palm) } }
   // ===== 路灯 =====
   const lampHead = new GB(), lampPole = new GB(), LP = []; let li = 0;
@@ -342,7 +346,19 @@ function hipRoof(gb, r, y, col) { const ov = .5, a = r.L / 2 + ov, b = r.W / 2 +
   const nrm = (p, q, s) => { const e1 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], e2 = [s[0] - p[0], s[1] - p[1], s[2] - p[2]]; let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]; const l = Math.hypot(...n) || 1; n = n.map(v => v / l); return n[1] < 0 ? n.map(v => -v) : n };
   gb.quad(c1, c2, r2, r1, nrm(c1, c2, r2), [0, 0], [2 * a / 1.6, 0], [(a + ra) / 1.6, sl], [(a - ra) / 1.6, sl], col); gb.quad(c3, c4, r1, r2, nrm(c3, c4, r1), [0, 0], [2 * a / 1.6, 0], [(a + ra) / 1.6, sl], [(a - ra) / 1.6, sl], col);
   gb.tri(c2, c3, r2, nrm(c2, c3, r2), [0, 0], [2 * b / 1.6, 0], [b / 1.6, sl], col); gb.tri(c4, c1, r1, nrm(c4, c1, r1), [0, 0], [2 * b / 1.6, 0], [b / 1.6, sl], col) }
-function crownGeo() { const g = new THREE.IcosahedronGeometry(1, 2); g.deleteAttribute('normal'); const p = g.attributes.position; const seen = new Map();
+// ===== 树冠 LOD =====
+// 每个 400 m 树块有高模(320 面, 投影子)和低模(80 面, 不投影子)两个 InstancedMesh。离相机 < TREE_LOD_CFG.d 的树用高模，
+// 其余用低模；整块都近/都远时只切可见性，跨界的块按树重排实例（近的写进高模、远的写进低模）。相机移动 > 8 m 才重算。
+export const TREE_LOD = []; export const TREE_LOD_CFG = { d: 140 }; let tlX = 1e9, tlZ = 1e9;
+export function treeLOD(x, z, force) { if (!force && Math.abs(x - tlX) + Math.abs(z - tlZ) < 8) return; tlX = x; tlZ = z; const D = TREE_LOD_CFG.d, D2 = D * D;
+  for (const c of TREE_LOD) { const dx = Math.max(c.x0 - x, 0, x - c.x1), dz = Math.max(c.z0 - z, 0, z - c.z1); const fx = Math.max(Math.abs(x - c.x0), Math.abs(x - c.x1)), fz = Math.max(Math.abs(z - c.z0), Math.abs(z - c.z1));
+    const mode = dx * dx + dz * dz > D2 ? 'lo' : fx * fx + fz * fz < D2 ? 'hi' : 'mix'; if (mode !== 'mix' && mode === c.mode) continue; c.mode = mode;
+    const hm = c.hi.instanceMatrix.array, hc = c.hi.instanceColor.array, lm = c.lo.instanceMatrix.array, lc = c.lo.instanceColor.array; let nh = 0, nl = 0;
+    for (let i = 0; i < c.n; i++) { const ex = c.px[i * 2] - x, ez = c.px[i * 2 + 1] - z; const near = mode === 'hi' || (mode === 'mix' && ex * ex + ez * ez < D2);
+      if (near) { hm.set(c.MA.subarray(i * 16, i * 16 + 16), nh * 16); hc.set(c.CA.subarray(i * 3, i * 3 + 3), nh * 3); nh++ } else { lm.set(c.MA.subarray(i * 16, i * 16 + 16), nl * 16); lc.set(c.CA.subarray(i * 3, i * 3 + 3), nl * 3); nl++ } }
+    c.hi.count = nh; c.hi.visible = nh > 0; c.lo.count = nl; c.lo.visible = nl > 0;
+    if (nh) { c.hi.instanceMatrix.needsUpdate = true; c.hi.instanceColor.needsUpdate = true } if (nl) { c.lo.instanceMatrix.needsUpdate = true; c.lo.instanceColor.needsUpdate = true } } }
+function crownGeo(det = 2) { const g = new THREE.IcosahedronGeometry(1, det); g.deleteAttribute('normal'); const p = g.attributes.position; const seen = new Map();
   // 叶团轮廓：9 个偏上方的鼓包方向，顶点按最近鼓包外凸（菜花状树冠），代替原来逐顶点随机抖动的光滑球；三角形数不变
   const LOB = [[0, 1, 0], [.8, .45, .1], [-.7, .5, .4], [.1, .45, -.85], [-.3, .4, -.7], [.5, .35, .75], [-.85, .1, -.3], [.75, -.1, -.55], [-.2, -.05, .95]].map(v => new THREE.Vector3(...v).normalize()); const DV = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) { const k = p.getX(i).toFixed(3) + p.getY(i).toFixed(3) + p.getZ(i).toFixed(3); let f = seen.get(k); if (f == null) { DV.set(p.getX(i), p.getY(i), p.getZ(i)).normalize(); let lb = 0; for (const L of LOB) lb = Math.max(lb, Math.pow(Math.max(0, DV.dot(L)), 6)); f = .8 + .26 * lb + Math.random() * .08; seen.set(k, f) } p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * (p.getY(i) < 0 ? .7 : 1), p.getZ(i) * f) } const ng = mergeVerts(g); ng.computeVertexNormals(); const q = ng.attributes.position; const c = new Float32Array(q.count * 3); for (let i = 0; i < q.count; i++) { const v = .66 + .34 * Math.min(1, Math.max(0, (q.getY(i) + .9) / 1.8)); c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = v } ng.setAttribute('color', new THREE.BufferAttribute(c, 3)); return ng }
