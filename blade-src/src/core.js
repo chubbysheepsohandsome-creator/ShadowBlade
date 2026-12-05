@@ -208,7 +208,7 @@ class Game{
   this.slashes.push({x:p.x,y:p.y,face:p.face,step:W.set==='spear'&&!fin?5:(p.cstep-1)%3+1,t:0,d:Math.max(.26,p.stD*1.1),col:p.fire?'#fb923c':this.pathCol(),big:fin||W.id==='odachi',R:W.reach*.72});
   if(W.sweepBack)this.slashes.push({x:p.x,y:p.y,face:-p.face,step:2,t:0,d:.26,col:this.pathCol(),big:false,R:W.reach*.5});
   if(this.awaken==='GALE')this.wave_(p.face,'#22d3ee',2);else if(this.skills.has('gale_2'))this.wave_(p.face,'#22d3ee',1)}
- doHit(){const p=this.p,W=this.W_,fin=p.cstep===W.combo,reach=W.reach*(fin?1.15:1);let any=false;for(const e of this.en.slice()){if(e.tele)continue;const dx=(e.x-p.x)*p.face;if((dx>=-30&&dx<=reach+e.w*.5)||(W.sweepBack&&dx<0&&dx>=-reach*.6)){any=true;this.hitEnemy(e)}}if(!any)this.shake=Math.max(this.shake,2)}
+ doHit(){const p=this.p,W=this.W_,fin=p.cstep===W.combo,reach=W.reach*(fin?1.15:1);let any=false;for(const e of this.en.slice()){if(e.tele)continue;const dx=(e.x-p.x)*p.face;if((dx>=-30&&dx<=reach+e.w*.5)||(W.sweepBack&&dx<0&&dx>=-reach*.6)){any=true;this.hitEnemy(e)}}if(this.mode==='world'&&typeof bamHit==='function'&&bamHit(this,reach,fin))any=true;if(!any)this.shake=Math.max(this.shake,2)}
  hitEnemy(e,o={}){const p=this.p,W=this.W_,fin=p.cstep===W.combo;if(e.clone){this.poof(e);return}
   const back=e.face===p.face;
   if(e.shield&&!e.broken&&e.st!=='STUN'&&!back&&!o.force){this.ring(e.x-e.face*-14,GY-55,'#c9a36a',40,3);this.sparks(e.x+e.face*14,GY-55,'#ffd9a0',10,350);AU.block();this.posture(e,6*W.post);this.text(e.x,GY-e.h-30,'被盾挡住','#d6b98a',.8);return}

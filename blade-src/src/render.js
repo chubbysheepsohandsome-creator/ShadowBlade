@@ -81,7 +81,8 @@ Object.assign(Game.prototype,{
   if(live){const X=x=>(x-this.camX+ox)*S;
    for(const e of this.en){if(e.dead||e.hp<=0)continue;const hw=Math.max(18,(e.w||40)*.5),wu=e.st==='WINDUP'||e.st==='FUSE'||e.st==='AIM';box.push([X(e.x-hw),(GY-(e.h||100)-(wu?62:14))*S,X(e.x+hw),GY*S])}
    for(const pr of this.proj)if(pr.own!=='p')box.push([X(pr.x-16),(pr.y-16)*S,X(pr.x+16),(pr.y+16)*S]);
-   for(const h of this.hz)box.push([X(h.x-h.w/2),(GY-(h.erupt?150:24))*S,X(h.x+h.w/2),(GY+8)*S])}
+   for(const h of this.hz)box.push([X(h.x-h.w/2),(GY-(h.erupt?150:24))*S,X(h.x+h.w/2),(GY+8)*S])
+   if(this.mode==='world'&&typeof W_!=='undefined'&&W_.trial)for(const s of W_.trial.st)if(!s.cut&&s.up>.3)box.push([X(s.x-10),(GY-s.h)*S,X(s.x+10),GY*S])}
   for(const b of this._gb){let hit=false;if(live&&b.r){const[l,t,r,d]=b.r,m=6;for(const q of box)if(q[0]<r-m&&q[2]>l+m&&q[1]<d-m&&q[3]>t+m){hit=true;break}}
    if(hit)b.t=.35;else b.t=Math.max(0,b.t-dt);const g=b.t>0?1:0;if(g!==b.g){b.g=g;b.el.classList.toggle('gh',!!g)}}},
 });

@@ -68,7 +68,7 @@ boot();
 /* ============ 对话（点击推进）============ */
 function portrait(cv,who){const c=cv.getContext('2d');const W=cv.width,H=cv.height;c.clearRect(0,0,W,H);if(who==='nar')return;
  const t=performance.now()/1000,S=H/68;c.save();
- const map={p:['_1','base'],sayo:['_1','villager'],elder:['_1','villager'],soldier:['_27','spear'],father:['_1','#a5b4fc'],smith:['_1','#8a6d4f'],merchant:['_1','villager'],hermit:['_1','monk'],fox:['_1','#fdba74'],jubei:['_1','#64748b'],mumei:['_1','#cbd5e1'],okiku:['_1','#78716c']};
+ const map={p:['_1','base'],sayo:['_1','villager'],elder:['_1','villager'],soldier:['_27','spear'],father:['_1','#a5b4fc'],smith:['_1','#8a6d4f'],merchant:['_1','villager'],hermit:['_1','monk'],fox:['_1','#fdba74'],jubei:['_1','#64748b'],mumei:['_1','#cbd5e1'],okiku:['_1','#78716c'],take:['_1','#857456']};
  if(BOSSES[who]){const B=BOSSES[who];drawFrame(c,'_1',B.v,W*.5,H*1.55,1,S);drawBossDeco(c,{x:W*.5,y:H*1.55,sc:S,face:1,bk:who,t,p2:false})}
  else{const[fr,v]=map[who]||map.p;drawFrame(c,fr,v,W*.5,H*1.55,1,S,who==='father'?.75:1);
   if(who==='sayo'){const s=S,hx=W*.5,hy=H*1.55-92*s;c.fillStyle='#e11d48';c.beginPath();c.ellipse(hx-6*s,hy-8*s,5*s,3*s,.6,0,7);c.ellipse(hx-12*s,hy-6*s,5*s,3*s,-.6,0,7);c.fill()}}
