@@ -1,4 +1,5 @@
 # Phone UI check: fixed HUD elements must not overlap each other, and when the big map / pause menu is open
+# 2026-12-06: added short-landscape sizes (568x320 iPhone 5/SE1, 740x300 Android Chrome with URL bar).
 # nothing from the HUD may draw on top of it (checked with elementFromPoint at the centre of every HUD element).
 import os,json
 from playwright.sync_api import sync_playwright
@@ -10,7 +11,7 @@ TOP="(ov=>{const vis="+VIS+";const O=document.getElementById(ov);const bad=[];fo
 fail=0
 with sync_playwright() as p:
   b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
-  for name,w,h in [('se',667,375),('ip',844,390),('port',375,667)]:
+  for name,w,h in [('se',667,375),('ip',844,390),('port',375,667),('i5',568,320),('and',740,300)]:
     ctx=b.new_context(viewport={'width':w,'height':h},device_scale_factor=1,is_mobile=True,has_touch=True)
     pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
     pg.goto(url);pg.wait_for_timeout(12000)
