@@ -12,13 +12,17 @@ async def main():
     occ=await pg.evaluate("""(()=>{const W=__G.W,c=__G.P.car;let blocked=null,clear=null;for(let i=0;i<4000&&!(blocked&&clear);i++){const x=c.x+(Math.random()-.5)*600,z=c.z+(Math.random()-.5)*600,a=Math.random()*6.28,x2=x+Math.sin(a)*60,z2=z+Math.cos(a)*60;if(W.inBuilding(x,z)||W.inBuilding(x2,z2))continue;let hit=false,any=false,run=0;for(let s=1;s<60;s++){if(W.inBuilding(x+Math.sin(a)*s,z+Math.cos(a)*s)){any=true;if(++run>=4)hit=true}else run=0}if(any&&!hit)continue;const r=__G.canSee({x,z},{x:x2,z:z2});if(hit&&!blocked)blocked=r;if(!hit&&!clear)clear=r}return {blocked,clear}})()""")
     print('canSee blocked->',occ['blocked'],'clear->',occ['clear'])
     await pg.evaluate("__G.addHeat(2)")
-    for i in range(40):
-      await pg.wait_for_timeout(250)
-      if await pg.evaluate("__G.police.length>0"): break
+    # under parallel load (gates.sh) game time runs slowly, so the first cop can take >10 s wall time to spawn;
+    # without a cop nobody 'sees' the player and the search starts -> false FAIL. Wait up to 60 s, re-heat if needed.
+    for i in range(120):
+      await pg.wait_for_timeout(500)
+      if await pg.evaluate("__G.police.some(v=>!v.broken&&!v.block)"): break
+      if i==60: await pg.evaluate("__G.addHeat(.01)")
+    print('cop spawned after ~s',(i+1)*.5)
     # cop parked 15 m away (always "sees") for 14 s: wanted must stay 2, no search
     w_seen=None;on_seen=False
     for i in range(46):
-      await pg.evaluate("(()=>{const c=__G.P.car,v=__G.police[0];if(!v)return;Object.assign(v,{x:c.x+Math.sin(c.h)*15,z:c.z+Math.cos(c.h)*15,speed:0,vx:0,vz:0});c.speed=3})()")
+      await pg.evaluate("(()=>{const c=__G.P.car,v=__G.police.find(v=>!v.broken&&!v.block);if(!v)return;Object.assign(v,{dmg:0});Object.assign(v,{x:c.x+Math.sin(c.h)*15,z:c.z+Math.cos(c.h)*15,speed:0,vx:0,vz:0});c.speed=3})()")
       await pg.wait_for_timeout(300)
       if i>=5: on_seen=on_seen or await pg.evaluate("__G.search.on")
     w_seen=await pg.evaluate("__G.wanted")
