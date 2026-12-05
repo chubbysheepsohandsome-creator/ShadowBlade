@@ -267,12 +267,12 @@ export function buildCity(scene) {
   for (const e of edges) { if (e.c < 3 || e.c > 7 || e.y > .3) continue; const A = nodes[e.a], B = nodes[e.b]; const nx = -(B.z - A.z) / e.L, nz = (B.x - A.x) / e.L; for (let s = 6; s < e.L - 6; s += rr(10, 16)) for (const sd of [-1, 1]) { if (rnd() > .5) continue; const o = sd * (e.w / 2 + (e.c <= 4 ? 2.2 : 1.6)); const x = A.x + (B.x - A.x) * s / e.L + nx * o, z = A.z + (B.z - A.z) * s / e.L + nz * o; if (okTree(x, z)) trees.push([x, z, rr(.6, 1), e.c >= 5 && rnd() < .3 ? 1 : 0]) } }
   { const sb = LL(-27.4772, 153.0218); for (let i = 0; i < 120; i++) { const x = sb.x + rr(-160, 160), z = sb.z + rr(-260, 260); if (okTree(x, z)) trees.push([x, z, rr(.9, 1.2), 3]) } }
   if (trees.length > 14000) trees.length = 14000;
-  const tg = new THREE.CylinderGeometry(.18, .3, 1, 5); tg.translate(0, .5, 0); const cg = crownGeo(); const pg = palmGeo(); const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b5442 }), crownMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: BT.leaves, vertexColors: true });
+  const tg = new THREE.CylinderGeometry(.18, .3, 1, 5); tg.translate(0, .5, 0); const cg = crownGeo(); const pg = palmGeo(); const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b5442 }), crownMat = foliageMat(BT.leaves);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), V = new THREE.Vector3(), CC = new THREE.Color();
   const TCH = new Map(); for (const t of trees) { const k = Math.floor(t[0] / 400) * 4096 + Math.floor(t[1] / 400); let l = TCH.get(k); if (!l) TCH.set(k, l = []); l.push(t) }
   for (const list of TCH.values()) { const norm = list.filter(t => t[3] !== 3), palms = list.filter(t => t[3] === 3);
     if (norm.length) { const trunk = new THREE.InstancedMesh(tg, trunkMat, norm.length), crown = new THREE.InstancedMesh(cg, crownMat, norm.length);
-      norm.forEach(([x, z, s, sp], i) => { const th = sp === 2 ? 4.5 : 3.2; M.compose(V.set(x, 0, z), Q.identity(), S.set(s * 1.3, th * s, s * 1.3)); trunk.setMatrixAt(i, M); const cr = (sp === 2 ? 4.2 : 2.9) * s; const col = CC.setHex(sp === 1 ? pick([0x8f6bd6, 0xa07de0, 0x7d5cc4]) : sp === 2 ? pick([0x2f5a2a, 0x355f2c]) : pick([0x4f7f3a, 0x5a8a3e, 0x6b8f45, 0x7d9a50, 0x46703a])).offsetHSL(0, 0, rr(-.04, .04));
+      norm.forEach(([x, z, s, sp], i) => { const th = sp === 2 ? 4.5 : 3.2; M.compose(V.set(x, 0, z), Q.identity(), S.set(s * 1.3, th * s, s * 1.3)); trunk.setMatrixAt(i, M); const cr = (sp === 2 ? 4.2 : 2.9) * s; const col = CC.setHex(sp === 1 ? pick([0x8f6bd6, 0xa07de0, 0x7d5cc4]) : sp === 2 ? pick([0x37632e, 0x3e6a31]) : pick([0x4f7f3a, 0x5a8a3e, 0x6b8f45, 0x7d9a50, 0x46703a])).offsetHSL(0, 0, rr(-.04, .04));
         Q.setFromEuler(new THREE.Euler(rr(-.15, .15), rnd() * 6, rr(-.15, .15))); M.compose(V.set(x, th * s + cr * .6, z), Q, S.set(cr * rr(.9, 1.15), cr * (sp === 1 ? .72 : .9), cr * rr(.9, 1.15))); crown.setMatrixAt(i, M); crown.setColorAt(i, col); addSolid(x, z, .7 * s, .7 * s, 3) });
       for (const m of [trunk, crown]) { m.castShadow = true; m.computeBoundingSphere(); scene.add(m) } }
     if (palms.length) { const palm = new THREE.InstancedMesh(pg, lam, palms.length); palms.forEach(([x, z, s], i) => { Q.setFromAxisAngle(V.set(0, 1, 0), rnd() * 6); M.compose(V.set(x, 0, z), Q, S.set(s, s, s)); palm.setMatrixAt(i, M); addSolid(x, z, .5, .5, 3) }); palm.castShadow = true; palm.computeBoundingSphere(); scene.add(palm) } }
@@ -342,7 +342,30 @@ function hipRoof(gb, r, y, col) { const ov = .5, a = r.L / 2 + ov, b = r.W / 2 +
   const nrm = (p, q, s) => { const e1 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], e2 = [s[0] - p[0], s[1] - p[1], s[2] - p[2]]; let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]; const l = Math.hypot(...n) || 1; n = n.map(v => v / l); return n[1] < 0 ? n.map(v => -v) : n };
   gb.quad(c1, c2, r2, r1, nrm(c1, c2, r2), [0, 0], [2 * a / 1.6, 0], [(a + ra) / 1.6, sl], [(a - ra) / 1.6, sl], col); gb.quad(c3, c4, r1, r2, nrm(c3, c4, r1), [0, 0], [2 * a / 1.6, 0], [(a + ra) / 1.6, sl], [(a - ra) / 1.6, sl], col);
   gb.tri(c2, c3, r2, nrm(c2, c3, r2), [0, 0], [2 * b / 1.6, 0], [b / 1.6, sl], col); gb.tri(c4, c1, r1, nrm(c4, c1, r1), [0, 0], [2 * b / 1.6, 0], [b / 1.6, sl], col) }
-function crownGeo() { const g = new THREE.IcosahedronGeometry(1, 2); g.deleteAttribute('normal'); const p = g.attributes.position; const seen = new Map(); for (let i = 0; i < p.count; i++) { const k = p.getX(i).toFixed(3) + p.getY(i).toFixed(3) + p.getZ(i).toFixed(3); let f = seen.get(k); if (f == null) { f = .82 + Math.random() * .3; seen.set(k, f) } p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * (p.getY(i) < 0 ? .7 : 1), p.getZ(i) * f) } const ng = mergeVerts(g); ng.computeVertexNormals(); const q = ng.attributes.position; const c = new Float32Array(q.count * 3); for (let i = 0; i < q.count; i++) { const v = .55 + .45 * Math.min(1, Math.max(0, (q.getY(i) + .9) / 1.8)); c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = v } ng.setAttribute('color', new THREE.BufferAttribute(c, 3)); return ng }
+function crownGeo() { const g = new THREE.IcosahedronGeometry(1, 2); g.deleteAttribute('normal'); const p = g.attributes.position; const seen = new Map();
+  // 叶团轮廓：9 个偏上方的鼓包方向，顶点按最近鼓包外凸（菜花状树冠），代替原来逐顶点随机抖动的光滑球；三角形数不变
+  const LOB = [[0, 1, 0], [.8, .45, .1], [-.7, .5, .4], [.1, .45, -.85], [-.3, .4, -.7], [.5, .35, .75], [-.85, .1, -.3], [.75, -.1, -.55], [-.2, -.05, .95]].map(v => new THREE.Vector3(...v).normalize()); const DV = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { const k = p.getX(i).toFixed(3) + p.getY(i).toFixed(3) + p.getZ(i).toFixed(3); let f = seen.get(k); if (f == null) { DV.set(p.getX(i), p.getY(i), p.getZ(i)).normalize(); let lb = 0; for (const L of LOB) lb = Math.max(lb, Math.pow(Math.max(0, DV.dot(L)), 6)); f = .8 + .26 * lb + Math.random() * .08; seen.set(k, f) } p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * (p.getY(i) < 0 ? .7 : 1), p.getZ(i) * f) } const ng = mergeVerts(g); ng.computeVertexNormals(); const q = ng.attributes.position; const c = new Float32Array(q.count * 3); for (let i = 0; i < q.count; i++) { const v = .66 + .34 * Math.min(1, Math.max(0, (q.getY(i) + .9) / 1.8)); c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = v } ng.setAttribute('color', new THREE.BufferAttribute(c, 3)); return ng }
+// 树冠材质：物体空间三向投影叶片纹理（不再用球面 UV 拉伸），每棵树按实例位置错开的低频"叶团"明暗，
+// 叶团处法线外凸接光；包裹光照 + 逆光透射，让背光面不再是一团黑（白天/黄昏），夜间仍随直射光变暗。1 个材质，不加 draw call。
+export const FOLIAGE_DAY = { value: 1 };
+function foliageMat(tex) { const m = new THREE.MeshLambertMaterial({ color: 0xffffff, map: tex, vertexColors: true });
+  m.onBeforeCompile = sh => { sh.uniforms.fDay = FOLIAGE_DAY;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFo;varying vec3 vFn;varying float vFs;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFo=position;vFn=normal;vFs=0.;\n#ifdef USE_INSTANCING\nvFs=instanceMatrix[3].x*.137+instanceMatrix[3].z*.291;\n#endif');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vFo;varying vec3 vFn;varying float vFs;uniform float fDay;
+float fh(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float fn3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(fh(i),fh(i+vec3(1,0,0)),f.x),mix(fh(i+vec3(0,1,0)),fh(i+vec3(1,1,0)),f.x),f.y),mix(mix(fh(i+vec3(0,0,1)),fh(i+vec3(1,0,1)),f.x),mix(fh(i+vec3(0,1,1)),fh(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
+      .replace('#include <map_fragment>', `vec3 fbw=abs(normalize(vFn));fbw=pow(fbw,vec3(4.));fbw/=fbw.x+fbw.y+fbw.z;
+vec3 fq=vFo*2.3+vec3(vFs,vFs*.7,0.);
+float flv=texture2D(map,fq.yz).r*fbw.x+texture2D(map,fq.xz).r*fbw.y+texture2D(map,fq.xy).r*fbw.z;
+float fcl=fn3(vFo*2.1+vFs);float fcl2=fn3(vFo*4.6-vFs*1.3);float fclump=smoothstep(.25,.8,fcl*.65+fcl2*.35);
+diffuseColor.rgb*=mix(.6,1.16,fclump)*mix(.78,1.12,flv);
+diffuseColor.rgb+=vec3(.025,.035,-.01)*fclump;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{vec3 fd=vec3(fn3(vFo*3.1+vFs+7.)-.5,fn3(vFo*3.1+vFs+13.)-.5,fn3(vFo*3.1+vFs+19.)-.5);normal=normalize(normal+(mat3(viewMatrix)*(fd*.9+vec3(0.,1.1*fDay,0.))));}`)
+      .replace('#include <lights_lambert_pars_fragment>', THREE.ShaderChunk.lights_lambert_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float dotNL = saturate( ( dot( geometryNormal, directLight.direction ) + .6 * fDay ) / ( 1. + .6 * fDay ) ) + pow( saturate( dot( -geometryViewDir, directLight.direction ) ), 4. ) * .3;').replace('reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', 'reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor ) * ( 1. + .55 * fDay );'))
+  }; m.customProgramCacheKey = () => 'foliage1'; return m }
 function mergeVerts(g) { return mergeVertices(g, 1e-3) }
 // glass=true（玻璃写字楼）：按世界坐标的大尺度天空反射/斜向反光带（跨楼连续，不随 12m 贴图重复），远处把逐格细节淡化为整面平均色，消除远景马赛克/摩尔纹
 const GLASS_FS = `
