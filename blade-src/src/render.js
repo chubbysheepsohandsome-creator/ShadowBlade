@@ -43,7 +43,7 @@ Object.assign(Game.prototype,{
   for(const q of this.parts){if(q.add)continue;c.globalAlpha=Math.max(0,q.l/q.ml)*(q.smoke?.6:1);c.fillStyle=q.c;c.beginPath();c.arc(q.x,q.y,q.s,0,7);c.fill()}c.globalAlpha=1;
   for(const b of this.blood){const fi=Math.min(b.set.length-1,Math.floor(b.t/.05));drawFrame(c,b.set[fi],'base',b.x+b.dir*20,b.y+F[b.set[fi]][3]*.5*b.sc*SPR,-b.dir,b.sc/SPR*.5)}
   for(const pr of this.proj)this.drawProj(c,pr);
-  c.textAlign='center';for(const tx of this.texts){c.globalAlpha=Math.min(1,tx.l*2);c.font=`900 ${Math.round(15*tx.s)}px SBSerif,serif`;c.lineWidth=4;c.strokeStyle='rgba(0,0,0,.85)';c.strokeText(tx.t,tx.x,tx.y);c.fillStyle=tx.c;c.fillText(tx.t,tx.x,tx.y)}c.globalAlpha=1},
+  c.textAlign='center';for(const tx of this.texts){c.globalAlpha=Math.min(1,tx.l*2);c.font=`900 ${Math.round(15*tx.s*(1+(tx.pop||0)))}px SBSerif,serif`;let X=tx.x;if(!tx.num&&this.zoom<1.01){const hw=c.measureText(tx.t).width/2+6;X=hw*2<this.W?clamp(X,this.camX+hw,this.camX+this.W-hw):this.camX+this.W/2}c.lineWidth=4;c.strokeStyle='rgba(0,0,0,.85)';c.strokeText(tx.t,X,tx.y);c.fillStyle=tx.c;c.fillText(tx.t,X,tx.y)}c.globalAlpha=1},
  drawFront(c){const W=this.W,t=this.time,wd=this.wd;
   // 贴地薄雾（远近层次）
   if(SV.set.fx){for(let i=0;i<3;i++){const x=((t*(14+i*7)+i*400-this.camX*.3)%(W+600))-300,y=GY-6+i*4;const g=c.createRadialGradient(x,y,10,x,y,320);g.addColorStop(0,this.wd.moon==='red'?'rgba(120,40,50,.13)':'rgba(150,160,190,.11)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(x-320,y-60,640,90)}}

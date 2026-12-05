@@ -388,7 +388,12 @@ this.en.splice(i,1);if(e.clone)return;this.killed++;this.runKills++;this.rc.kill
  bloodFx(x,y,dir,k,big){this.blood.push({x,y,dir,t:0,set:big?['b17','b18','b19','b20']:['b11','b12','b13','b14','b15'],sc:k*(big?.9:.55)});const n=Math.round(14*k*(SV.set.fx?1:.4));for(let i=0;i<n;i++){const a=(dir>0?0:Math.PI)+rand(-.9,.9);const s=rand(120,420)*k;this.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-rand(80,200),l:rand(.4,.9),ml:.9,c:pick(['#7f0a14','#b3122e','#e11d48','#5a0510']),s:rand(2,4.5)*k,g:1100,blood:1})}}
  decal(x,k){this.decals.push({x,w:rand(30,60)*k,h:rand(4,8)*k,l:8,a:rand(.5,.8)});if(this.decals.length>30)this.decals.shift()}
  num(x,y,v,crit){this.texts.push({x:x+rand(-10,10),y,vy:-90,t:(crit?'会心 ':'')+v,c:crit?'#fde047':'#fff',s:crit?1.3:.95,l:.8,num:1})}
- text(x,y,t,c,s){this.texts.push({x,y,vy:-50,t,c,s,l:1})}
+ text(x,y,t,c,s){s=s||1;const L=this.texts;
+  // 同一句提示（如连续「被格开！先弹刀」）在原处刷新并轻弹一下，不再叠成一团糊字
+  for(const o of L)if(!o.num&&o.t===t&&o.l>.2&&Math.abs(o.x-x)<140){o.x=x;o.y=Math.max(y-12,Math.min(o.y,y));o.vy=-50;o.l=1;o.pop=.22;return}
+  // 不同的提示互相避让：与仍在屏上的文字重叠时往上错开一行
+  const w=t.length*15*s,h=19*s;for(let k=0;k<4;k++){const hit=L.find(o=>o.l>.15&&Math.abs(o.y-y)<(h+19*(o.s||1))/2&&Math.abs(o.x-x)<(w+o.t.length*15*(o.s||1))/2);if(!hit)break;y=hit.y-(h+19*(hit.s||1))/2-2}
+  L.push({x,y,vy:-50,t,c,s,l:1});if(L.length>28){const i=L.findIndex(o=>o.num);L.splice(i>=0?i:0,1)}}
  stamp(t,x,y,c,size){this.stamps.push({t,x,y,c,size,life:.9,max:.9})}
 
  /* ---------- 更新 ---------- */
@@ -448,7 +453,7 @@ this.en.splice(i,1);if(e.clone)return;this.killed++;this.runKills++;this.rc.kill
  corpseUpd(dt){for(const c of this.corpses){c.t+=dt;c.x+=c.vx*dt;c.vx*=Math.pow(.05,dt)}this.corpses=this.corpses.filter(c=>c.t<2.6)}
  particles(dt){for(const q of this.parts){q.vy+=(q.g||0)*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.l-=dt;if(q.blood&&q.y>GY+4&&q.vy>0){q.l=0;if(Math.random()<.3)this.decals.push({x:q.x,w:rand(4,10),h:rand(1.5,3),l:6,a:.6})}if(q.smoke){q.vx*=.96;q.s+=dt*8}}this.parts=this.parts.filter(q=>q.l>0);if(this.parts.length>600)this.parts.splice(0,this.parts.length-600);
   for(const r of this.rings){r.l-=dt*3;r.r+=(r.mr-r.r)*Math.min(1,dt*10)}this.rings=this.rings.filter(r=>r.l>0);
-  for(const t of this.texts){t.y+=t.vy*dt;t.vy*=.96;t.l-=dt}this.texts=this.texts.filter(t=>t.l>0);
+  for(const t of this.texts){t.y+=t.vy*dt;t.vy*=.96;t.l-=dt;if(t.pop)t.pop=Math.max(0,t.pop-dt*1.2)}this.texts=this.texts.filter(t=>t.l>0);
   for(const b of this.bolts)b.life-=dt;this.bolts=this.bolts.filter(b=>b.life>0);
   for(const b of this.blood)b.t+=dt;this.blood=this.blood.filter(b=>b.t<b.set.length*.05);
   for(const s of this.slashes)s.t+=dt;this.slashes=this.slashes.filter(s=>s.t<s.d);

@@ -287,9 +287,9 @@ function drawNpcTags(c,g){if(g.zoom>1.01||g.state==='TALK')return;const t=g.time
  if(!g.lock){const w=WS();for(const L of WORLD.lairs){if(!w.bossDone[L.bk])continue;const o=remObj(L),sx=L.x+130-g.camX+ox;if(sx<-60||sx>g.W+60)continue;const y=GY-112,near=W_.near&&W_.near.o===o;
   c.font='900 11px SBSerif,serif';const tw=c.measureText(o.n).width+14,h=17;c.globalAlpha=near?1:.88;c.fillStyle=near?'rgba(48,10,14,.85)':'rgba(10,8,14,.66)';c.beginPath();if(c.roundRect)c.roundRect(sx-tw/2,y-h/2,tw,h,8);else c.rect(sx-tw/2,y-h/2,tw,h);c.fill();c.lineWidth=1;c.strokeStyle=near?'rgba(248,113,113,.9)':'rgba(248,113,113,.3)';c.stroke();
   c.fillStyle=near?'#fecaca':'#fca5a5';c.fillText(o.n,sx,y+.5)}c.globalAlpha=1}
- for(const n of WORLD.npcs){if(n.id==='fox'||n.id==='mumei'&&W_.duel)continue;const sx=n.x-g.camX+ox;if(sx<-60||sx>g.W+60)continue;const y=GY-112,near=W_.near&&W_.near.o===n,mark=questMark(n.id);
-  c.font='900 11px SBSerif,serif';const tw=c.measureText(n.n).width+14,h=17;c.globalAlpha=near?1:.92;c.fillStyle=near?'rgba(40,28,6,.82)':'rgba(10,8,14,.66)';c.beginPath();if(c.roundRect)c.roundRect(sx-tw/2,y-h/2,tw,h,8);else c.rect(sx-tw/2,y-h/2,tw,h);c.fill();c.lineWidth=1;c.strokeStyle=near?'rgba(253,224,71,.85)':'rgba(255,255,255,.14)';c.stroke();
-  c.fillStyle=near?'#fde68a':'#e7e5e4';c.fillText(n.n,sx,y+.5);
+ const foxDone=WS().bossDone.kagero;for(const n of WORLD.npcs){const fox=n.id==='fox';if(fox&&(foxDone||g.lock)||n.id==='mumei'&&W_.duel)continue;const sx=n.x-g.camX+ox;if(sx<-60||sx>g.W+60)continue;const y=GY-112,near=W_.near&&W_.near.o===n,mark=fox?null:questMark(n.id);
+  c.font='900 11px SBSerif,serif';const tw=c.measureText(n.n).width+14,h=17;c.globalAlpha=near?1:.92;c.fillStyle=fox?(near?'rgba(48,10,14,.85)':'rgba(10,8,14,.66)'):near?'rgba(40,28,6,.82)':'rgba(10,8,14,.66)';c.beginPath();if(c.roundRect)c.roundRect(sx-tw/2,y-h/2,tw,h,8);else c.rect(sx-tw/2,y-h/2,tw,h);c.fill();c.lineWidth=1;c.strokeStyle=fox?(near?'rgba(248,113,113,.9)':'rgba(248,113,113,.3)'):near?'rgba(253,224,71,.85)':'rgba(255,255,255,.14)';c.stroke();
+  c.fillStyle=fox?(near?'#fecaca':'#fca5a5'):near?'#fde68a':'#e7e5e4';c.fillText(n.n,sx,y+.5);
   if(mark){const my=y-21+Math.sin(t*4)*2;c.font='900 20px SBSerif,serif';c.lineWidth=3;c.strokeStyle='rgba(0,0,0,.85)';c.strokeText(mark,sx,my);c.fillStyle=mark==='!'?'#fbbf24':'#86efac';c.fillText(mark,sx,my)}}
  c.restore()}
 /* 底部小地图 */
