@@ -159,6 +159,16 @@ function spans(e, t0, t1) { let out = [[t0, t1]]; for (const [t, hw] of e.cut ||
 function computeLights() { const L = []; for (const n of nodes) { if (n.oob || n.edges.length < 3 || n.y > .5) continue; const es = n.edges.map(j => edgeOf(n.id, j)); const major = es.filter(e => e.c <= 4 && e.car).length; if (major < 2) continue; n.light = true; const m = nodes[n.edges[0]]; n.ax = Math.atan2(m.x - n.x, m.z - n.z); L.push(n) }
   for (let i = 0; i < L.length; i++) for (let j = 0; j < i; j++) if (Math.hypot(L[i].x - L[j].x, L[i].z - L[j].z) < 35) { L[i].ph = L[j].ph; L[i].ax = L[j].ax; break } return L }
 
+// 路口角落里一个不在车道上的点（红绿灯杆/路牌杆）：沿相邻两条车行道的角平分线向外，离两条路边缘都 ≥ clear 米
+export function carClear(x, z) { let dm = 1e9; for (const e of edgesNear(x, z)) { if (!e.car) continue; const A = nodes[e.a], B = nodes[e.b]; if (A.y > 1.5 && B.y > 1.5) continue; dm = Math.min(dm, segT(e, x, z)[1] - e.w / 2) } return dm }
+export function cornerSpot(n, pref, clear = .9, avoid = null) {
+  const es = n.edges.map(j => [Math.atan2(nodes[j].x - n.x, nodes[j].z - n.z), edgeOf(n.id, j)]).filter(p => p[1].car).sort((p, q) => p[0] - q[0]); if (!es.length) return null; const cand = [];
+  for (let i = 0; i < es.length; i++) { const [a1, e1] = es[i], [a2, e2] = es[(i + 1) % es.length]; let g = a2 - a1; if (g <= 1e-6) g += Math.PI * 2; if (g < .35) continue; const b = a1 + g / 2, half = Math.min(g / 2, Math.PI / 2), w = Math.max(e1.w, e2.w) / 2 + clear, r0 = Math.min(w / Math.sin(half), n.W / 2 + 9);
+    let d = Math.abs(((b - pref) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI); for (const [k, r] of [r0, r0 + 1, r0 + 2.5].entries()) cand.push([d + k * 4, b, r]) }
+  cand.sort((p, q) => p[0] - q[0]);
+  for (const [, b, r] of cand) { const x = n.x + Math.sin(b) * r, z = n.z + Math.cos(b) * r; if (inBuilding(x, z) || inRiver(x, z) || !inPlay(x, z)) continue; if (carClear(x, z) < clear - .25) continue; if (avoid && Math.hypot(x - avoid[0], z - avoid[1]) < 3) continue; return [x, z] }
+  return null }
+
 // ---------- 构建城市 ----------
 export let MAPC = null; export const MAP_RS = 2.5;
 export function buildCity(scene) {
@@ -280,7 +290,7 @@ export function buildCity(scene) {
   wetLampStreaks(scene, LAMPS);
   // ===== 红绿灯 =====
   const tlG = new GB(); const tl = [];
-  for (const n of lights) { const a = n.ax + Math.PI / 4, o = n.W / 2 + 1.6; const x = n.x + Math.sin(a) * o, z = n.z + Math.cos(a) * o; if (inBuilding(x, z)) continue; tlG.box(x, 2.3, z, .16, 4.6, .16, C3(0x3a3d40)); for (const a2 of [n.ax, n.ax + Math.PI / 2]) tlG.box(x + Math.sin(a2) * .22, 4.6, z + Math.cos(a2) * .22, .42, 1.15, .3, C3(0x22262a), a2); addSolid(x, z, .4, .4, 5); n.tlx = x; n.tlz = z; tl.push(n) }
+  for (const n of lights) { const sp = cornerSpot(n, n.ax + Math.PI / 4); if (!sp) continue; const [x, z] = sp; n.tlc = sp; tlG.box(x, 2.3, z, .16, 4.6, .16, C3(0x3a3d40)); for (const a2 of [n.ax, n.ax + Math.PI / 2]) tlG.box(x + Math.sin(a2) * .22, 4.6, z + Math.cos(a2) * .22, .42, 1.15, .3, C3(0x22262a), a2); addSolid(x, z, .4, .4, 5); n.tlx = x; n.tlz = z; tl.push(n) }
   scene.add(new THREE.Mesh(tlG.build(), lam));
   const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.14, 8, 6), new THREE.MeshBasicMaterial(), Math.max(1, tl.length * 2)); bulbs.userData.tl = tl; scene.add(bulbs);
   const M2 = new THREE.Matrix4(); tl.forEach((n, k) => { const M = M2; M.makeTranslation(n.tlx + Math.sin(n.ax) * .4, 4.75, n.tlz + Math.cos(n.ax) * .4); bulbs.setMatrixAt(k * 2, M); M.makeTranslation(n.tlx + Math.sin(n.ax + Math.PI / 2) * .4, 4.75, n.tlz + Math.cos(n.ax + Math.PI / 2) * .4); bulbs.setMatrixAt(k * 2 + 1, M) });
@@ -296,7 +306,7 @@ export function buildCity(scene) {
   { const jn = nodes.filter(n => n.edges.length >= 3 && n.y < .5 && Math.hypot(n.x, n.z) < 2300).map(n => { const nm = [...new Set(n.edges.map(j => edgeOf(n.id, j)).filter(e => e.name && e.car).map(e => e.name))]; return [n, nm] }).filter(([, nm]) => nm.length >= 2);
     const want = []; const seen = []; for (const [n, nm] of jn) { if (seen.some(m => Math.hypot(m.x - n.x, m.z - n.z) < 60)) continue; seen.push(n); want.push([n, nm.slice(0, 2)]) }
     const atlas = signAtlas(want.flatMap(w => w[1])); const sg = new GB(false), post = new GB();
-    for (const [n, nm] of want) { if (!nm.every(s => atlas.map[s] != null)) continue; const a = n.ax - Math.PI / 4 + Math.PI, o = n.W / 2 + 1.4; const x = n.x + Math.sin(a) * o, z = n.z + Math.cos(a) * o; if (inBuilding(x, z)) continue; post.box(x, 1.7, z, .12, 3.4, .12, C3(0x6b7075)); addSolid(x, z, .3, .3, 3);
+    for (const [n, nm] of want) { if (!nm.every(s => atlas.map[s] != null)) continue; const sp = cornerSpot(n, n.ax - Math.PI / 4 + Math.PI, .8, n.tlc); if (!sp) continue; const [x, z] = sp; post.box(x, 1.7, z, .12, 3.4, .12, C3(0x6b7075)); addSolid(x, z, .3, .3, 3);
       nm.forEach((s, k) => { const e = n.edges.map(j => edgeOf(n.id, j)).find(e => e.name === s); const m = nodes[e.a === n.id ? e.b : e.a]; const ang = Math.atan2(m.x - n.x, m.z - n.z); const ux = Math.sin(ang), uz = Math.cos(ang); const y = 3.25 - k * .7, hw = 1.3; const i = atlas.map[s]; const u0 = (i % 8) / 8, u1 = u0 + 1 / 8, v1 = 1 - Math.floor(i / 8) / 32, v0 = v1 - 1 / 32; const cxs = x + ux * hw, czs = z + uz * hw; const nx = -uz, nz = ux;
         for (const sd of [1, -1]) { const a1 = [cxs - ux * hw * sd + nx * .03 * sd, y - .32, czs - uz * hw * sd + nz * .03 * sd], b1 = [cxs + ux * hw * sd + nx * .03 * sd, y - .32, czs + uz * hw * sd + nz * .03 * sd]; sg.quad(a1, b1, [b1[0], y + .32, b1[2]], [a1[0], y + .32, a1[2]], [nx * sd, 0, nz * sd], [u0, v0], [u1, v0], [u1, v1], [u0, v1]) } }) }
     scene.add(new THREE.Mesh(sg.build(), new THREE.MeshBasicMaterial({ map: atlas.tex }))); scene.add(new THREE.Mesh(post.build(), lam)) }
