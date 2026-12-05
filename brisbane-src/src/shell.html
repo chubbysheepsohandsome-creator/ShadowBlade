@@ -15,7 +15,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-f
 .hide{display:none!important}
 #hud{position:fixed;top:max(10px,var(--st));left:max(12px,var(--sl));display:flex;flex-direction:column;gap:4px;pointer-events:none;text-shadow:0 2px 4px #000}
 #cash{font-size:22px;font-weight:800;color:#86efac}#clock{font-size:13px;color:#e5e7eb}
-#stars i{font-style:normal;font-size:18px;color:rgba(255,255,255,.25);margin-right:1px}#stars i.on{color:#fde047;text-shadow:0 0 8px #f59e0b;animation:st .5s infinite alternate}@keyframes st{to{transform:scale(1.15)}}
+#stars i{font-style:normal;font-size:18px;color:rgba(255,255,255,.25);margin-right:1px}#stars i.on{color:#fde047;text-shadow:0 0 8px #f59e0b;animation:st .5s infinite alternate}@keyframes st{to{transform:scale(1.15)}}#stars.srch i.on{animation:sb .9s infinite}@keyframes sb{50%{color:rgba(255,255,255,.35);text-shadow:none}}
 #mini{position:fixed;top:max(8px,var(--st));right:max(10px,var(--sr));width:120px;height:120px;border-radius:50%;box-shadow:0 0 12px rgba(0,0,0,.6)}
 #topBtns{position:fixed;top:max(132px,calc(var(--st) + 128px));right:max(10px,var(--sr));display:flex;gap:6px}
 .sb{width:44px;height:44px;border-radius:11px;border:1px solid rgba(255,255,255,.25);background:rgba(15,23,42,.6);color:#fff;font-size:19px;display:flex;align-items:center;justify-content:center;padding:0}
@@ -98,7 +98,7 @@ body.car #bGun{right:calc(var(--sr) + 232px);bottom:calc(var(--sb) + 88px)}
 <b>步行</b>：「下车」后用左摇杆走路，推到底会跑；靠近车按「上车」，路边停着的车也能借走（会有一点通缉）。<br>
 <b>工作</b>：地图上的光圈 —— 🚕 出租车、🍔 外卖、🏁 赛车（三条赛道）、🔧 车行（买车、喷漆、修车）。开出租时乘客有满意度：撞车或被警察追（2 星以上）会扣分，满意度越高车费越多，开得很稳有小费；满意度掉到 0 乘客会中途下车，一轮里 3 位乘客下车就会被停工。<br>
 <b>急救出车</b>：抢一辆路上的救护车（车流里偶尔能看到），停稳后会弹出「🚑 急救出车」（直接开走就不再提示，下车再上车会重新出现）。接 5 位伤员送去最近的医院（马特医院 / 圣安德鲁医院）；剩余秒数会累积到下一单，载着伤员撞车会扣时间，下车超过 15 秒或时间耗尽就失败。<br>
-<b>警察</b>：闯红灯、撞车、撞行人都会加通缉星。甩开警车一段时间就会解除；车速太慢被警车围住就会被逮捕罚款。<br>
+<b>警察</b>：闯红灯、撞车、撞行人都会加通缉星。警察只认得它们亲眼看到的位置：拐进楼群躲开视线（白天约 130 m，夜里和雨天更近），星星开始闪烁、小地图出现红色虚线搜索圈，此时躲着不被看见一段时间就会解除；车速太慢被警车围住就会被逮捕罚款。<br>
 <b>收集</b>：城里藏着 20 只考拉 🐨，还有 16 个真实地标等你打卡。<br>
 <b>地图</b>：真实布里斯班街道和楼房（数据 © OpenStreetMap 贡献者，ODbL）。左下角绿色路牌显示你所在的街道。<br>
 <b>车模</b>：「赛道超跑」改编自 Khronos glTF 示例 Car Concept（Eric Chadwick / Darmstadt Graphics Group，CC BY 4.0；原型来自 Unity Fan 的 CC0 模型），已简化并去除标志。「小钢炮 两厢」「家用轿车」「出租车」「警车」为本项目原创程序化模型。其余车辆为 Kenney Car Kit（CC0）。<br>
