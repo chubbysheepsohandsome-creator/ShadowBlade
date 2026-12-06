@@ -6,7 +6,7 @@ mkdir -p /tmp/gates
 (cd dist && python3 -m http.server 8766 >/dev/null 2>&1 &) ; sleep 1
 export B3D=${B3D:-http://localhost:8766/index.html}
 run(){ timeout 300 python3 "tests/$1.py" > "/tmp/gates/$1.txt" 2>&1; echo "$1 exit=$? :: $(grep -v 'agent-proxy\|accounts.google\|Allowed domains\|Use the Read' /tmp/gates/$1.txt | tail -n 2 | tr '\n' ' ' | cut -c1-220)"; }
-for pair in "t14 t2" "t20 t22" "mob tui" "tauto treset" "tems tsteal" "tvib tbound" "tleak tpole" "tsearch ttreelod"; do set -- $pair; run "$1" & { [ -n "$2" ] && run "$2"; }; wait; done
+for pair in "t14 t2" "t20 t22" "mob tui" "tauto treset" "tems tsteal" "tvib tbound" "tleak tpole" "tsearch ttreelod" "tped tsolid"; do set -- $pair; run "$1" & { [ -n "$2" ] && run "$2"; }; wait; done
 
 node tests/tdynres.mjs | tail -n 1
 node tests/tfogcull.mjs | tail -n 1

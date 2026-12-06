@@ -129,9 +129,15 @@ export const IN_DT = { v: 1 / 60 };
 let _CE = null, _PE = null;
 export const carEdges = () => _CE || (_CE = edges.filter(e => e.car && !e.oob));
 // 行人站位候选偏移（pedSpot 与 pedBlocked 共用，保证"能走的边"上每一处都有不在楼里的站位）
-const pedOffs = e => (e && e.c >= 8 ? [.8, 0, -.8, 1.6, -1.6] : [e ? e.w / 2 + 1.6 : 5.6, e ? e.w / 2 + .6 : 4.6, e ? e.w / 2 - .8 : 3.2, 0, e ? -(e.w / 2 + 1.6) : -5.6]);
+// 车行道边：先两侧人行道（w/2+1.6 / w/2+.6），都不行才退到路面上；人行道/步道边：沿中线 ±0.8/1.6
+const pedWalkOffs = e => (e && e.c >= 8 ? [.8, 0, -.8, 1.6, -1.6] : [e ? e.w / 2 + 1.6 : 5.6, e ? e.w / 2 + .6 : 4.6]);
+const pedRoadOffs = e => (e && e.c >= 8 ? [] : [e ? e.w / 2 - .8 : 3.2, 0]);
 const pedFree = (x, z) => !inBuilding(x, z) && !inRiver(x, z);
-function pedBlocked(e) { if (e._pb != null) return e._pb; const A = nodes[e.a], B = nodes[e.b], L = Math.hypot(B.x - A.x, B.z - A.z) || 1, nx = -(B.z - A.z) / L, nz = (B.x - A.x) / L; const O = pedOffs(e); let bad = false; const st = Math.min(.5, L / 3); for (let s = 0; s <= L + 1e-6 && !bad; s += st) { const t = Math.min(1, s / L), cx = A.x + (B.x - A.x) * t, cz = A.z + (B.z - A.z) * t; let ok = false; for (const o of O) if (pedFree(cx + nx * o, cz + nz * o) || pedFree(cx - nx * o, cz - nz * o)) { ok = true; break } if (!ok) bad = true } return (e._pb = bad) }
+// 该点是否落在"别的"地面车行道上（与本边共用节点的路=路口人行横道，放过）
+function onCarriage(x, z, e) { for (const f of edgesNear(x, z)) { if (!f.car || f === e) continue; if (e && (f.a === e.a || f.a === e.b || f.b === e.a || f.b === e.b)) continue; const A = nodes[f.a], B = nodes[f.b]; if (A.y > .5 && B.y > .5) continue; const dx = B.x - A.x, dz = B.z - A.z, L2 = dx * dx + dz * dz || 1; const t = ((x - A.x) * dx + (z - A.z) * dz) / L2; if (t < 0 || t > 1) continue; if (Math.hypot(A.x + dx * t - x, A.z + dz * t - z) < f.w / 2 - .2) return true } return false }
+const pedGood = (x, z, e) => pedFree(x, z) && !onCarriage(x, z, e);
+// 车行道边：每一处都要有一侧人行道可站（不在楼里/河里/别的车道上），否则不让行人走这条边（以前会退到路中间走）
+function pedBlocked(e) { if (e._pb != null) return e._pb; const A = nodes[e.a], B = nodes[e.b], L = Math.hypot(B.x - A.x, B.z - A.z) || 1, nx = -(B.z - A.z) / L, nz = (B.x - A.x) / L; const O = pedWalkOffs(e), strict = !(e.c >= 8); let bad = false; const st = Math.min(strict ? 1 : .5, L / 3); for (let s = 0; s <= L + 1e-6 && !bad; s += st) { const t = Math.min(1, s / L), cx = A.x + (B.x - A.x) * t, cz = A.z + (B.z - A.z) * t; let ok = false; for (const o of O) { for (const sg of [1, -1]) { const x = cx + nx * o * sg, z = cz + nz * o * sg; if (strict ? pedGood(x, z, e) : pedFree(x, z)) { ok = true; break } } if (ok) break } if (!ok) bad = true } return (e._pb = bad) }
 export const pedOK = e => e && e.c >= 2 && e.c !== 9 && e.c !== 10 && e.y < .5 && !pedBlocked(e);
 export const pedEdges = () => _PE || (_PE = edges.filter(e => !e.oob && pedOK(e) && nodes[e.a].y < .5 && nodes[e.b].y < .5));
 const wantSp = e => !e ? 12 : e.c <= 1 ? rr(19, 24) : e.c === 10 ? rr(13, 16) : e.c <= 3 ? rr(13, 16) : e.c === 4 ? rr(11, 14) : rr(8, 11);
@@ -172,7 +178,8 @@ export class Traffic {
 }
 
 // ---------- 行人 ----------
-function pedSpot(A, B, t, side) { const e = edgeOf(A.id, B.id), O = pedOffs(e); for (const sd of [side, -side]) for (const o of O) { const r = lanePos(A, B, t, sd * o); if (pedFree(r[0], r[1])) return r } return lanePos(A, B, t, 0) }
+// 返回 [x,z,h,side]：先本侧人行道，再对侧人行道，最后才退到路面（极少见：路口附近楼轮廓压线）
+function pedSpot(A, B, t, side) { const e = edgeOf(A.id, B.id), O = pedWalkOffs(e); for (const chk of [pedGood, pedFree]) for (const sd of [side, -side]) for (const o of O) { const r = lanePos(A, B, t, sd * o); if (chk(r[0], r[1], e)) { r.push(sd); return r } } for (const o of pedRoadOffs(e)) { const r = lanePos(A, B, t, side * o); if (pedFree(r[0], r[1])) { r.push(side); return r } } const r = lanePos(A, B, t, 0); r.push(side); return r }
 const pedBody = (shirt, skin, pants) => { const g = []; g.push(box(.5, .8, .3, 0, 1.15, 0, shirt), box(.32, .32, .32, 0, 1.75, 0, skin), box(.2, .75, .22, -.13, .38, 0, pants), box(.2, .75, .22, .13, .38, 0, pants), box(.14, .7, .16, -.34, 1.15, 0, shirt), box(.14, .7, .16, .34, 1.15, 0, shirt)); if (rnd() < .4) g.push(box(.36, .12, .36, 0, 1.95, 0, pick([0x222222, 0xc0392b, 0xf1c40f, 0xffffff]))); return merge(g) };
 export function makePerson(shirt = pick([0xe74c3c, 0x3498db, 0x2ecc71, 0xf39c12, 0x9b59b6, 0xecf0f1, 0x1abc9c, 0xe84393]), skin = pick([0xf1c27d, 0xe0ac69, 0x8d5524, 0xc68642, 0xffdbac]), pants = pick([0x2c3e50, 0x34495e, 0x7f8c8d, 0x1e3a5f, 0xd2b48c])) { const m = new THREE.Mesh(pedBody(shirt, skin, pants), bodyMat); const g = new THREE.Group(); g.add(m); return g }
 // Each person owns its own merged body geometry: free it when the person leaves the scene (recycled peds, taxi fares, EMS patients), or the GPU buffers pile up the longer you drive.
@@ -180,7 +187,7 @@ export function dropPerson(g) { if (!g) return; if (g.parent) g.parent.remove(g)
 export class Peds {
   constructor(scene, n) { this.scene = scene; this.list = []; for (let i = 0; i < n; i++)this.spawn() }
   spawn(near) { const PE = pedEdges(); const ok = PE.filter(e => (!near || Math.hypot(nodes[e.a].x - near.x, nodes[e.a].z - near.z) < 350)); const e = pick(ok.length ? ok : PE); const A = nodes[e.a], B = nodes[e.b]; const p = { mesh: makePerson(), A, B, t: rnd(), side: rnd() < .5 ? 1 : -1, sp: rr(1.2, 1.9), st: 'walk', tt: 0, x: 0, z: 0, h: 0, ph: rnd() * 6 }; this.scene.add(p.mesh); this.list.push(p); this.pos(p); return p }
-  pos(p) { const [x, z, h] = pedSpot(p.A, p.B, p.t, p.side); p.x = x; p.z = z; p.h = h }
+  pos(p) { const [x, z, h, sd] = pedSpot(p.A, p.B, p.t, p.side); p.x = x; p.z = z; p.h = h; p.side = sd }
   update(dt, cars, player, onHit) { for (const p of this.list) { const m = p.mesh; if (p.st === 'talk') { m.rotation.set(0, p.h, 0); m.children[0].position.y = 0; continue }
       if (p.st === 'walk') { const L = Math.hypot(p.B.x - p.A.x, p.B.z - p.A.z); p.t += p.sp * dt / L; if (p.t >= 1) { const nb = p.B.edges.map(i => nodes[i]).filter(n => n !== p.A && pedOK(edgeOf(p.B.id, n.id))); const back = p.A; p.A = p.B; p.B = nb.length ? pick(nb) : back; p.t = 0 } this.pos(p);
         // 躲车
