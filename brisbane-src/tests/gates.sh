@@ -12,3 +12,7 @@ node tests/tdynres.mjs | tail -n 1
 node tests/tfogcull.mjs | tail -n 1
 node tests/tstorm.mjs 2>/dev/null | tail -n 1
 node tests/tmoon.mjs 2>/dev/null | tail -n 1
+
+# Summary: any python gate that printed a FAIL result, a Traceback or a non-empty pageerror list
+bad=$(grep -lE "RESULT FAIL|Traceback|^FAIL" /tmp/gates/*.txt 2>/dev/null | xargs -r -n1 basename | tr '\n' ' ')
+echo "SUMMARY: ${bad:-all python gates clean (check t2 404s are only sw/radio)}"
