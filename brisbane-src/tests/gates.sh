@@ -11,3 +11,4 @@ for pair in "t14 t2" "t20 t22" "mob tui" "tauto treset" "tems tsteal" "tvib tbou
 node tests/tdynres.mjs | tail -n 1
 node tests/tfogcull.mjs | tail -n 1
 node tests/tstorm.mjs 2>/dev/null | tail -n 1
+node tests/tmoon.mjs 2>/dev/null | tail -n 1
