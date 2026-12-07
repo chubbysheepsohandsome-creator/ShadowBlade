@@ -131,8 +131,37 @@ function grass() { const W = 512, H = 512; const [c, x] = cv(W, H); x.fillStyle 
 export function poolTex() { const [c, x] = cv(128, 128); const g = x.createRadialGradient(64, 64, 2, 64, 64, 64); g.addColorStop(0, 'rgba(255,214,150,0.9)'); g.addColorStop(.35, 'rgba(255,190,120,0.45)'); g.addColorStop(1, 'rgba(255,170,100,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return T(c) }
 export function cloudTex() { const W = 512; const [c, x] = cv(W, W); x.fillStyle = 'rgba(0,0,0,0)'; x.clearRect(0, 0, W, W);
   for (let k = 0; k < 90; k++) { const cx = R() * W, cy = R() * W, s = rr(30, 110); for (let j = 0; j < 14; j++) { const px = cx + rr(-s, s), py = cy + rr(-s * .4, s * .4), r = rr(s * .25, s * .6); for (const [ox, oy] of [[0, 0], [W, 0], [-W, 0], [0, W], [0, -W]]) { const g = x.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, r); g.addColorStop(0, 'rgba(255,255,255,.22)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.beginPath(); x.arc(px + ox, py + oy, r, 0, 7); x.fill() } } } return T(c) }
+// 商铺橱窗图集 512×512：4 行 × 2 列，每格 256×120（≈5.3 m × 3.05 m 一开间），底部 32 px：左白块（不发光，遮阳棚/框）右白块（夜间微亮：招牌带/棚底筒灯）
+function shopfronts() { const W = 512, H = 512, CW = 256, CH = 120; const [c, x] = cv(W, H); const [e, y] = cv(W, H); y.fillStyle = '#000'; y.fillRect(0, 0, W, H);
+  x.fillStyle = '#fff'; x.fillRect(0, 480, W, 32); y.fillStyle = 'rgb(72,62,50)'; y.fillRect(262, 486, 244, 20);
+  const FR = ['#2b2d30', '#d9d9d6', '#6b4a2f', '#1f3a2c', '#3a3f46', '#efefea', '#7a2a24', '#22303f'];
+  const kinds = ['retail', 'cafe', 'pharm', 'shutter', 'fashion', 'retail', 'cafe', 'office'];
+  for (let i = 0; i < 8; i++) { const X = (i % 2) * CW, Y = Math.floor(i / 2) * CH, k = kinds[i], fr = FR[i];
+    const kp = 12, top = 8, gx = X + 6, gy = Y + top, gw = CW - 12, gh = CH - top - kp; // 玻璃区
+    // 室内：后墙 + 地面
+    const wall = { retail: '#e9e2d2', cafe: '#6e4a32', pharm: '#f2f4f5', shutter: '#3b3a37', fashion: '#ddd6cc', office: '#cfd6dc' }[k];
+    x.fillStyle = wall; x.fillRect(gx, gy, gw, gh); const fg = x.createLinearGradient(0, gy + gh * .7, 0, gy + gh); fg.addColorStop(0, 'rgba(0,0,0,0)'); fg.addColorStop(1, 'rgba(60,45,30,.45)'); x.fillStyle = fg; x.fillRect(gx, gy, gw, gh);
+    const glow = (a, px = gx, py = gy, pw = gw, ph = gh) => { y.fillStyle = `rgba(255,226,180,${a})`; y.fillRect(px, py, pw, ph) };
+    if (k === 'retail' || k === 'pharm') { glow(k === 'pharm' ? .85 : .7); for (let r = 0; r < 4; r++) { const sy = gy + 14 + r * (gh - 22) / 4; x.fillStyle = k === 'pharm' ? '#ffffff' : '#8a7a66'; x.fillRect(gx + 4, sy + 16, gw - 8, 3); for (let px = gx + 6; px < gx + gw - 8; px += rr(4, 9)) { x.fillStyle = `hsl(${R() * 360 | 0},${k === 'pharm' ? 35 : 60}%,${rr(40, 70) | 0}%)`; const ph = rr(6, 15); x.fillRect(px, sy + 16 - ph, rr(3, 7), ph) } } }
+    if (k === 'cafe') { glow(.55); for (let j = 0; j < 4; j++) { const lx = gx + 20 + j * gw / 4; x.strokeStyle = '#222'; x.lineWidth = 1; x.beginPath(); x.moveTo(lx, gy); x.lineTo(lx, gy + 18); x.stroke(); x.fillStyle = '#ffd27a'; x.beginPath(); x.arc(lx, gy + 21, 5, Math.PI, 0); x.fill(); y.fillStyle = 'rgba(255,215,140,1)'; y.beginPath(); y.arc(lx, gy + 22, 11, 0, 7); y.fill() }
+      x.fillStyle = '#c9b79c'; x.fillRect(gx + gw * .55, gy + gh * .55, gw * .42, gh * .45); x.fillStyle = '#3a2a1e'; x.fillRect(gx + gw * .55, gy + gh * .55, gw * .42, 3); // 吧台
+      for (let j = 0; j < 3; j++) { const tx = gx + 14 + j * 32; x.fillStyle = '#2a2420'; x.fillRect(tx, gy + gh * .66, 20, 3); x.fillRect(tx + 9, gy + gh * .66, 2, gh * .34); x.fillStyle = 'rgba(30,24,20,.85)'; x.beginPath(); x.ellipse(tx + 10 + (j % 2 ? 12 : -8), gy + gh * .58, 5, 7, 0, 0, 7); x.fill(); x.fillRect(tx + (j % 2 ? 18 : -2), gy + gh * .6, 8, 14) } }
+    if (k === 'fashion') { glow(.75); for (let j = 0; j < 3; j++) { const mx = gx + 30 + j * 70; x.fillStyle = `hsl(${R() * 360 | 0},45%,${rr(35, 60) | 0}%)`; x.fillRect(mx - 9, gy + 30, 18, 34); x.fillStyle = '#e8d7c4'; x.beginPath(); x.arc(mx, gy + 23, 6, 0, 7); x.fill(); x.fillStyle = '#bbb'; x.fillRect(mx - 1, gy + 64, 2, gh - 66); x.fillRect(mx - 8, gy + gh - 3, 16, 3) } y.fillStyle = 'rgba(255,245,225,.9)'; for (let j = 0; j < 3; j++) y.fillRect(gx + 22 + j * 70, gy + 14, 18, 54) }
+    if (k === 'office') { glow(.4); x.fillStyle = 'rgba(240,240,236,.75)'; for (let j = 0; j < 9; j++) x.fillRect(gx, gy + j * gh / 9, gw, gh / 18); }
+    if (k === 'shutter') { const sh = gh * .62; x.fillStyle = '#9a9c9e'; x.fillRect(gx, gy, gw, sh); for (let j = 0; j < sh; j += 4) { x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(gx, gy + j, gw, 1); x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(gx, gy + j + 1, gw, 1) } x.fillStyle = '#55585b'; x.fillRect(gx, gy + sh - 3, gw, 3); for (let j = 0; j < 5; j++) { x.strokeStyle = `hsla(${R() * 360 | 0},70%,45%,.55)`; x.lineWidth = rr(2, 4); x.beginPath(); x.moveTo(gx + rr(10, gw - 40), gy + rr(10, sh - 10)); x.bezierCurveTo(gx + rr(0, gw), gy + rr(0, sh), gx + rr(0, gw), gy + rr(0, sh), gx + rr(10, gw - 10), gy + rr(10, sh - 10)); x.stroke() } glow(.25, gx, gy + sh, gw, gh - sh) }
+    // 门（右侧一扇，带推杆）
+    const dw = 46, dx = gx + gw - dw - 10; if (k !== 'shutter' && k !== 'office') { x.fillStyle = 'rgba(20,24,28,.18)'; x.fillRect(dx, gy, dw, gh); x.fillStyle = fr; x.fillRect(dx - 3, gy, 3, gh); x.fillRect(dx + dw, gy, 3, gh); x.fillStyle = '#c8ccd0'; x.fillRect(dx + 6, gy + gh * .45, 3, 22) }
+    // 玻璃反射：天空渐变 + 斜向高光
+    const rg = x.createLinearGradient(gx, gy, gx + gw * .3, gy + gh); rg.addColorStop(0, 'rgba(190,215,235,.42)'); rg.addColorStop(.5, 'rgba(120,150,175,.18)'); rg.addColorStop(1, 'rgba(40,55,70,.30)'); x.fillStyle = rg; x.fillRect(gx, gy, gw, gh);
+    x.save(); x.beginPath(); x.rect(gx, gy, gw, gh); x.clip(); for (let j = 0; j < 2; j++) { const sx = gx + rr(10, gw - 40); x.fillStyle = 'rgba(255,255,255,.14)'; x.beginPath(); x.moveTo(sx, gy); x.lineTo(sx + 26, gy); x.lineTo(sx - 20, gy + gh); x.lineTo(sx - 46, gy + gh); x.fill() } x.restore();
+    // 贴纸 / 营业时间
+    if (k !== 'shutter' && R() < .8) { x.fillStyle = k === 'pharm' ? '#2e9d4a' : '#c62828'; x.fillRect(gx + 10, gy + gh - 26, 34, 12); x.fillStyle = '#fff'; x.font = 'bold 9px Helvetica,Arial,sans-serif'; x.fillText(k === 'cafe' ? 'OPEN' : k === 'pharm' ? '+ CHEMIST' : 'SALE', gx + 12, gy + gh - 17) }
+    // 框：顶框 / 竖框 / 踢脚板
+    x.fillStyle = fr; x.fillRect(X, Y, CW, top); x.fillRect(X, Y, 6, CH); x.fillRect(X + CW - 6, Y, 6, CH); x.fillRect(gx + gw * .42, gy, 3, gh); x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(X, Y + top - 1, CW, 1);
+    const kg = x.createLinearGradient(0, Y + CH - kp, 0, Y + CH); kg.addColorStop(0, '#8d8a84'); kg.addColorStop(1, '#5e5b56'); x.fillStyle = kg; x.fillRect(X, Y + CH - kp, CW, kp); x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(X, Y + CH - kp, CW, 1) }
+  noise(x, W, 480, 7, 2500); const a = T(c), b = T(e); for (const t of [a, b]) { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping } return [a, b] }
 export function makeBneTex() { s = 77; const o = office(), a = apartment(), b = brick(), h = house(), sh = shed(), co = concrete();
-  return { walls: [o, a, b, h, sh, co], tin: tin(), gravel: gravel(), pavers: pavers(), asphalt: asphalt(), sidewalk: sidewalk(), leaves: leaves(), grass: grass() } }
+  return { walls: [o, a, b, h, sh, co], tin: tin(), gravel: gravel(), pavers: pavers(), asphalt: asphalt(), sidewalk: sidewalk(), leaves: leaves(), grass: grass(), shop: shopfronts() } }
 
 // 路牌图集（2048×2048，256 个格子）
 export function signAtlas(names) { const [c, x] = cv(2048, 2048); const map = {}; let i = 0;
