@@ -8,7 +8,7 @@ import { makeMoon, moonHour } from './moon.js';
 import { makeBroadcast } from './broadcast.js';
 import { ndWet, WET_STREAK } from './extras.js';
 import { IN_DT } from './vehicles.js';
-import { LAMP, Vehicle, Traffic, Peds, makePerson, dropPerson, CARS, PAINTS, lightState, lanePos, laneOff, sideOff, pedEdges, carEdges, carLOD, pedSpot } from './vehicles.js'
+import { LAMP, Vehicle, Traffic, Peds, makePerson, dropPerson, CARS, PAINTS, lightState, lanePos, laneOff, sideOff, pedEdges, carEdges, carLOD, pedSpot, parkSlot } from './vehicles.js'
 import { BNE } from './bnedata.js';
 import { loadKit, loadHQ } from './assets.js';
 import { FOGCULL, fogCullBegin, fogCullEnd } from './fogcull.js';
@@ -61,7 +61,7 @@ function spawnMyCar(x, z, h) { if (myCar) myCar.remove(scene); myCar = new Vehic
 const S0 = LL(-27.46835, 153.02420); const start = nearestNode(S0.x, S0.z); const sNb = nodes[start.out[0] ?? start.edges[0]]; { const [x, z, h] = lanePos(start, sNb, .3); spawnMyCar(x, z, h) } P.car = myCar;
 const traffic = new Traffic(scene, 34); const peds = new Peds(scene, 46);
 // 停放的车（可以开走）
-{ const PE = edges.filter(e => e.c >= 5 && e.c <= 7 && e.L > 25 && e.y < .3 && Math.hypot(nodes[e.a].x, nodes[e.a].z) < 1600); for (let k = 0; k < 40; k++) { const e = pick(PE); const A = nodes[e.a], B = nodes[e.b]; const [x, z, h] = lanePos(A, B, rr(.3, .7), e.w / 2 - 1.1); if ([[0, 0], [2.6, 0], [-2.6, 0]].some(([a]) => inBuilding(x + Math.sin(h) * a, z + Math.cos(h) * a)) || parked.some(o => Math.hypot(o.x - x, o.z - z) < 7)) continue; const v = new Vehicle(scene, pick(['hatch', 'sedan', 'ute', 'taxi', 'sport', 'sedan', 'suv', 'van']), pick(PAINTS), x, z, h); v.parked = true; parked.push(v) } }
+{ const PE = edges.filter(e => e.c >= 5 && e.c <= 7 && e.L > 25 && e.y < .3 && Math.hypot(nodes[e.a].x, nodes[e.a].z) < 1600); for (let k = 0; k < 90 && parked.length < 40; k++) { const e = pick(PE); const fw = e.ow || rnd() < .5; const A = nodes[fw ? e.a : e.b], B = nodes[fw ? e.b : e.a]; const t = rr(.3, .7), po = e.w / 2 - .95; const [x, z, h] = lanePos(A, B, t, po); if (parked.some(o => Math.hypot(o.x - x, o.z - z) < 7) || [[0, 0], [2.6, 0], [-2.6, 0]].some(([a]) => inBuilding(x + Math.sin(h) * a, z + Math.cos(h) * a)) || !parkSlot(e, A, B, t)) continue; const v = new Vehicle(scene, pick(['hatch', 'sedan', 'ute', 'taxi', 'sport', 'sedan', 'suv', 'van']), pick(PAINTS), x, z, h); v.parked = true; parked.push(v) } for (const v of traffic.cars) { const a = v.ai; [v.x, v.z, v.h] = lanePos(a.A, a.B, a.t); v.placeAt() } }
 
 // ---------- 输入 ----------
 const IN = { sx: 0, sy: 0, gas: 0, brake: 0, hand: 0, keys: {} };
