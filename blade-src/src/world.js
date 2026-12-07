@@ -242,7 +242,11 @@ function sqTarget(w,k,px){const q=w.q[k];if(!q||q===2)return null;const inv=w.in
 function sqTrack(w,p,mainDone){if(w.trk&&(!w.q[w.trk]||w.q[w.trk]===2))w.trk=null;const k=w.trk||(mainDone?sqActive(w)[0]:null);return k?sqTarget(w,k,p.x):null}
 /* ---------- 地图 ---------- */
 function worldMap(){const g=G;if(g.mode!=='world'||g.state!=='PLAY')return;g.state='PAUSE';const w=WS();const el=$('wmap');const pct=x=>(x/WORLD.R*100).toFixed(2)+'%';
- const mk=[];WORLD.shrines.forEach(s=>mk.push(`<i class="m sh${w.shr[s.id]?' on':''}" style="left:${pct(s.x)}" title="${s.n}">⛩</i>`));WORLD.camps.forEach(c=>mk.push(`<i class="m cp${w.camps[c.id]==='done'?' done':''}" style="left:${pct(c.x)}">⚑</i>`));WORLD.lairs.forEach(L=>mk.push(`<i class="m bs${w.bossDone[L.bk]?' done':''}" style="left:${pct(L.x)}">☠</i>`));WORLD.npcs.forEach(n=>{const q=questMark(n.id);mk.push(q?`<i class="m np q" style="left:${pct(n.x)}">${q}</i>`:`<i class="m np" style="left:${pct(n.x)}">●</i>`)});
+ const mk=[];WORLD.shrines.forEach(s=>mk.push(`<i class="m sh${w.shr[s.id]?' on':''}" style="left:${pct(s.x)}" title="${s.n}">⛩</i>`));WORLD.camps.forEach(c=>mk.push(`<i class="m cp${w.camps[c.id]==='done'?' done':''}" style="left:${pct(c.x)}">⚑</i>`));WORLD.lairs.forEach(L=>mk.push(`<i class="m bs${w.bossDone[L.bk]?' done':''}" style="left:${pct(L.x)}">☠</i>`));// 手机上一格只有约 100 px：挨得近的人物（渔村四五个）合成一个标记，取最要紧的（? > ! > ●），多人时右下角标人数
+ {const bw=Math.min(760,innerWidth*.92),gap=14/bw*WORLD.R,ns=WORLD.npcs.map(n=>({x:n.x,q:questMark(n.id)})).sort((a,b)=>a.x-b.x),cl=[];
+  for(const n of ns){const L=cl[cl.length-1];if(L&&n.x-L.x1<gap){L.a.push(n);L.x1=n.x}else cl.push({a:[n],x1:n.x})}
+  for(const C of cl){const x=(C.a[0].x+C.x1)/2,q=C.a.some(n=>n.q==='?')?'?':C.a.some(n=>n.q==='!')?'!':'',nq=q?C.a.filter(n=>n.q).length:C.a.length;
+   mk.push(`<i class="m np${q?' q':''}" style="left:${pct(x)}">${q||'●'}${nq>1?`<sub>${nq}</sub>`:''}</i>`)}}
  const m=MAINQ[w.main];const tk=sqTrack(w,g.p,!m),trk=w.trk||(!m&&sqActive(w)[0])||null;if(tk&&tk.x!=null)mk.push(`<i class="m qs" style="left:${pct(tk.x)}">◇</i>`);else if(m)mk.push(`<i class="m qt" style="left:${pct(m.x)}">◆</i>`);mk.push(`<i class="m me" style="left:${pct(g.p.x)}">▲</i>`);
  const sqE=Object.entries(SIDEQ),sqD=sqE.filter(([k])=>w.q[k]===2).map(([,q])=>q.n.split('：')[0]);
  // 进行中的支线逐条列出；已完成的收成一行（最多两行），支线多了也不会把「返回」挤出手机屏幕

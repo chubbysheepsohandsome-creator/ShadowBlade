@@ -43,7 +43,9 @@ Object.assign(Game.prototype,{
   for(const q of this.parts){if(q.add)continue;c.globalAlpha=Math.max(0,q.l/q.ml)*(q.smoke?.6:1);c.fillStyle=q.c;c.beginPath();c.arc(q.x,q.y,q.s,0,7);c.fill()}c.globalAlpha=1;
   for(const b of this.blood){const fi=Math.min(b.set.length-1,Math.floor(b.t/.05));drawFrame(c,b.set[fi],'base',b.x+b.dir*20,b.y+F[b.set[fi]][3]*.5*b.sc*SPR,-b.dir,b.sc/SPR*.5)}
   for(const pr of this.proj)this.drawProj(c,pr);
-  c.textAlign='center';for(const tx of this.texts){c.globalAlpha=Math.min(1,tx.l*2);c.font=`900 ${Math.round(15*tx.s*(1+(tx.pop||0)))}px SBSerif,serif`;let X=tx.x;if(!tx.num&&this.zoom<1.01){const hw=c.measureText(tx.t).width/2+6;X=hw*2<this.W?clamp(X,this.camX+hw,this.camX+this.W-hw):this.camX+this.W/2}c.lineWidth=4;c.strokeStyle='rgba(0,0,0,.85)';c.strokeText(tx.t,X,tx.y);c.fillStyle=tx.c;c.fillText(tx.t,X,tx.y)}c.globalAlpha=1},
+  // 暂停/世界图/升级卡时不画画布上的大字与浮字：它们的计时已停，否则会冻结在「暂 停」等标题后面
+  const holdTx=this.state==='PAUSE'||this.state==='LVL';
+  c.textAlign='center';if(!holdTx)for(const tx of this.texts){c.globalAlpha=Math.min(1,tx.l*2);c.font=`900 ${Math.round(15*tx.s*(1+(tx.pop||0)))}px SBSerif,serif`;let X=tx.x;if(!tx.num&&this.zoom<1.01){const hw=c.measureText(tx.t).width/2+6;X=hw*2<this.W?clamp(X,this.camX+hw,this.camX+this.W-hw):this.camX+this.W/2}c.lineWidth=4;c.strokeStyle='rgba(0,0,0,.85)';c.strokeText(tx.t,X,tx.y);c.fillStyle=tx.c;c.fillText(tx.t,X,tx.y)}c.globalAlpha=1},
  drawFront(c){const W=this.W,t=this.time,wd=this.wd;
   // 贴地薄雾（远近层次）
   if(SV.set.fx){for(let i=0;i<3;i++){const x=((t*(14+i*7)+i*400-this.camX*.3)%(W+600))-300,y=GY-6+i*4;const g=c.createRadialGradient(x,y,10,x,y,320);g.addColorStop(0,this.wd.moon==='red'?'rgba(120,40,50,.13)':'rgba(150,160,190,.11)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(x-320,y-60,640,90)}}
@@ -59,7 +61,7 @@ Object.assign(Game.prototype,{
  drawOverlay(c){const W=this.W,t=this.time;
   if(this.cine>0){const k=this.cine/.55;c.fillStyle=`rgba(0,0,0,${.55*Math.sin(k*Math.PI)})`;c.fillRect(0,0,W,LH);c.save();c.globalCompositeOperation='lighter';c.strokeStyle='#ff2040';c.lineWidth=3+10*(1-k);c.globalAlpha=k;c.beginPath();c.moveTo(-20,LH*.75);c.lineTo(W+20,LH*.25);c.stroke();c.strokeStyle='#fff';c.lineWidth=1.5;c.stroke();c.restore()}
   // 印章大字
-  for(const s of this.stamps){const k=s.life/s.max,sx=s.x-this.camX,a=s.banner?Math.min(1,s.life*2,(s.max-s.life)*4):Math.min(1,s.life*3);const sc=s.banner?1:1+Math.max(0,(k-.75))*2.4;c.save();c.translate(sx,s.y);c.scale(sc,sc);c.globalAlpha=a;c.font=`900 ${s.size}px SBSerif,serif`;c.textAlign='center';c.textBaseline='middle';
+  if(!(this.state==='PAUSE'||this.state==='LVL'))for(const s of this.stamps){const k=s.life/s.max,sx=s.x-this.camX,a=s.banner?Math.min(1,s.life*2,(s.max-s.life)*4):Math.min(1,s.life*3);const sc=s.banner?1:1+Math.max(0,(k-.75))*2.4;c.save();c.translate(sx,s.y);c.scale(sc,sc);c.globalAlpha=a;c.font=`900 ${s.size}px SBSerif,serif`;c.textAlign='center';c.textBaseline='middle';
    if(s.banner){const g=c.createLinearGradient(-W/2,0,W/2,0);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(.5,'rgba(0,0,0,.7)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(-W/2,-s.size*.85,W,s.size*1.7);c.fillStyle='rgba(225,29,72,.8)';c.fillRect(-W*.3,-s.size*.85,W*.6,1.5);c.fillRect(-W*.3,s.size*.85-1.5,W*.6,1.5);c.lineWidth=3;c.strokeStyle='#000';c.strokeText(s.t,0,0);c.fillStyle=s.c;c.fillText(s.t,0,0);c.restore();continue}
    c.lineWidth=s.size*.14;c.strokeStyle='rgba(10,0,2,.9)';c.strokeText(s.t,0,0);c.fillStyle=s.c;c.fillText(s.t,0,0);c.restore()}
   if(this.flash>0){const a=Math.min(.32,this.flash*.45);const g=c.createRadialGradient(W/2,LH/2,LH*.35,W/2,LH/2,W*.72);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,this.flashC);c.globalAlpha=a;c.globalCompositeOperation='lighter';c.fillStyle=g;c.fillRect(0,0,W,LH);c.globalCompositeOperation='source-over';c.globalAlpha=1}
