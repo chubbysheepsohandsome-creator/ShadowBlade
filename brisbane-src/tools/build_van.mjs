@@ -4,7 +4,7 @@
 // tail lamps, rear-door windows, sliding-door shut lines + rail, plates, third brake light), big mirrors, wipers,
 // and 6-spoke steel-look wheels as 4 separate spinning nodes.
 // Materials: paint (recoloured by Vehicle paint), glass (vertex-coloured glass/trim/lamps), wheel (vertex-coloured).
-// usage: node tools/build_van.mjs assets/car_van.glb [van]
+// usage: node tools/build_van.mjs assets/car_van.glb [van]   |   node tools/build_van.mjs assets/car_ambulance.glb ambulance
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune, dedup, meshopt, quantize } from '@gltf-transform/functions';
@@ -39,6 +39,7 @@ const X = (z, y) => hw(z) - .018 * (1 - sstep(.3, .75, y)) - .085 * sstep(1.1, 2
 
 // ---------- mesh helpers ----------
 const COL = { paint: [1, 1, 1], glass: [.045, .06, .075], black: [.018, .018, .02], dgrey: [.06, .062, .066], chrome: [.72, .73, .75], head: [.86, .87, .84], tail: [.32, .005, .01], tailhi: [.95, .08, .06],
+  ared: [.72, .015, .02], ayel: [.95, .78, .03], lensr: [.9, .05, .05], lensb: [.05, .2, .9], lensw: [.92, .92, .9],
   amber: [.95, .45, .05], plate: [.86, .86, .82], grille: [.01, .01, .012], tire: [.045, .045, .048], dish: [.13, .135, .14], rim: [.5, .51, .53], hub: [.22, .225, .23], rev: [.8, .8, .78] };
 class Mesh { constructor() { this.p = []; this.n = []; this.c = []; this.i = [] }
   v(p, n, c) { this.p.push(...p); this.n.push(...n); this.c.push(...c); return this.p.length / 3 - 1 }
@@ -161,6 +162,45 @@ box([0, .45, -.15], [.8, .1, 2.5], 'black', 'glass');
 for (const w of [WF, WR]) { const G = []; for (let a = 0; a <= 12; a++) { const t = lerp(-.25, Math.PI + .25, a / 12); const row = [];
   for (const x of [-.95, .95]) row.push([x, HUB + Math.sin(t) * (RA - .01), w + Math.cos(t) * (RA - .01)]); G.push(row) }
   loft(G, () => ['glass', 'black'], p => [p[0], HUB, w], false, true) }
+
+// ---------- ambulance variant (generic look, no real service insignia): white body, red/yellow Battenburg checker along
+// the sides and rear doors, red roof-line stripe, pixel 'AMBULANCE' on the sliding doors (reads correctly on both sides) and
+// mirrored on the bonnet, roof light bar (red | white | blue), red rear corner beacons, roof air-con pod ----------
+if (VAR === 'ambulance') {
+  const F = { A: ['010', '101', '111', '101', '101'], M: ['10001', '11011', '10101', '10001', '10001'], B: ['110', '101', '110', '101', '110'], U: ['101', '101', '101', '101', '111'],
+    L: ['100', '100', '100', '100', '111'], N: ['1001', '1101', '1011', '1001', '1001'], C: ['111', '100', '100', '100', '111'], E: ['111', '100', '110', '100', '111'] };
+  const word = 'AMBULANCE'.split(''); const rects = []; let cols = 0;
+  for (const ch of word) { const g = F[ch], open = {}; // horizontal runs per row, merged downwards when the same span continues
+    for (let r = 0; r < 5; r++) { const row = g[r] + '0'; let st = -1; const now = {};
+      for (let c = 0; c < row.length; c++) { if (row[c] === '1' && st < 0) st = c; if (row[c] !== '1' && st >= 0) { const k = st + ':' + c; if (open[k]) { open[k].r1 = r; now[k] = open[k] } else { const R = { c0: cols + st, c1: cols + c, r0: r, r1: r }; rects.push(R); now[k] = R } st = -1 } }
+      for (const k in open) delete open[k]; Object.assign(open, now) }
+    cols += g[0].length + 1 }
+  cols -= 1;
+  // side checker: 2 rows between the arches and behind the rear arch (cells skip the wheel openings)
+  const y0 = .665, dy = .135;
+  for (const [z0, z1, n] of [[WR + RA + .06, WF - RA - .06, 12], [ZR + .06, WR - RA - .06, 3]]) { const dz = (z1 - z0) / n;
+    for (let r = 0; r < 2; r++) for (let c = 0; c < n; c++) decal('side', z0 + c * dz, z0 + (c + 1) * dz, y0 + r * dy, y0 + (r + 1) * dy, 1, 1, (r + c) % 2 ? 'ayel' : 'ared', .005) }
+  decal('side', ZR + .05, BP - .03, 1.885, 1.95, 8, 1, 'ared', .005);                        // roof-line stripe on the box
+  decal('side', 2.12, 2.6, .965, 1.0, 2, 1, 'ared', .005, (u, v) => [u, v - (u - 2.12) * .04]); // wing stripe
+  const px = .04, zc = -.1, ly0 = 1.4, wid = cols * px;
+  for (const sg of [1, -1]) for (const R of rects) { // left side reads towards -z, right side towards +z
+    const a = -wid / 2 + R.c0 * px, b = -wid / 2 + R.c1 * px, u0 = sg > 0 ? zc - b : zc + a, u1 = sg > 0 ? zc - a : zc + b;
+    decal('side', u0, u1, ly0 + (4 - R.r1) * px, ly0 + (5 - R.r0) * px, 1, 1, 'ared', .006, (u, v) => [u, v], [sg]) }
+  // bonnet: mirror-image lettering (reads right in the mirror of the car ahead)
+  const fp = .022, fw = cols * fp, fy = 1.045;
+  for (const R of rects) decal('front', fw / 2 - R.c1 * fp, fw / 2 - R.c0 * fp, fy + (4 - R.r1) * fp, fy + (5 - R.r0) * fp, 1, 1, 'ared', .006, (u, v) => [u, v], false);
+  // rear doors: 2-row checker below the windows
+  for (const s of [1, -1]) for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) {
+    const u0 = .03 + c * .115, u1 = u0 + .115; decal('rear', u0 * s, u1 * s, .82 + r * .13, .95 + r * .13, 1, 1, (r + c) % 2 ? 'ayel' : 'ared', .006, (u, v) => [u, v], false) }
+  // roof: light bar over the windscreen header, rear corner beacons, air-con pod
+  const lz = .82, ly = topS(lz);
+  box([0, ly + .012, lz], [.6, .012, .09], 'black', 'glass');
+  box([.38, ly + .065, lz], [.24, .045, .12], 'lensr', 'glass');
+  box([-.38, ly + .065, lz], [.24, .045, .12], 'lensb', 'glass');
+  box([0, ly + .065, lz], [.13, .045, .12], 'lensw', 'glass');
+  for (const s of [1, -1]) { box([s * .8, topS(-2.68) + .045, -2.68], [.09, .045, .06], 'lensr', 'glass'); box([s * .8, topS(-2.68) + .004, -2.68], [.1, .006, .07], 'black', 'glass') }
+  const ay = topS(-1.2); box([0, ay + .07, -1.2], [.42, .07, .38], 'paint', 'paint'); box([0, ay + .141, -1.2], [.34, .002, .3], 'dgrey', 'glass');
+}
 
 // ---------- wheel (left: outer face +X): tyre, steel-look 6-spoke wheel, hub cap ----------
 function wheel(sg) { const m = new Mesh(), S = 16, f = TR / .33;
