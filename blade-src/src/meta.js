@@ -2,7 +2,24 @@
 const MODS=[{id:'elite',n:'全员精锐',d:'所有敌人都是精锐'},{id:'fast',n:'疾风',d:'敌人移动与出招更快'},{id:'onehit',n:'一击必杀',d:'你受到任何伤害都会倒下'},{id:'tools',n:'忍者之道',d:'灵符无限，但刀的伤害减半'},{id:'guns',n:'铁炮雨',d:'额外不断出现铁炮足轻'}];
 function seeded(n){let s=n%2147483647;return()=>(s=s*16807%2147483647)/2147483647}
 function dailyCfg(){const r=seeded(todayKey());const m=MODS[Math.floor(r()*MODS.length)];const w=WEAPONS[Math.floor(r()*WEAPONS.length)];const tl=TOOLS.slice().sort(()=>r()-.5).slice(0,3).map(t=>t.id);return{mod:m,weapon:w,tools:tl}}
-function toast(html){const t=$('toast');const hb=$('hub');t.classList.toggle('low',!!(hb&&!hb.classList.contains('hide')));t.innerHTML=html;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2600)}
+// toast：大厅放底部；结算/暂停/升级等覆盖层上自动避开标题与按钮；战斗中放在顶栏下方（暂时让出挑战行），不压目标与 HUD。
+// 短时间内的上一条仍在时并排成两行（新的在上），不再互相顶掉。
+const TOASTOV=['over','lvl','pause','wmap','panel','story'];
+function toastVis(e){return !!(e&&e.offsetWidth&&e.offsetHeight&&!e.classList.contains('hide'))}
+function toastPlace(t){const H=innerHeight,W=innerWidth,hb=$('hub'),hub=toastVis(hb),hud=$('hud');
+ const ov=hub?null:TOASTOV.map(i=>$(i)).find(toastVis);
+ t.classList.toggle('low',hub);t.classList.toggle('ig',!hub&&!ov&&toastVis(hud));t.style.top='';t.style.bottom='';if(hud)hud.classList.remove('toasting');if(hub)return;
+ const h=t.offsetHeight,w=t.offsetWidth,l=(W-w)/2,r=(W+w)/2;
+ const hit=(top,rs)=>{let a=0;for(const b of rs){const ox=Math.min(r,b.right)-Math.max(l,b.left),oy=Math.min(top+h,b.bottom)-Math.max(top,b.top);if(ox>2&&oy>2)a+=ox*oy}return a};
+ if(ov){const rs=[...ov.querySelectorAll('*')].filter(e=>e.offsetWidth&&(!e.childElementCount||e.tagName==='BUTTON')&&(e.textContent.trim()||e.tagName==='BUTTON'||e.tagName==='CANVAS')).map(e=>e.getBoundingClientRect()).filter(b=>b.width&&b.bottom>0&&b.top<H);
+  const c=[8,Math.round(H*.14),H-h-14,Math.round(H*.5-h/2)];let best=c[0],ba=1e12;for(const y of c){const a=hit(y,rs);if(a<ba){ba=a;best=y}if(!a)break}t.style.top=best+'px';return}
+ if(toastVis(hud)){let y=0;for(const id of ['wave','obj','boss','pl','rt']){const e=$(id);if(toastVis(e)){const b=e.getBoundingClientRect();if(b.right>l&&b.left<r)y=Math.max(y,b.bottom)}}
+  if(y){hud.classList.add('toasting');t.style.top=Math.min(y+6,H*.45)+'px'}}}
+function toast(html){const t=$('toast'),now=performance.now();
+ const hb=$('hub'),cx=toastVis(hb)?'hub':(TOASTOV.find(i=>toastVis($(i)))||'game');
+ const prev=t.classList.contains('on')&&now-(t._at||0)<1400&&t._h&&t._h!==html&&t._cx===cx?t._h:null;t._cx=cx;
+ t.innerHTML=`<div>${html}</div>`+(prev?`<div class="tp">${prev}</div>`:'');t._h=html;t._at=now;
+ t.classList.add('on');toastPlace(t);clearTimeout(t._t);t._t=setTimeout(()=>{t.classList.remove('on');const hud=$('hud');if(hud)hud.classList.remove('toasting')},2600)}
 function checkAch(){for(const a of ACH){if(SV.ach[a.id])continue;let ok=false;try{ok=a.f(SV.stats,SV)}catch(e){}if(ok){SV.ach[a.id]=1;SV.soul+=a.r;toast(`🏆 成就达成：<b>${a.n}</b> · +${a.r} 魂玉`);AU.awaken()}}saveSV()}
 const soulTxt=()=>`<span class="soul">${icon('gems')} ${SV.soul}</span>`;
 function hideAll(){['hub','panel','story','over','pause','lvl','wmap'].forEach(i=>$(i).classList.add('hide'))}
