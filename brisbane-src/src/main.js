@@ -321,7 +321,7 @@ function lighting() { const h = tod(); const sA = sunA(h), sS = Math.sin(sA); co
   if (W.ROADMAT) W.ROADMAT.roughness = .9 - ndWet.value * .62;
   if (SV.set.q && !STORM.cur && (envT < 0 || (performance.now() - envT > 150000) || Math.floor(time / 60) !== envHour && performance.now() - envT > 20000 || envRain !== raining || (envPos && Math.hypot(camera.position.x - envPos.x, camera.position.z - envPos.z) > 700))) refreshEnv();
   SU.sunPosition.value.copy(sunDir.clone().multiplyScalar(1).setY(Math.max(-.2, sunDir.y))); const cv = cloudMat.uniforms.cov.value; SU.turbidity.value = raining ? 18 : 3.2 + cv * 6; SU.rayleigh.value = raining ? .6 : 1.9 + dusk; SU.mieCoefficient.value = raining ? .02 : .005; SU.skyGain.value = raining ? .9 : .4 + .45 * Math.max(dusk, 1 - clamp(day, 0, 1)) + cv * .2; skyMesh.visible = day > .02 || dusk > .05; scene.background = skyMesh.visible ? null : sky; renderer.toneMappingExposure = .78 + day * .3 + dusk * .15;
-  U.night.value = clamp(1 - day * 1.6, 0, 1); setNight(U.night.value); scene.environmentIntensity = .12 + day * .75; stars.material.opacity = clamp(1 - day * 3.5, 0, 1) * (raining ? .2 : 1); if (raining) { rainMesh.material.color.copy(C(0x8d99a6).lerp(C(0xd2dce6), day)); rainMesh.material.opacity = .46 + day * .14 } return day }
+  U.night.value = clamp(1 - day * 1.6, 0, 1); setNight(U.night.value); FOGCULL.day = U.night.value < .25; scene.environmentIntensity = .12 + day * .75; stars.material.opacity = clamp(1 - day * 3.5, 0, 1) * (raining ? .2 : 1); if (raining) { rainMesh.material.color.copy(C(0x8d99a6).lerp(C(0xd2dce6), day)); rainMesh.material.opacity = .46 + day * .14 } return day }
 
 // ---------- 相机 ----------
 const camPos = new THREE.Vector3(0, 30, 50), camLook = new THREE.Vector3(); let camYaw = 0;
