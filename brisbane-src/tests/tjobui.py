@@ -25,6 +25,12 @@ with sync_playwright() as p:
       pg.evaluate("__G.addHeat(60)");pg.wait_for_timeout(700)
       o=pg.evaluate(OV)
       if o: res[jid]=o
+      if jid=='deliv':
+        # worst-case toast during the delivery (longest street name seen; v74: on 568x320 the 4-line toast covered 🔫/📯)
+        pg.evaluate("(()=>{const t=document.getElementById('toast');clearTimeout(t._t);t.textContent='取到餐了！送到 Melbourne Street Overpass 的顾客手里 · 79 秒';t.classList.add('on');t._t=setTimeout(()=>t.classList.remove('on'),4000)})()");pg.wait_for_timeout(500)
+        o=pg.evaluate(OV)
+        if o: res['longtoast']=o
+        pg.screenshot(path=f'/tmp/ui/{name}_longtoast.png')
       pg.screenshot(path=f'/tmp/ui/{name}_{jid}.png')
       pg.evaluate("document.getElementById('mQuit')&&document.getElementById('mQuit').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));document.getElementById('mQuit')&&document.getElementById('mQuit').click()");pg.wait_for_timeout(900)
       pg.evaluate("(()=>{try{__G.addHeat(-999)}catch(e){}})()")
