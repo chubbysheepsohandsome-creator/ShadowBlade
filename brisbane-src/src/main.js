@@ -602,8 +602,15 @@ $('tourBtn').onclick = () => { $('journey').classList.remove('hide'); const list
 function parkSave() { if (!myCar || mission || story.active) return; const v = P.mode === 'car' ? P.car : myCar; if (!v || !Number.isFinite(v.x) || (inRiver(v.x, v.z) && v.y < .8)) return; SV.lastParking = { x: v.x, z: v.z, h: v.h, y: v.y || 0 } }
 function restoreParking() { const p = SV.lastParking; if (p && [p.x, p.z, p.y, p.h].every(Number.isFinite) && p.x > BX0 + 20 && p.x < BX1 - 20 && p.z > BZ0 + 20 && p.z < BZ1 - 20 && !inBuilding(p.x, p.z)) { Object.assign(myCar, { x: p.x, z: p.z, y: p.y, h: p.h, vx: 0, vz: 0, speed: 0 }); myCar.place(); P.x = myCar.x; P.z = myCar.z; P.y = myCar.y }
   const o = SV.tour; if (o && Number.isInteger(o.r) && Number.isInteger(o.i) && VISITS[o.r]?.[2][o.i]) { trip = { r: o.r, i: o.i }; tourMark() } }
-function storeOnExit() { parkSave(); save(); if (IN) { IN.keys = {}; IN.sx = IN.sy = IN.gas = IN.brake = IN.hand = IN.L = IN.R = 0 } }
-addEventListener('pagehide', storeOnExit); addEventListener('blur', storeOnExit); document.addEventListener('visibilitychange', () => { if (document.hidden) storeOnExit() });
+// 切到后台 (v73): an incoming call, the app switcher, a notification pulled down or the lock button used to leave the game
+// running the moment you came back (mid-chase, mid-race timer) and could leave the joystick knob, the gun or a pedal
+// button looking/acting pressed (no pointerup arrives while the page is hidden). Now every held control is released and,
+// if you were playing (no menu/map/help/story page open), the pause menu is open when you come back.
+function releaseInputs() { IN.keys = {}; IN.sx = IN.sy = IN.gas = IN.brake = IN.hand = IN.L = IN.R = 0; steerS = 0; firing = false; sid = null; knob.style.transform = ''; base.style.opacity = .5; for (const id of ['bGas', 'bBrake', 'bHand', 'bL', 'bR']) $(id).classList.remove('on') }
+function storeOnExit() { parkSave(); save(); releaseInputs() }
+const playing = () => ['panel', 'map', 'help', 'journey'].every(id => $(id).classList.contains('hide'));
+function autoPause() { if (!playing()) return; openMenu() }
+addEventListener('pagehide', () => { storeOnExit(); autoPause() }); addEventListener('blur', storeOnExit); document.addEventListener('visibilitychange', () => { if (document.hidden) { storeOnExit(); autoPause() } });
 restoreParking();
 
 window.__TOP = (x, z, size = 160, px = 1000) => { const cam = new THREE.OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, 1, 2000); cam.position.set(x, 600, z); cam.up.set(0, 0, -1); cam.lookAt(x, 0, z); const rt = new THREE.WebGLRenderTarget(px, px); const f = scene.fog; scene.fog = null; const sv = skyMesh.visible; skyMesh.visible = false; renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); scene.fog = f; skyMesh.visible = sv; const buf = new Uint8Array(px * px * 4); renderer.readRenderTargetPixels(rt, 0, 0, px, px, buf); rt.dispose(); const c = document.createElement('canvas'); c.width = c.height = px; const id = c.getContext('2d').createImageData(px, px); for (let y = 0; y < px; y++) id.data.set(buf.subarray((px - 1 - y) * px * 4, (px - y) * px * 4), y * px * 4); c.getContext('2d').putImageData(id, 0, 0); return c.toDataURL('image/jpeg', .85) };
