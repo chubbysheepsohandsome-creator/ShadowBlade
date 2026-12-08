@@ -80,9 +80,9 @@ function applyScheme() { const sc = SV.set.scheme; document.body.dataset.scheme 
 applyScheme();
 let steerS = 0;
 const tap = (id, f) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AU.init(); f() });
-tap('bEnter', () => toggleCar()); tap('bHorn', () => { AU.horn(); for (const p of peds.list) if (Math.hypot(p.x - P.x, p.z - P.z) < 14 && p.st === 'walk') { p.st = 'dodge'; p.tt = .5; p.vx = rr(-4, 4); p.vz = rr(-4, 4); p.vy = 3; p.y = 0 } });
+tap('bEnter', () => toggleCar()); function honkPlayer() { AU.horn(); for (const p of peds.list) if (Math.hypot(p.x - P.x, p.z - P.z) < 14 && p.st === 'walk') { p.st = 'dodge'; p.tt = .5; p.vx = rr(-4, 4); p.vz = rr(-4, 4); p.vy = 3; p.y = 0 } } tap('bHorn', honkPlayer);
 tap('bCam', () => { camMode = (camMode + 1) % 3 }); tap('bMap', () => openMap()); tap('bMenu', () => openMenu()); tap('bRadio', () => { SV.set.radio = (SV.set.radio + 1) % RADIO.length; save(); if (P.mode === 'car') AU.tune(SV.set.radio); toast('📻 ' + RADIO[SV.set.radio].n) });
-addEventListener('keydown', e => { IN.keys[e.key.toLowerCase()] = 1; AU.init(); const k = e.key.toLowerCase(); if (k === 'f' || k === 'e') toggleCar(); if (k === 'h') AU.horn(); if (k === 'c') camMode = (camMode + 1) % 3; if (k === 'm') openMap() });
+addEventListener('keydown', e => { IN.keys[e.key.toLowerCase()] = 1; AU.init(); const k = e.key.toLowerCase(); if (k === 'f' || k === 'e') toggleCar(); if (k === 'h' && !e.repeat) honkPlayer(); if (k === 'c') camMode = (camMode + 1) % 3; if (k === 'm') openMap() });
 addEventListener('keyup', e => { IN.keys[e.key.toLowerCase()] = 0 });
 function input() { const K = IN.keys; const sc = SV.set.scheme; let st = 0;
   const kb = (K.a || K.arrowleft ? -1 : 0) + (K.d || K.arrowright ? 1 : 0);
@@ -414,7 +414,7 @@ function frame(now) { requestAnimationFrame(frame); const cap = fpsCap(); if (ca
     const near = [myCar, ...parked].some(v => v && Math.hypot(v.x - P.x, v.z - P.z) < 6); $('bEnter').classList.toggle('pulse', near) }
   updTalk();
   // 交通/行人
-  const pc = P.mode === 'car' ? P.car : null; traffic.update(dt, clock.t, P.mode === 'car' ? P.car : P, [...parked, ...police, ...npcs.map(n => n.v), myCar !== P.car ? myCar : null]); trafficHorns(dt); peds.update(dt, [pc, ...traffic.cars, ...police], P.mode === 'car' ? P.car : P, (p, c) => { if (c === pc) { addHeat(.7); money(-60, '撞到行人（已送医）'); AU.crash(10) } });
+  const pc = P.mode === 'car' ? P.car : null; traffic.update(dt, clock.t, P.mode === 'car' ? P.car : P, [...parked, ...police, ...npcs.map(n => n.v), myCar !== P.car ? myCar : null], peds.list); trafficHorns(dt); peds.update(dt, [pc, ...traffic.cars, ...police], P.mode === 'car' ? P.car : P, (p, c) => { if (c === pc) { addHeat(.7); money(-60, '撞到行人（已送医）'); AU.crash(10) } });
   for (const v of parked) { if (v.vx || v.vz) { v.x += v.vx * dt; v.z += v.vz * dt; v.vx *= Math.pow(.1, dt); v.vz *= Math.pow(.1, dt); if (Math.abs(v.vx) + Math.abs(v.vz) < .1) v.vx = v.vz = 0; v.collide(); v.place() } }
   if (myCar && P.car !== myCar) { if (myCar.vx || myCar.vz) { myCar.x += myCar.vx * dt; myCar.z += myCar.vz * dt; myCar.vx *= Math.pow(.1, dt); myCar.vz *= Math.pow(.1, dt); myCar.collide(); myCar.place() } }
   const siren = updPolice(dt);
