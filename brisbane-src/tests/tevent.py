@@ -4,7 +4,7 @@
 import asyncio,os
 from playwright.async_api import async_playwright
 RAM="""()=>{const G=__G;if(!G.ev)return 0;const c=G.P.car,v=G.ev.v;if(v.ai){v.ai.want=0;v.ai.sp=0}v.vx=v.vz=0;v.speed=0;const fx=Math.sin(v.h),fz=Math.cos(v.h);
- c.x=v.x-fx*7;c.z=v.z-fz*7;c.y=v.y;c.h=v.h;c.speed=16;c.vx=fx*16;c.vz=fz*16;c.place&&c.place();G.snapCam&&G.snapCam();return 1}"""
+ c.x=v.x-fx*6;c.z=v.z-fz*6;c.y=v.y;c.h=v.h;c.speed=16;c.vx=fx*16;c.vz=fz*16;c.place&&c.place();G.snapCam&&G.snapCam();return 1}"""
 async def main():
   async with async_playwright() as p:
     b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
@@ -28,8 +28,13 @@ async def main():
         print('shot ram',await pg.evaluate(RAM));await pg.wait_for_timeout(250);print(await pg.evaluate("__G.ev?[__G.ev.v.dmg,__G.ev.v.broken,__G.SV.money]:'none'"));await pg.screenshot(path=f'{shots}_{k}.png')
       hits=[]
       for i in range(10):
-        await pg.evaluate(RAM);await pg.wait_for_timeout(900)
-        s=await pg.evaluate("__G.ev?[__G.ev.v.dmg||0,!!__G.ev.v.broken]:'done'")
+        d0=await pg.evaluate("__G.ev?(__G.ev.v.dmg||0):-1")
+        await pg.evaluate(RAM)
+        # wait for contact (slow swiftshader frames: dt is capped at .05 s, so 7 m can take >1 s of wall time)
+        for _ in range(12):
+          await pg.wait_for_timeout(300)
+          s=await pg.evaluate("__G.ev?[__G.ev.v.dmg||0,!!__G.ev.v.broken]:'done'")
+          if s=='done' or s[0]!=d0:break
         hits.append(s)
         if s=='done':break
       m1=await pg.evaluate("__G.SV.money");heat=await pg.evaluate("__G.search?0:0")

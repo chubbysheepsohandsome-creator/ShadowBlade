@@ -38,7 +38,8 @@ SU.skyGain = { value: 1 }; skyMesh.material.fragmentShader = skyMesh.material.fr
 const camera = new THREE.PerspectiveCamera(65, 1, .5, 760);
 const hemi = new THREE.HemisphereLight(0xcfe6ff, 0x4a5a3a, .9); scene.add(hemi); const HEMI_SKY = new THREE.Color(0xcfe6ff), HEMI_GND = new THREE.Color(0x4a5a3a), HEMI_SKY_N = new THREE.Color(0x9cb0d8), HEMI_GND_N = new THREE.Color(0x333c2d); // 夜里半球光换成偏蓝的月夜天光、地面反光压暗（原来夜里 .65 的白光让草地和沙岩楼亮得像白天）
 const sun = new THREE.DirectionalLight(0xfff1d6, 2.2); sun.position.set(300, 500, 200); scene.add(sun, sun.target); if (SV.set.q) { sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const sc = sun.shadow.camera; sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70; sc.near = 10; sc.far = 900; sun.shadow.bias = -.0006; sun.shadow.normalBias = .4 }
-function resize() { const w = VW(), h = VH(); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix() } addEventListener('resize', resize); resize();
+let pauseDirty = false; // 暂停时转屏/改尺寸会清空画布：下一帧立刻重画，不等 220 ms
+function resize() { const w = VW(), h = VH(); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); pauseDirty = true } addEventListener('resize', resize); resize();
 
 const city = buildCity(scene);
 // 实时城市环境反射（立方体相机，低频刷新）
@@ -400,7 +401,7 @@ const hudHide = (id, h) => { const e = $(id); if (e.classList.contains('hide') !
 // ---------- 主循环 ----------
 let last = performance.now(), hudT = 0, rawDt = 0; const clock = { t: 0 };
 let lastPauseDraw = -1000, lastAutoSave = 0;
-function frame(now) { requestAnimationFrame(frame); const cap = fpsCap(); if (cap < 60 && now - lastF < 1000 / cap - 3) return; lastF = now; rawDt = (now - last) / 1000; let dt = Math.min(.05, rawDt); last = now; if (document.hidden) return; if (!$('panel').classList.contains('hide') || !$('map').classList.contains('hide') || !$('help').classList.contains('hide') || !$('journey').classList.contains('hide')) { if (now - lastPauseDraw > 220) { renderer.render(scene, camera); lastPauseDraw = now } return }
+function frame(now) { requestAnimationFrame(frame); const cap = fpsCap(); if (cap < 60 && now - lastF < 1000 / cap - 3) return; lastF = now; rawDt = (now - last) / 1000; let dt = Math.min(.05, rawDt); last = now; if (document.hidden) return; if (!$('panel').classList.contains('hide') || !$('map').classList.contains('hide') || !$('help').classList.contains('hide') || !$('journey').classList.contains('hide')) { if (pauseDirty || now - lastPauseDraw > 220) { renderer.render(scene, camera); lastPauseDraw = now; pauseDirty = false } return }
   IN.dt = dt; IN_DT.v = dt; ndWet.value += ((raining ? 1 : 0) - ndWet.value) * .04; clock.t += dt; time += dt / 20 * 60 / 60 * 3; U.time.value = clock.t; const inp = input();
   // 天气
   rainT -= dt; if (rainT <= 0) { rainT = rr(60, 160); raining = !raining && rnd() < .4 ? 1 : 0; cloudCov = rollCloud(); if (raining) toast('🌧️ 午后雷阵雨来了') }

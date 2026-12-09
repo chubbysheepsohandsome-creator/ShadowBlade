@@ -28,8 +28,10 @@ async def main():
     w_seen=await pg.evaluate("__G.wanted")
     print('in view: wanted',w_seen,'search ever on',on_seen)
     # keep every cop 330 m away -> search on, stars blink, wanted drops
+    # under gates.sh load game time runs ~3x slower: keep going (up to ~72 s wall) until wanted drops
     on=False;cls=False;drop=None
-    for i in range(120):
+    for i in range(240):
+      if drop is not None and i>=20: break
       await pg.evaluate("(()=>{const c=__G.P.car;__G.police.forEach((v,k)=>{const a=k*2.1;Object.assign(v,{x:c.x+Math.sin(a)*330,z:c.z+Math.cos(a)*330,speed:0,vx:0,vz:0})})})()")
       await pg.wait_for_timeout(300)
       s=await pg.evaluate("[__G.search.on,document.getElementById('stars').classList.contains('srch'),__G.wanted]")
