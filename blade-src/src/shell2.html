@@ -213,6 +213,38 @@ button.goal{display:block;width:100%;text-align:left;font-family:inherit;pointer
 #hub .sub{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:700px){#hub .sub{letter-spacing:1.5px;font-size:10px}}
 .goal{margin-top:10px;font-size:12px;color:#fde68a;background:rgba(80,40,10,.35);border:1px solid rgba(251,191,36,.35);border-radius:8px;padding:6px 10px;line-height:1.6}.goal b{color:#fff}
+/* 首领卷 */
+.dgo{margin-top:auto;font-size:11px;color:#fecdd3;border:1px solid rgba(244,63,94,.5);border-radius:999px;padding:5px 10px;min-height:28px;display:inline-flex;align-items:center;background:rgba(127,29,29,.25)}
+.doss{position:fixed;inset:0;z-index:60;background:rgba(2,1,6,.72);display:flex;align-items:center;justify-content:center;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.doss .dbox{width:min(760px,100%);max-height:100%;overflow:auto;-webkit-overflow-scrolling:touch;background:linear-gradient(160deg,#1a1320,#0d0a12);border:1px solid rgba(244,63,94,.45);border-radius:12px;padding:10px 14px 10px;box-shadow:0 10px 40px rgba(0,0,0,.7);text-align:left;color:#e7e0d4}
+.doss .dhd{display:flex;align-items:center;gap:10px}
+.doss .dhd img{height:46px;width:auto;flex-shrink:0}
+.doss .dti{flex:1;min-width:0;display:flex;flex-direction:column}
+.doss .dti b{font-size:19px;letter-spacing:3px;color:#fecdd3}
+.doss .dti small{font-size:11px;color:#a8a29e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.doss .dx{width:44px;height:44px;min-width:44px;flex-shrink:0;font-size:18px}
+.doss .dlg{display:flex;flex-wrap:wrap;gap:4px 10px;margin:6px 0 4px;font-size:10.5px;color:#a8a29e}
+.doss .dlg span{display:inline-flex;align-items:center;gap:3px}
+.doss i{font-style:normal}
+.doss .dlg i,.doss .dc i{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 4px;border-radius:5px;font-size:11.5px;font-weight:700;border:1px solid currentColor;background:rgba(0,0,0,.35);line-height:1}
+.doss .pa{color:#fbbf24}.doss .pa.q{color:#fef3c7;box-shadow:0 0 6px rgba(254,243,199,.7)}.doss .pa.h{border-width:2px;color:#f59e0b;background:rgba(120,53,15,.45)}
+.doss .mk{color:#67e8f9}.doss .jp{color:#f87171}.doss .dg{color:#f9a8d4}.doss .av{color:#fb923c}.doss .tl{color:#c4b5fd}.doss .sl{color:#e5e7eb}
+.doss .dcols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.doss .dcol{border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:5px 8px;background:rgba(255,255,255,.02)}
+.doss .dcol.cur{border-color:rgba(251,191,36,.6);background:rgba(251,191,36,.05)}
+.doss .dch{font-size:12px;color:#d6d3d1;letter-spacing:3px;margin-bottom:2px;display:flex;align-items:center;gap:6px}
+.doss .dch i{font-size:10px;letter-spacing:0;color:#1a1320;background:#fbbf24;border-radius:4px;padding:1px 5px}
+.doss .dm{display:flex;align-items:center;gap:5px;min-height:27px;border-top:1px solid rgba(255,255,255,.05)}
+.doss .dm:first-of-type{border-top:0}
+.doss .dm b{font-size:12.5px;color:#f5f0e6;white-space:nowrap;font-weight:600}
+.doss .dm em{font-style:normal;font-size:9.5px;color:#fbbf24;border:1px solid rgba(251,191,36,.45);border-radius:4px;padding:0 3px;white-space:nowrap}
+.doss .dm em.nw{color:#fda4af;border-color:rgba(253,164,175,.5)}
+.doss .dc{margin-left:auto;display:flex;align-items:center;gap:1px;flex-shrink:0}
+.doss .dc u{text-decoration:none;color:#57534e;font-size:10px;padding:0 1px}
+.doss .dtip{margin:6px 0 0;font-size:11px;line-height:1.5;color:#bdb6aa}
+.doss .dtip span{color:#fca5a5}
+@media (max-width:560px){.doss .dcols{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.doss .pa.q{box-shadow:none}}
 </style>
 </head>
 <body>
@@ -249,7 +281,7 @@ button.goal{display:block;width:100%;text-align:left;font-family:inherit;pointer
 <div id="talk" class="hide"><canvas id="tPort" width="220" height="220"></canvas><div class="tbox"><div id="tName" class="serif"></div><div id="tText" class="serif"></div><div class="tmore">▼ 点击继续</div></div><button id="tSkip">跳过 ▶▶</button></div>
 <div id="toast"></div>
 <div id="lvl" class="screen hide"><h2 class="serif">魂火充盈 · 参悟秘卷</h2><div class="hint">同一流派集齐 4 卷，觉醒终极奥义</div><div id="cards"></div></div>
-<div id="pause" class="screen hide"><h2 class="serif" style="margin:0;font-size:30px;letter-spacing:8px">暂 停</h2><div id="pauseBuild" style="font-size:12px;color:#bbb"></div><div id="pauseIcons"></div><div style="display:flex;gap:10px"><button class="bigbtn" id="resume">继续</button><button class="smallbtn" id="quit">返回标题</button></div></div>
+<div id="pause" class="screen hide"><h2 class="serif" style="margin:0;font-size:30px;letter-spacing:8px">暂 停</h2><div id="pauseBuild" style="font-size:12px;color:#bbb"></div><div id="pauseIcons"></div><div style="display:flex;gap:10px"><button class="bigbtn" id="resume">继续</button><button class="smallbtn" id="quit">返回标题</button><button class="smallbtn gold hide" id="pDoss">首领卷</button></div></div>
 <div id="over" class="screen hide"></div>
 <div id="wmap" class="screen hide"></div>
 <div id="inst" class="screen hide"><div class="box"><h3>📲 安装到 iPhone（离线可玩）</h3><ol>

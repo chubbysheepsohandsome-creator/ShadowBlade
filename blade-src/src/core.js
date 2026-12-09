@@ -127,8 +127,8 @@ class Game{
   if(this.mode==='story'&&!this.opt.noTalk){const k='ch'+this.ci+'_'+this.si;if(STORY[k]){this.state='TALK';$('ctl').classList.add('hide');talk(STORY[k],()=>{this.state='PLAY';$('ctl').classList.remove('hide');this.p.inv=1})}}}
  spawnBoss(key,hpMul,side){const b=BOSSES[key];const e=this.spawn('BOSS',{bk:key,hpMul,side});e.name=b.n;if(!this.boss){this.boss=e;$('bossName').textContent=b.n;$('boss').classList.remove('hide')}this.stamp(b.n.split('·')[1]||b.n,this.cx(),LH*.42,'#e11d48',52);AU.danger();this.shake=14;this.see('B_'+key);return e}
  see(k){if(!SV.codex[k])SV.codex[k]={seen:1,k:0}}
- pause(){if(this.state!=='PLAY')return;this.state='PAUSE';$('pause').classList.remove('hide');$('pauseBuild').textContent=this.awaken?'★ '+PATHS[this.awaken].ult:Object.entries(this.pc).filter(e=>e[1]).map(([k,v])=>PATHS[k].name+' '+v+'/4').join('  ')||'尚未参悟秘卷';$('pauseIcons').innerHTML=[...this.skills].map(id=>{const s=SKILLS.find(x=>x.id==id);return s?`<span style="color:${PATHS[s.path].color}">${icon(s.icon)}</span>`:''}).join('')}
- resume(){if(this.state==='PAUSE'){this.state='PLAY';$('pause').classList.add('hide')}}
+ pause(){if(this.state!=='PLAY')return;this.state='PAUSE';$('pause').classList.remove('hide');$('pauseBuild').textContent=this.awaken?'★ '+PATHS[this.awaken].ult:Object.entries(this.pc).filter(e=>e[1]).map(([k,v])=>PATHS[k].name+' '+v+'/4').join('  ')||'尚未参悟秘卷';{const pb=this.en.filter(e=>e.boss&&!e.clone&&e.hp>0&&BOSSES[e.bk]).sort((a,b)=>Math.abs(a.x-this.p.x)-Math.abs(b.x-this.p.x))[0],bd=$('pDoss');if(bd){bd.classList.toggle('hide',!pb);if(pb){bd.innerHTML=`首领卷 · ${BOSSES[pb.bk].n.split('·').pop()}`;bd.onclick=()=>showDossier(pb.bk,pb.phase2?2:1)}}}$('pauseIcons').innerHTML=[...this.skills].map(id=>{const s=SKILLS.find(x=>x.id==id);return s?`<span style="color:${PATHS[s.path].color}">${icon(s.icon)}</span>`:''}).join('')}
+ resume(){closeDossier();if(this.state==='PAUSE'){this.state='PLAY';$('pause').classList.add('hide')}}
  banner(t){this.stamps.push({t,x:this.cx(),y:LH*.36,life:2,max:2,size:30,c:'#f5d38a',banner:true})}
 
  /* ---------- 目标判定 ---------- */
