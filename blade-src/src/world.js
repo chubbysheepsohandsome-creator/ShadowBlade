@@ -12,6 +12,7 @@ const WORLD={L:0,R:RW*6,
  houses:[620,820,1340,1560,1760],
  npcs:[{id:'elder',x:950,n:'村长'},{id:'smith',x:1180,n:'铁匠·源五郎'},{id:'merchant',x:1450,n:'行商·阿竹'},{id:'sayo',x:1650,n:'小夜'},{id:'hermit',x:7150,n:'隐僧·空也'},{id:'fox',x:5050,n:'妖狐祠'},{id:'board',x:1300,n:'悬赏告示'},{id:'jubei',x:13330,n:'逃兵·十藏'},{id:'mumei',x:16450,n:'剑冢守·无名'},{id:'okiku',x:9760,n:'灯守·阿菊'},{id:'take',x:3800,n:'竹取翁·伊作'}],
  lamps:[{id:'l1',x:10330,n:'鬼门石灯笼·一'},{id:'l2',x:11050,n:'鬼门石灯笼·二'},{id:'l3',x:12100,n:'鬼门石灯笼·三'}],
+ steles:[{id:'t0',x:430,n:'残碑·渔村'},{id:'t1',x:5320,n:'残碑·竹林'},{id:'t2',x:7550,n:'残碑·山门'},{id:'t3',x:10850,n:'残碑·鬼门'},{id:'t4',x:14100,n:'残碑·雪岭'},{id:'t5',x:16850,n:'残碑·白芒原'}],
  camps:[{id:'c0',x:2500,n:'野武士营地',types:['RONIN','RONIN','SHINOBI','RONIN','SPEAR'],r:0},{id:'c1',x:4450,n:'忍者伏兵',types:['SHINOBI','SHINOBI','ARCHER','ARCHER'],r:1},{id:'c2',x:7950,n:'僧兵寺',types:['MONK','MONK','SPEAR','SHINOBI','ARCHER'],r:2},
   {id:'c3',x:10600,n:'赤备前哨',types:['ONI','RONIN','BOMBER','GUNNER'],r:3},{id:'c4',x:11400,n:'炮台',types:['GUNNER','GUNNER','SHIELD','BOMBER'],r:3},{id:'c5',x:13850,n:'雪岭关所',types:['SHIELD','SHIELD','GUNNER','SPEAR','ONI'],r:4},{id:'c6',x:17150,n:'天守近卫',types:['ONI','MONK','SHIELD','GUNNER','SHINOBI','SPEAR'],r:5}],
  lairs:[{bk:'oboro',x:6000,r:1},{bk:'genmei',x:9150,r:2},{bk:'enki',x:12350,r:3},{bk:'hyoga',x:15550,r:4},{bk:'saint',x:18650,r:5}],
@@ -69,7 +70,7 @@ function sparWin(g){setTimeout(()=>{g.corpses=g.corpses.filter(c=>c.v!=='#cbd5e1
  const go=()=>{if(g.mode!=='world')return;if(g.state==='LVL'||g.state==='TALK'||g.state==='PAUSE'){setTimeout(go,400);return}g.state='TALK';$('ctl').classList.add('hide');const n=WORLD.npcs.find(o=>o.id==='mumei');g.p.x=n.x-70;g.p.face=1;g.p.vx=0;g.camX=clamp(g.p.x-g.W*.45,0,WORLD.R-g.W);W_.fade=.5;
   talk([['mumei',SPARL[Math.floor(Math.random()*SPARL.length)]]],()=>{g.state='PLAY';$('ctl').classList.remove('hide');W_.spar=0;g.hud();toast('切磋获胜 · +400 魂玉');duelEnd()})};setTimeout(go,1300)}
 // 每境的场景物件（确定性随机）
-const PROPS=(()=>{const out=[];const keep=[...WORLD.houses,...WORLD.shrines.map(s=>s.x),...WORLD.camps.map(c=>c.x),...WORLD.gates.map(g=>g.x),...WORLD.lairs.map(l=>l.x+130),...WORLD.npcs.map(n=>n.x),...WORLD.lamps.map(l=>l.x)];const sets=[['boat','post','toro','net'],['bamboo','bamboo','grave','bamboo'],['toro','pagoda','grave','sotoba'],['wreck','banner','burnt','wreck'],['pine','pine','tower','pine'],['wall','pine','banner','wall']];let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;for(let reg=0;reg<6;reg++){for(let x=reg*RW+140;x<(reg+1)*RW-140;x+=180+r()*200){if(keep.some(k=>Math.abs(k-x)<150))continue;out.push({x,k:sets[reg][Math.floor(r()*4)],s:.8+r()*.5,v:r()})}}return out})();
+const PROPS=(()=>{const out=[];const keep=[...WORLD.houses,...WORLD.shrines.map(s=>s.x),...WORLD.camps.map(c=>c.x),...WORLD.gates.map(g=>g.x),...WORLD.lairs.map(l=>l.x+130),...WORLD.npcs.map(n=>n.x),...WORLD.lamps.map(l=>l.x),...WORLD.steles.map(t=>t.x)];const sets=[['boat','post','toro','net'],['bamboo','bamboo','grave','bamboo'],['toro','pagoda','grave','sotoba'],['wreck','banner','burnt','wreck'],['pine','pine','tower','pine'],['wall','pine','banner','wall']];let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;for(let reg=0;reg<6;reg++){for(let x=reg*RW+140;x<(reg+1)*RW-140;x+=180+r()*200){if(keep.some(k=>Math.abs(k-x)<150))continue;out.push({x,k:sets[reg][Math.floor(r()*4)],s:.8+r()*.5,v:r()})}}return out})();
 const MAINQ=[{id:'m1',n:'清剿村外的野武士营地',t:'c0',r:300,x:2500},{id:'m2',n:'讨伐竹林之主·胧',t:'oboro',r:800,x:6000},{id:'m3',n:'讨伐破戒僧·玄冥',t:'genmei',r:1000,x:9150},{id:'m4',n:'讨伐赤备将·焰鬼',t:'enki',r:1200,x:12350},{id:'m5',n:'讨伐雪鬼·冰牙',t:'hyoga',r:1500,x:15550},{id:'m6',n:'问剑剑圣·白鬓',t:'saint',r:2500,x:18650}];
 const SIDEQ={
  s1:{n:'找回小夜失落的三枚护身符',giver:'sayo',need:['charm',3],rw:'葫芦上限 +1'},
@@ -85,7 +86,7 @@ const SIDEQ={
 CAST.board={n:'悬赏告示',c:'#fde68a'};CAST.smith={n:'铁匠 · 源五郎',c:'#fdba74'};CAST.merchant={n:'行商 · 阿竹',c:'#86efac'};CAST.hermit={n:'隐僧 · 空也',c:'#fde68a'};CAST.fox={n:'妖狐祠',c:'#fca5a5'};CAST.jubei={n:'逃兵 · 十藏',c:'#fca5a5'};CAST.mumei={n:'剑冢守 · 无名',c:'#cbd5e1'};CAST.okiku={n:'灯守 · 阿菊',c:'#fdba74'};CAST.take={n:'竹取翁 · 伊作',c:'#bef264'};
 const WV={mumei:'#cbd5e1',jubei:'#64748b',smith:'#8a6d4f',merchant:'villager',hermit:'monk',elder:'villager',sayo:'villager',okiku:'#78716c',take:'#857456'};
 let W_={near:null,regI:-1,fade:0,lair:null,spawnT:4,saveT:0,active:{}};
-function WS(){if(!SV.world)SV.world={};const w=SV.world;w.q=w.q||{};w.items=w.items||{};w.inv=w.inv||{charm:0,bead:0,steel:0};w.camps=w.camps||{};w.bossDone=w.bossDone||{};w.shr=w.shr||{0:1};w.main=w.main??0;w.named=w.named||{};w.lamps=w.lamps||{};return w}
+function WS(){if(!SV.world)SV.world={};const w=SV.world;w.q=w.q||{};w.items=w.items||{};w.inv=w.inv||{charm:0,bead:0,steel:0};w.camps=w.camps||{};w.bossDone=w.bossDone||{};w.shr=w.shr||{0:1};w.main=w.main??0;w.named=w.named||{};w.lamps=w.lamps||{};w.steles=w.steles||{};return w}
 function itemLive(it,w){return !w.items[it.id]&&(it.k!=='flute'||(w.q.s6===1&&!!w.named.shirayuki))}
 function lampsLit(w){return WORLD.lamps.filter(l=>w.lamps[l.id]).length}
 /* 血月再战：已讨平的五境首领，可在其巢穴前的「残魂」处再战（强化：开场即第二形态、出手更快、血更厚；每名首领每日首胜给魂玉；落败不失魂玉，在巢穴前醒来） */
@@ -100,6 +101,44 @@ function remStart(g,L){const gx=WORLD.gates.find(q=>q.x>L.x),p=g.p;const x0=Math
 function remWin(g,L){const w=WS(),R=remDay(w),t=g.stTime,B=BOSSES[L.bk],best=w.remBest[L.bk],nb=!best||t<best;if(nb)w.remBest[L.bk]=Math.round(t*10)/10;
  let msg=`血月再战 · 讨平「${B.n}」· 用时 ${remFmt(t)}${nb?'（新纪录）':''}`;if(!R.won[L.bk]){R.won[L.bk]=1;const v=REMR(L);g.soulRun+=v;g.soul(g.p.x,GY-40,30);msg+=`<br>今日首胜 +${v} 魂玉`}else msg+='<br>今日奖励已领过';
  AU.awaken();toast(msg);worldSave(g)}
+/* 六境残碑：每境一块，读碑得魂玉；六块读尽，补全十五年前的旧事（故事收集，不挡路，可重读） */
+const STELE={t0:{n:'渔村 · 摆渡碑',L:[['nar','海风磨平了碑面，只剩几行浅浅的刻痕。'],['nar','「苇名渔人，世代为月守一族摆渡。月不明之夜，渔火不熄。」'],['nar','碑脚压着一束新换的稻穗。村里还有人记得这个约定。']]},
+ t1:{n:'竹林 · 学堂名册',L:[['nar','竹根缠住了半截石碑，碑上刻满了小小的名字——是忍者学堂的名册。'],['nar','大火那夜之后，再没人来添过一笔。'],['nar','名册最末，两个名字挨在一起：「影丸」「胧」。'],['nar','胧的名字上有一道刀痕，像是想划掉，刻到一半又停住了。']]},
+ t2:{n:'山门 · 戒碑',L:[['nar','「不杀、不盗、不妄语……」戒条被人用刀一条条划去。'],['nar','只剩最后一条「不求长生」。下面有人用血补了一行字：'],['nar','「师兄以人命续封印，我以血月破生死。孰为魔道，后人自辨。——玄冥」']]},
+ t3:{n:'鬼门 · 赤备誓碑',L:[['nar','赤备军的誓碑，被火熏得漆黑。'],['nar','「吾等以赤甲为誓，愿为血月前驱，死不归乡。」'],['nar','誓文下刻满了名字，大多已被划去。最后一个是「焰鬼」——他原来的名字，被他自己凿掉了。']]},
+ t4:{n:'雪岭 · 山神祠碑',L:[['nar','积雪掩住了半块碑。拂开雪，露出古老的祝词：'],['nar','「山神冰牙，守岭千年。不食人，不饮血，护过岭之人平安。」'],['nar','碑侧有几道新爪痕，深可见石。是血月升起以后留下的。']]},
+ t5:{n:'白芒原 · 封月碑',L:[['nar','十五年前封印血月时立下的碑。碑上只有两个名字。'],['nar','一个是「白鬓」。另一个被血浸得发黑——你拂去灰，认出那是父亲的名字。'],['nar','碑背面还有一行小字，刀痕很旧，一笔不乱：'],['nar','「若吾儿至此：刀不是用来守誓的，是用来守人的。」']]}};
+const STELE_END=[['nar','六块残碑，六段旧事。'],['nar','渔人摆渡，少年学刀，僧人破戒，武士立誓，山神守岭——还有一个父亲，自己走上了祭坛。'],['nar','血月下的苇名，每个人都在守着什么。'],['p','……我也一样。']];
+const STELE_RW=200,STELE_ALL=1200;
+function stelesRead(w){return WORLD.steles.filter(t=>w.steles&&w.steles[t.id]).length}
+function steleRead(g,T,S){const w=WS();w.steles=w.steles||{};if(g.en.some(e=>e.hp>0&&e.aggro&&Math.abs(e.x-g.p.x)<380)){toast('敌人就在近旁……先解决他们，再静心读碑');AU.tone(180,.25,'triangle',.04,140);return}const first=!w.steles[S.id],D=STELE[S.id];AU.play('sheath',.5,1.2,0,.3);AU.tone(392,1.1,'sine',.03,null,.05);
+ const lines=[['nar','【'+D.n+'】'],...D.L];
+ if(first){w.steles[S.id]=1;(W_.steleFx=W_.steleFx||{})[S.id]=g.time;worldSave(g)}
+ const n=stelesRead(w),all=first&&n>=WORLD.steles.length;if(all)lines.push(...STELE_END);
+ T(lines,()=>{if(!first)return;g.soulRun+=STELE_RW;g.soul(S.x,GY-60,16);let msg=`读碑 · 残碑 ${n}/${WORLD.steles.length} · +${STELE_RW} 魂玉`;
+  if(all){g.soulRun+=STELE_ALL;g.soul(S.x,GY-60,30);g.stamp('碑',g.cx(),LH*.36,'#e7e5e4',50);AU.awaken();msg=`六境残碑尽读 · +${STELE_RW+STELE_ALL} 魂玉`}else if(n===1)msg+='<br>六境各有一块残碑';
+  [[392,0],[523,.14]].forEach(([f,o])=>AU.tone(f,.8,'sine',.035,f*1.002,o));toast(msg);worldSave(g);g.hud()})}
+// 残碑：石座 + 上窄下宽的碑身（月光下的冷灰石面、青苔、草绳纸垂）；未读时刻字里有一缕金光缓缓流下（柔和，不闪）
+function stele(c,S,t,read){const x=S.x,b=GY+4,fx=W_.steleFx&&W_.steleFx[S.id],fl=fx?Math.max(0,1-(t-fx)/1.6):0,H=112,top=b-14-H;
+ if(!read||fl>0){c.save();c.globalCompositeOperation='lighter';const a=read?fl:.8+.2*Math.sin(t*1.3+x);const g=c.createRadialGradient(x,b-70,6,x,b-70,120);g.addColorStop(0,`rgba(253,230,170,${.17*a})`);g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(x-120,b-190,240,200);c.restore()}
+ // 石座（两层）
+ c.fillStyle='#17141c';c.fillRect(x-36,b-8,72,8);c.fillStyle='#211d27';c.fillRect(x-30,b-15,60,8);c.fillStyle='rgba(180,175,195,.16)';c.fillRect(x-30,b-15,60,1.5);
+ // 碑身：左暗右亮的石面（月光从右上来）
+ const path=()=>{c.beginPath();c.moveTo(x-22,b-15);c.lineTo(x-19,top+14);c.quadraticCurveTo(x-18,top,x,top-2);c.quadraticCurveTo(x+18,top,x+19,top+14);c.lineTo(x+22,b-15);c.closePath()};
+ const sg=c.createLinearGradient(x-22,0,x+22,0);sg.addColorStop(0,'#1a1720');sg.addColorStop(.55,'#2c2833');sg.addColorStop(1,'#3d3946');c.fillStyle=sg;path();c.fill();
+ c.save();path();c.clip();
+ // 风化的缺口与裂纹
+ c.strokeStyle='rgba(10,8,14,.7)';c.lineWidth=1.2;c.beginPath();c.moveTo(x+19,top+30);c.lineTo(x+9,top+40);c.lineTo(x+12,top+52);c.stroke();c.beginPath();c.moveTo(x-20,b-46);c.lineTo(x-11,b-40);c.stroke();
+ // 青苔（碑脚与碑顶）
+ c.fillStyle='rgba(74,93,62,.55)';c.beginPath();c.ellipse(x-10,b-16,16,7,0,0,7);c.ellipse(x+14,b-17,9,5,0,0,7);c.ellipse(x-12,top+6,10,5,-.3,0,7);c.fill();
+ // 右缘月光
+ c.fillStyle='rgba(200,205,230,.22)';c.fillRect(x+17,top+8,3,H-6);c.restore();
+ c.strokeStyle='rgba(205,210,235,.28)';c.lineWidth=1;c.beginPath();c.moveTo(x-17,top+12);c.quadraticCurveTo(x-16,top+1,x,top-1);c.quadraticCurveTo(x+17,top+1,x+18,top+13);c.stroke();
+ // 刻字：两列；未读时一缕金光自上而下流过
+ const k=read?-1:(t*.3+x*.001)%1.25;for(let col=0;col<2;col++)for(let i=0;i<8;i++){const y=top+26+i*8.5,cx=x-5+col*10,lit=k>=0?Math.max(0,1-Math.abs(i/8-k)*4):0;c.fillStyle=lit>0?`rgba(253,224,150,${.3+.65*lit})`:read?'rgba(10,8,14,.45)':'rgba(12,10,16,.6)';c.fillRect(cx-2.5,y,5,4.5);if(!lit){c.fillStyle='rgba(200,200,220,.1)';c.fillRect(cx-2.5,y+4.5,5,1)}}
+ // 草绳 + 纸垂
+ c.strokeStyle='rgba(196,170,120,.8)';c.lineWidth=2.2;c.beginPath();c.moveTo(x-20,top+18);c.quadraticCurveTo(x,top+25,x+20,top+18);c.stroke();for(const dx of[-9,0,9]){const sw=Math.sin(t*1.4+dx)*1.2;c.fillStyle='rgba(236,230,215,.75)';c.beginPath();c.moveTo(x+dx-2,top+22);c.lineTo(x+dx+2,top+22);c.lineTo(x+dx+3+sw,top+31);c.lineTo(x+dx-1+sw,top+31);c.fill()}
+ c.fillStyle=WCOL;c.beginPath();c.moveTo(x-46,b);c.quadraticCurveTo(x-38,b-12,x-30,b);c.moveTo(x+32,b);c.quadraticCurveTo(x+40,b-10,x+48,b);c.fill()}
 function lampSafe(x,w){return WORLD.lamps.some(l=>w.lamps[l.id]&&Math.abs(l.x-x)<240)}
 function regAt(x){return clamp(Math.floor(x/RW),0,5)}
 function gateOpen(g){const w=WS();return !!(w.camps[g.need]==='done'||w.bossDone[g.need])}
@@ -165,8 +204,8 @@ function worldUpdate(g,dt){const p=g.p,w=WS();g.stTime+=dt;worldRegion(g);W_.fad
  // 遗魂：走到倒下处自动拾回
  if(w.drop&&Math.abs(w.drop.x-p.x)<30&&p.y>GY-60&&!p.dead)dropTake(g,w);
  // 交互对象
- let near=null,nd=60;const cand=WORLD.npcs.map(n=>({k:'npc',o:n,x:n.x})).concat(WORLD.shrines.map(s=>({k:'shrine',o:s,x:s.x})));if(w.q.s9===1)for(const L of WORLD.lamps)if(!w.lamps[L.id])cand.push({k:'lamp',o:L,x:L.x});for(const L of WORLD.lairs)if(w.bossDone[L.bk])cand.push({k:'lair',o:remObj(L),x:L.x+130});for(const c of cand){const d=Math.abs(c.x-p.x);if(d<nd){nd=d;near=c}}
- W_.near=near;const b=$('bAct');if(near&&!g.lock){if(b._k!==near.o.n){b._k=near.o.n;b.innerHTML=icon(near.k==='shrine'?'shinto-shrine':near.k==='lamp'?'paper-lantern':near.k==='lair'?'crossed-swords':'conversation')+`<span>${near.k==='shrine'?'参拜':near.k==='lamp'?'点灯':near.k==='lair'?'再战':'交谈'}</span>`}b.classList.remove('hide')}else b.classList.add('hide');
+ let near=null,nd=60;const cand=WORLD.npcs.map(n=>({k:'npc',o:n,x:n.x})).concat(WORLD.shrines.map(s=>({k:'shrine',o:s,x:s.x})));if(w.q.s9===1)for(const L of WORLD.lamps)if(!w.lamps[L.id])cand.push({k:'lamp',o:L,x:L.x});for(const L of WORLD.lairs)if(w.bossDone[L.bk])cand.push({k:'lair',o:remObj(L),x:L.x+130});for(const S of WORLD.steles)cand.push({k:'stele',o:S,x:S.x});for(const c of cand){const d=Math.abs(c.x-p.x);if(d<nd){nd=d;near=c}}
+ W_.near=near;const b=$('bAct');if(near&&!g.lock){if(b._k!==near.o.n){b._k=near.o.n;b.innerHTML=icon(near.k==='shrine'?'shinto-shrine':near.k==='lamp'?'paper-lantern':near.k==='lair'?'crossed-swords':near.k==='stele'?'tied-scroll':'conversation')+`<span>${near.k==='shrine'?'参拜':near.k==='lamp'?'点灯':near.k==='lair'?'再战':near.k==='stele'?'读碑':'交谈'}</span>`}b.classList.remove('hide')}else b.classList.add('hide');
  // 任务追踪
  const m=MAINQ[w.main];let s='';const tk=g.lock?null:sqTrack(w,p,!m);W_.tk=tk;if(g.lock)s=W_.trial?bamTrack():W_.duel?(W_.spar?'切磋 · 剑冢守·无名（不失魂玉）':'問刀 · 击败剑冢守·无名'):'击败首领';else if(tk){s=tk.x==null?'◇ '+tk.t:`◇ ${tk.t}|${sqReach(p.x,tk.x)?stepStr(tk.x-p.x):'结界封路'}`}else if(m){const gx=m.x,dx=gx-p.x;s=`◆ ${m.n}|${Math.abs(dx)<80?'就在附近':(dx>0?'▶ ':'◀ ')+Math.round(Math.abs(dx)/10)+' 步'}`;const gate=WORLD.gates.find(q=>!gateOpen(q));if(gate&&p.x>gate.x-300&&m.x>gate.x)s='结界封路 · 先完成本境的主线'}else if(w.q.s8===1){const dx=16450-p.x;s=`◇ 白鬓的刀穗 · 带回剑冢|${Math.abs(dx)<80?'就在附近':(dx>0?'▶ ':'◀ ')+Math.round(Math.abs(dx)/10)+' 步'}`}else s='自由游历 · 支线与营地';
  {const fl=WORLD.items.find(i=>i.k==='flute');if(!g.lock&&!tk&&itemLive(fl,w)&&Math.abs(fl.x-p.x)<900){const d=fl.x-p.x;s=`◇ 与一的竹笛|${Math.abs(d)<60?'就在脚下':(d>0?'▶ ':'◀ ')+Math.round(Math.abs(d)/10)+' 步'}`}}
@@ -191,6 +230,7 @@ function worldInteract(){const g=G;if(g.mode!=='world'||g.state!=='PLAY'||!W_.ne
   AU.play('sheath',.9,1,0,.4);g.ring(s.x,GY-40,'#fde68a',120,4);worldSave(g);g.hud();
   const tp=WORLD.shrines.filter(x=>w.shr[x.id]&&x.id!==s.id);C(`${s.n} · 已休息${banked?`，存入 ${banked} 魂玉`:''}（营地敌人复活）`,[['继续上路','stay'],...tp.map(x=>['传送：'+x.n,'t'+x.id])],v=>{if(v[0]==='t'){const x=WORLD.shrines[+v.slice(1)];g.p.x=x.x+60;g.camX=clamp(g.p.x-g.W*.45,0,WORLD.R-g.W);w.lastShr=x.id;for(const e of g.en.slice())if(!e.boss)g.en.splice(g.en.indexOf(e),1);for(const id in W_.active)delete W_.active[id];worldRegion(g,true);AU.whoosh()}});return}
  if(n.k==='lamp'){lampLight(g,n.o);return}
+ if(n.k==='stele'){steleRead(g,T,n.o);return}
  if(n.k==='lair'){const L=n.o.L,B=BOSSES[L.bk],R=remDay(w),bt=w.remBest[L.bk];if(g.en.some(e=>e.hp>0&&e.aggro&&Math.abs(e.x-g.p.x)<380)){toast('敌人就在近旁……先解决他们，再唤残魂');AU.tone(180,.25,'triangle',.04,140);return}
   C(`血月再战 · ${B.n}<div class="tsub">开场即第二形态 · 出手更快 · 血更厚<br>${R.won[L.bk]?'今日奖励已领':`今日首胜 +${REMR(L)} 魂玉`} · 落败不失魂玉${bt?`<br>最快 ${remFmt(bt)}`:''}</div>`,[['拔刀','go'],['离开','bye']],v=>{if(v==='go')remStart(g,L)});return}
  const id=n.o.id;
@@ -268,7 +308,7 @@ function worldMap(){const g=G;if(g.mode!=='world'||g.state!=='PLAY')return;g.sta
  const sq=(sqE.filter(([k])=>w.q[k]&&w.q[k]!==2).map(([k,q])=>`<button class="sqr${trk===k?' on':''}" data-k="${k}">◇ ${q.n}${q.need?`（${Math.min(w.inv[q.need[0]]||0,q.need[1])}/${q.need[1]}）`:''}<small>奖励：${q.rw}</small><em>${trk===k?'追踪中':'追踪'}</em></button>`).join('')+(sqD.length?`<div class="okl">✓ 已完成 ${sqD.length} 条 <span>· ${sqD.join(' · ')}</span></div>`:''))||'<div style="color:#888">与图上标「!」的人交谈来接取支线。</div>';
  el.innerHTML=`<h2 class="serif">苇名 · 六境图</h2><div class="wbar">${WORLD.regions.map((r,i)=>`<div class="rg${regAt(g.p.x)===i?' cur':''}"><span>${r.n}</span></div>`).join('')}${mk.join('')}</div>
  <div class="wq"><div><b class="serif">主线</b>${m?`<button class="sqr${trk?'':' on'}" data-k="">◆ ${m.n}<em>${trk?'追踪':'追踪中'}</em></button>`:'<div>✓ 六境首领尽数讨平</div>'}<div style="color:#aaa;font-size:11px">首领 ${Object.keys(w.bossDone).length}/6 · 营地制压 ${Object.values(w.camps).filter(v=>v==='done').length}/${WORLD.camps.length}</div></div><div><b class="serif">支线</b>${sq}</div>
- <div><b class="serif">行囊</b><div>护身符 ${w.inv.charm} · 佛珠 ${w.inv.bead} · 玉钢 ${w.inv.steel}${w.inv.flute?' · 与一的竹笛':''}${w.q.s8===1?' · 白鬓的刀穗':''}</div><div>携带魂玉 ${Math.round(g.soulRun)}（死亡会遗失一半，到地藏处存入）</div>${w.drop?`<div class="sld">遗魂 ${w.drop.v} 魂玉 · 在${WORLD.regions[regAt(w.drop.x)].n}（图上「魂」）· 走过去即可拾回，再倒下就散了</div>`:''}</div></div>
+ <div><b class="serif">行囊</b><div>护身符 ${w.inv.charm} · 佛珠 ${w.inv.bead} · 玉钢 ${w.inv.steel}${w.inv.flute?' · 与一的竹笛':''}${w.q.s8===1?' · 白鬓的刀穗':''}</div><div>携带魂玉 ${Math.round(g.soulRun)}（死亡会遗失一半，到地藏处存入）</div><div class="stl">残碑 ${stelesRead(w)}/${WORLD.steles.length}${stelesRead(w)<WORLD.steles.length?' · 六境各有一块，走近按「读碑」':' · 碑文已读尽'}</div>${w.drop?`<div class="sld">遗魂 ${w.drop.v} 魂玉 · 在${WORLD.regions[regAt(w.drop.x)].n}（图上「魂」）· 走过去即可拾回，再倒下就散了</div>`:''}</div></div>
  <div class="row2"><button class="bigbtn" id="wmClose">返回</button><button class="smallbtn" id="wmLeave">离开大世界</button></div>`;
  el.querySelectorAll('.sqr').forEach(b=>b.onclick=()=>{const k=b.dataset.k||null;if(!k&&!m)return;w.trk=k;saveSV();AU.play('clash',.25,1.8,0,.3);const cur=w.trk||(!m&&sqActive(w)[0])||'';el.querySelectorAll('.sqr').forEach(o=>{const on=(o.dataset.k||'')===cur;o.classList.toggle('on',on);o.querySelector('em').textContent=on?'追踪中':'追踪'});const t2=sqTrack(w,g.p,!m),qs=el.querySelector('.m.qs'),qt=el.querySelector('.m.qt');if(qs)qs.remove();if(qt)qt.remove();const bar=el.querySelector('.wbar'),i=document.createElement('i');if(t2&&t2.x!=null){i.className='m qs';i.textContent='◇';i.style.left=pct(t2.x)}else if(m){i.className='m qt';i.textContent='◆';i.style.left=pct(m.x)}if(i.className)bar.appendChild(i);$('obj')._s=null});
  el.classList.remove('hide');$('wmClose').onclick=()=>{el.classList.add('hide');g.state='PLAY'};$('wmLeave').onclick=()=>{el.classList.add('hide');g.state='PLAY';worldLeave()}}
@@ -316,7 +356,7 @@ function drawWorld(c,g,layer){const t=g.time,w=WS(),x0=g.camX-200,x1=g.camX+g.W+
  if(layer===false){for(const o of PROPS)if(vis(o.x))prop(c,o,t);for(const x of WORLD.houses)if(vis(x))house(c,x,t,true);for(const s of WORLD.shrines)if(vis(s.x))shrine(c,s.x,t,w.lastShr===s.id);for(const k of WORLD.camps)if(vis(k.x))camp(c,k.x,t,w.camps[k.id]==='done',k.r);
   for(const q of WORLD.gates)if(vis(q.x))gateFx(c,q.x,t,gateOpen(q));for(const L of WORLD.lairs)if(vis(L.x))lairFx(c,L,t,w.bossDone[L.bk]);
   if(vis(16450))swordMound(c,16450,t);if(vis(3800))bamYard(c,3800,t);
-  for(const L of WORLD.lamps)if(vis(L.x))stoneLamp(c,L,t,!!w.lamps[L.id],w.q.s9===1);if(W_.wispT&&vis(9760))lampWisps(c,t);
+  for(const S of WORLD.steles)if(vis(S.x))stele(c,S,t,!!w.steles[S.id]);for(const L of WORLD.lamps)if(vis(L.x))stoneLamp(c,L,t,!!w.lamps[L.id],w.q.s9===1);if(W_.wispT&&vis(9760))lampWisps(c,t);
   const fx=5050;if(vis(fx)){const b=GY+4;c.fillStyle=WCOL;c.fillRect(fx-22,b-48,44,48);c.beginPath();c.moveTo(fx-32,b-46);c.lineTo(fx,b-70);c.lineTo(fx+32,b-46);c.fill();if(!w.bossDone.kagero){c.save();c.globalCompositeOperation='lighter';c.fillStyle=`rgba(253,186,116,${.25+.15*Math.sin(t*4)})`;c.beginPath();c.arc(fx,b-30,9,0,7);c.fill();c.restore()}}
   return}
  if(layer==='mid'){if(W_.trial||W_.bamRest)bamDraw(c,g,t);if(w.drop&&vis(w.drop.x))soulDrop(c,w.drop,t);for(const it of WORLD.items)if(vis(it.x)&&itemLive(it,w))item(c,it,t);
@@ -331,6 +371,9 @@ function drawNpcTags(c,g){if(g.zoom>1.01||g.state==='TALK')return;const t=g.time
   c.font='900 11px SBSerif,serif';const tw=c.measureText(o.n).width+14,h=17;c.globalAlpha=near?1:.88;c.fillStyle=near?'rgba(48,10,14,.85)':'rgba(10,8,14,.66)';c.beginPath();if(c.roundRect)c.roundRect(sx-tw/2,y-h/2,tw,h,8);else c.rect(sx-tw/2,y-h/2,tw,h);c.fill();c.lineWidth=1;c.strokeStyle=near?'rgba(248,113,113,.9)':'rgba(248,113,113,.3)';c.stroke();
   c.fillStyle=near?'#fecaca':'#fca5a5';c.fillText(o.n,sx,y+.5)}c.globalAlpha=1}
  {const D=WS().drop;if(D&&!g.lock){const sx=D.x-g.camX+ox,a=clamp((Math.abs(g.p.x-D.x)-30)/70,0,1);if(a>0&&sx>-60&&sx<g.W+60){const y=GY-134+Math.sin(t*2.2)*2,txt='遗魂 · '+D.v;c.font='900 11px SBSerif,serif';const tw=c.measureText(txt).width+14,h=17;c.globalAlpha=a*.95;c.fillStyle='rgba(6,20,22,.72)';c.beginPath();if(c.roundRect)c.roundRect(sx-tw/2,y-h/2,tw,h,8);else c.rect(sx-tw/2,y-h/2,tw,h);c.fill();c.lineWidth=1;c.strokeStyle='rgba(94,234,212,.55)';c.stroke();c.fillStyle='#99f6e4';c.fillText(txt,sx,y+.5);c.globalAlpha=1}}}
+ {const w=WS();for(const S of WORLD.steles){const sx=S.x-g.camX+ox;if(sx<-60||sx>g.W+60)continue;const rd=!!(w.steles&&w.steles[S.id]),near=W_.near&&W_.near.o===S,y=GY-112,txt=rd?'残碑 · 已读':'残碑';
+  c.font='900 11px SBSerif,serif';const tw=c.measureText(txt).width+14,h=17;c.globalAlpha=near?1:rd?.62:.9;c.fillStyle=near?'rgba(40,32,18,.84)':'rgba(10,8,14,.66)';c.beginPath();if(c.roundRect)c.roundRect(sx-tw/2,y-h/2,tw,h,8);else c.rect(sx-tw/2,y-h/2,tw,h);c.fill();c.lineWidth=1;c.strokeStyle=near?'rgba(253,230,170,.85)':rd?'rgba(255,255,255,.12)':'rgba(253,230,170,.4)';c.stroke();
+  c.fillStyle=near?'#fef3c7':rd?'#a8a29e':'#f5e6c4';c.fillText(txt,sx,y+.5)}c.globalAlpha=1}
  const foxDone=WS().bossDone.kagero;for(const n of WORLD.npcs){const fox=n.id==='fox';if(fox&&(foxDone||g.lock)||n.id==='mumei'&&W_.duel)continue;const sx=n.x-g.camX+ox;if(sx<-60||sx>g.W+60)continue;const y=GY-112,near=W_.near&&W_.near.o===n,mark=fox?null:questMark(n.id);
   c.font='900 11px SBSerif,serif';const tw=c.measureText(n.n).width+14,h=17;c.globalAlpha=near?1:.92;c.fillStyle=fox?(near?'rgba(48,10,14,.85)':'rgba(10,8,14,.66)'):near?'rgba(40,28,6,.82)':'rgba(10,8,14,.66)';c.beginPath();if(c.roundRect)c.roundRect(sx-tw/2,y-h/2,tw,h,8);else c.rect(sx-tw/2,y-h/2,tw,h);c.fill();c.lineWidth=1;c.strokeStyle=fox?(near?'rgba(248,113,113,.9)':'rgba(248,113,113,.3)'):near?'rgba(253,224,71,.85)':'rgba(255,255,255,.14)';c.stroke();
   c.fillStyle=fox?(near?'#fecaca':'#fca5a5'):near?'#fde68a':'#e7e5e4';c.fillText(n.n,sx,y+.5);
