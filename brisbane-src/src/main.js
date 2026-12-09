@@ -452,13 +452,15 @@ function frame(now) { requestAnimationFrame(frame); const cap = fpsCap(); if (ca
   updCam(dt); AU.update(dt, rpm, load, skid, siren ? 1 : 0, raining);
   { const cx = camera.position.x, cz = camera.position.z; for (const v of traffic.cars) carLOD(v, cx, cz); for (const v of parked) carLOD(v, cx, cz); for (const v of police) carLOD(v, cx, cz); for (const n of npcs) carLOD(n.v, cx, cz); if (myCar) carLOD(myCar, cx, cz) }
   W.treeLOD(camera.position.x, camera.position.z);
+  // 动态分辨率：必须在 render 之前改像素比。setPixelRatio 会改 canvas 尺寸并清空画布，放在 render 之后这一帧就会以全黑呈现（掉帧时闪黑）
+  { const pr = dynRes.tick(rawDt, cap); if (pr) renderer.setPixelRatio(pr) }
   fogCullBegin(scene, camera, skyMesh.visible); renderer.render(scene, camera); fogCullEnd();
   // HUD
   hudT -= dt; if (hudT <= 0) { hudT = .1; const h = tod(); hudSet('clock', 't', `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`); hudSet('cash', 't', '$' + SV.money); hudSet('stars', 'h', [1, 2, 3, 4, 5].map(i => `<i class="${i <= wanted ? 'on' : ''}">★</i>`).join('')); $('stars').classList.toggle('srch', searching());
     hudSet('spd', 'h', P.mode === 'car' ? `${Math.round(Math.abs(P.car.speed) * 3.6)}<small>km/h</small>` : '<small>步行</small>'); hudSet('dmg', 'width', (P.mode === 'car' ? (1 - P.car.dmg) * 100 : 100) + '%');
     let mt = ''; if (mission) { const m = mission; if (m.id === 'steal') mt = `🗝️ ${m.stage === 'find' ? '找到 ' + m.car.T.n : '开到 ' + m.dest.n} · 车况 ${Math.round((1 - (m.car.dmg || 0)) * 100)}%`; else if (m.id === 'taxi') mt = `🚕 ${m.stage === 'pick' ? '去接乘客' : '送到 ' + m.dest.n + ' · ' + (m.sat >= 70 ? '😀' : m.sat >= 35 ? '😟' : '😡') + Math.max(0, Math.round(m.sat)) + '%'} · ${m.n}/${m.total}`; else if (m.id === 'ems') mt = `🚑 ${m.stage === 'pick' ? '去接伤员' : '送到 ' + m.dest.n} · <b style="color:${m.left < 15 ? '#f87171' : '#fde047'}">${Math.max(0, m.left).toFixed(0)}s</b> · ${m.n}/${m.total}`; else if (m.id === 'deliv') mt = m.stage === 'shop' ? `🍔 去 ${m.shop.n} 取餐 · ${m.n}/${m.total}` : `🍔 送给顾客 · <b style="color:${m.left < 10 ? '#f87171' : '#fde047'}">${Math.max(0, m.left).toFixed(0)}s</b> · ${m.food >= 80 ? '🥡' : '💦'}${Math.round(m.food)}% · ${m.n}/${m.total}`; else mt = `🏁 ${m.n} · 检查点 ${m.i}/${m.R.pts.length - 1} · ${m.t.toFixed(1)}s` } else if (story.active) mt = story.hud(); else if (waypoint) mt = `📍 ${waypoint.label} · ${Math.round(Math.hypot(waypoint.x - me.x, waypoint.z - me.z))} m`;
     hudSet('mtext', 'h', mt); hudSet('mtext', 'display', mt ? '' : 'none'); hudSet('ctlCar', 'display', P.mode === 'car' ? '' : 'none'); document.body.classList.toggle('car', P.mode === 'car'); hudSet('steerBtns', 'display', P.mode === 'car' ? '' : 'none'); hudSet('bEnter', 't', P.mode === 'car' ? '下车' : '上车'); hudSet('mQuit', 'display', mission || story.active ? '' : 'none'); drawMini(); saveT -= .1; if (saveT <= 0) { saveT = 3; save() } }
-  { const pr = dynRes.tick(rawDt, cap); if (pr) renderer.setPixelRatio(pr) } }
+ }
 let lastNode = null, camT = 0, flashT = 0, lastHand = 0, saveT = 3, lastF = 0;
 const headL = new THREE.SpotLight(0xfff4d0, 40, 70, .5, .5, 1.2); scene.add(headL, headL.target);
 $('mQuit').onclick = () => { if (mission) failMission('已放弃'); if (story.active) story.abort('已放弃') };
