@@ -71,7 +71,14 @@ const zone = $('stick'), knob = $('knob'), base = $('sbase'); let sid = null, s0
 zone.addEventListener('pointerdown', e => { e.preventDefault(); AU.init(); sid = e.pointerId; zone.setPointerCapture(sid); s0 = LP(e); base.style.left = s0[0] + 'px'; base.style.top = s0[1] + 'px'; base.style.opacity = 1 });
 zone.addEventListener('pointermove', e => { if (e.pointerId !== sid) return; const q = LP(e); let dx = q[0] - s0[0], dy = q[1] - s0[1]; const d = Math.hypot(dx, dy), R = 55; if (d > R) { dx *= R / d; dy *= R / d } knob.style.transform = `translate(${dx}px,${dy}px)`; IN.sx = dx / R; IN.sy = dy / R });
 const send = e => { if (e.pointerId !== sid) return; sid = null; IN.sx = IN.sy = 0; knob.style.transform = ''; base.style.opacity = .5 }; zone.addEventListener('pointerup', send); zone.addEventListener('pointercancel', send);
-const hold = (id, k) => { const b = $(id); const on = e => { e.preventDefault(); e.stopPropagation(); AU.init(); IN[k] = 1; b.classList.add('on') }, off = () => { IN[k] = 0; b.classList.remove('on') }; b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off) };
+// hold buttons: each finger keeps the button it pressed (pointer capture, so a thumb drifting off the edge does not let go), but sliding the thumb onto the partner button (左↔右, 油门↔刹车) switches to it without lifting
+const HPTR = new Map(), HK = {}, SLIDE = { bL: 'bR', bR: 'bL', bGas: 'bBrake', bBrake: 'bGas' };
+const hsync = id => { let on = false; for (const v of HPTR.values()) if (v === id) on = true; IN[HK[id]] = on ? 1 : 0; $(id).classList.toggle('on', on) };
+const hold = (id, k) => { const b = $(id); HK[id] = k;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AU.init(); try { b.setPointerCapture(e.pointerId) } catch (_) { } HPTR.set(e.pointerId, id); hsync(id) });
+  b.addEventListener('pointermove', e => { const cur = HPTR.get(e.pointerId), alt = cur && SLIDE[cur]; if (!alt) return; const el = document.elementFromPoint(e.clientX, e.clientY); if (el && el.closest && el.closest('#' + alt)) { HPTR.set(e.pointerId, alt); hsync(cur); hsync(alt) } });
+  const end = e => { const cur = HPTR.get(e.pointerId); if (!cur) return; HPTR.delete(e.pointerId); hsync(cur); if (cur !== id) hsync(id) };
+  for (const t of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) b.addEventListener(t, end) };
 hold('bGas', 'gas'); hold('bBrake', 'brake'); hold('bHand', 'hand');
 hold('bL', 'L'); hold('bR', 'R');
 let tiltX = 0, tiltOn = false; function tiltHandler(e) { const ang = (screen.orientation && screen.orientation.angle) ?? window.orientation ?? 90; let v = ROT ? e.beta : ang === 90 ? e.beta : ang === -90 || ang === 270 ? -e.beta : e.gamma; tiltX = clamp((v || 0) / 22, -1, 1) }
@@ -613,7 +620,7 @@ function restoreParking() { const p = SV.lastParking; if (p && [p.x, p.z, p.y, p
 // running the moment you came back (mid-chase, mid-race timer) and could leave the joystick knob, the gun or a pedal
 // button looking/acting pressed (no pointerup arrives while the page is hidden). Now every held control is released and,
 // if you were playing (no menu/map/help/story page open), the pause menu is open when you come back.
-function releaseInputs() { IN.keys = {}; IN.sx = IN.sy = IN.gas = IN.brake = IN.hand = IN.L = IN.R = 0; steerS = 0; firing = false; sid = null; knob.style.transform = ''; base.style.opacity = .5; for (const id of ['bGas', 'bBrake', 'bHand', 'bL', 'bR']) $(id).classList.remove('on') }
+function releaseInputs() { IN.keys = {}; IN.sx = IN.sy = IN.gas = IN.brake = IN.hand = IN.L = IN.R = 0; HPTR.clear(); steerS = 0; firing = false; sid = null; knob.style.transform = ''; base.style.opacity = .5; for (const id of ['bGas', 'bBrake', 'bHand', 'bL', 'bR']) $(id).classList.remove('on') }
 function storeOnExit() { parkSave(); save(); releaseInputs() }
 const playing = () => ['panel', 'map', 'help', 'journey'].every(id => $(id).classList.contains('hide'));
 function autoPause() { if (!playing()) return; openMenu() }
