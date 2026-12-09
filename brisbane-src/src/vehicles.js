@@ -160,9 +160,9 @@ export function lightState(n, time) { const cyc = (time + n.ph) % 16; return cyc
 function passRoom(a) { const e = edgeOf(a.A.id, a.B.id); return e ? clamp(laneOff(a.A, a.B) + e.w / 2 - 1, 0, 2.7) : 0 }
 export class Traffic {
   constructor(scene, n) { this.scene = scene; this.cars = []; for (let i = 0; i < n; i++)this.spawn() }
-  spawn(near) { near = near || null; const CE = carEdges(); const ok = CE.filter(e => !near || Math.hypot(nodes[e.a].x - near.x, nodes[e.a].z - near.z) < 450); const e = pick(ok.length ? ok : CE); const fw = e.ow || rnd() < .5; const A = nodes[fw ? e.a : e.b], B = nodes[fw ? e.b : e.a];
-    const r = rnd(); const type = r < .05 ? 'bus' : r < .13 ? 'taxi' : r < .21 ? 'van' : r < .29 ? 'ute' : r < .35 ? 'sport' : r < .45 ? 'suv' : r < .5 ? 'lux' : r < .52 ? 'super' : r < .55 ? 'ambulance' : pick(['hatch', 'sedan', 'sedan']);
-    const v = new Vehicle(this.scene, type, pick(PAINTS), 0, 0); v.ai = { A, B, t: rnd() * .8, sp: 0, want: wantSp(e), stop: 0, honk: 0 }; { const [x, z, h] = lanePos(A, B, v.ai.t); v.x = x; v.z = z; v.h = h; v.y = A.y + (B.y - A.y) * v.ai.t; v.placeAt() } this.cars.push(v); return v }
+  spawn(near, forceType, forcePaint) { near = near || null; const CE = carEdges(); const ok = CE.filter(e => !near || Math.hypot(nodes[e.a].x - near.x, nodes[e.a].z - near.z) < 450); const e = pick(ok.length ? ok : CE); const fw = e.ow || rnd() < .5; const A = nodes[fw ? e.a : e.b], B = nodes[fw ? e.b : e.a];
+    const r = rnd(); const type = forceType || (r < .05 ? 'bus' : r < .13 ? 'taxi' : r < .21 ? 'van' : r < .29 ? 'ute' : r < .35 ? 'sport' : r < .45 ? 'suv' : r < .5 ? 'lux' : r < .52 ? 'super' : r < .55 ? 'ambulance' : pick(['hatch', 'sedan', 'sedan']));
+    const v = new Vehicle(this.scene, type, forcePaint ?? pick(PAINTS), 0, 0); v.ai = { A, B, t: rnd() * .8, sp: 0, want: wantSp(e), stop: 0, honk: 0 }; { const [x, z, h] = lanePos(A, B, v.ai.t); v.x = x; v.z = z; v.h = h; v.y = A.y + (B.y - A.y) * v.ai.t; v.placeAt() } this.cars.push(v); return v }
   update(dt, time, player, others, peds) {
     for (const v of this.cars) { const a = v.ai; if (v.knock > 0) { v.knock -= dt; v.x += v.vx * dt; v.z += v.vz * dt; v.vx *= Math.pow(.2, dt); v.vz *= Math.pow(.2, dt); v.collide(); v.place(); if (v.knock <= 0) this.resnap(v); continue }
       const L = Math.hypot(a.B.x - a.A.x, a.B.z - a.A.z); let target = a.want;
