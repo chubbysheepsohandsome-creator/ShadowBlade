@@ -115,7 +115,17 @@ class GB { constructor(col = true) { this.p = []; this.n = []; this.u = []; this
 // ---------- 材质 ----------
 export const U = { night: { value: 0 }, time: { value: 0 } }; export let ROADMAT = null; export const LAMPS = [];
 const NIGHT_MATS = [];
-export const NIGHT_POOL = { mat: null }; export function setNight(v) { const e = Math.max(0, (v - .25) / .75); for (const [m, k] of NIGHT_MATS) m.emissiveIntensity = e * k; if (NIGHT_POOL.mat) NIGHT_POOL.mat.opacity = Math.max(0, v - .15) * .85 }
+export const NIGHT_POOL = { mat: null };
+// 远景合并块 (v88): 一组 = 2×2 个块里同一材质的几何体。只有当相机离这一组（水平包围盒）超过 d，且本帧至少 min 个子块
+// 真的会被画（在视锥内、没有整个落在雾外）时，才画合并网格并藏起子块 —— 少 (可见子块数 − 1) 次 draw call；
+// 否则子块照常各自画（近处、或只露出一块时不多画三角形）。合并网格含全部子块，阴影也不会少。
+export const FARCH = { on: true, d: 150, min: 2, groups: [], merged: 0, saved: 0 };
+const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sp = new THREE.Sphere();
+export function farChunks(camera, fogFar = 1e9) { let n = 0, sv = 0; const cp = camera.position; camera.updateMatrixWorld(); _fr.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  for (const g of FARCH.groups) { const b = g.box, d = Math.hypot(Math.max(b.min.x - cp.x, 0, cp.x - b.max.x), Math.max(b.min.z - cp.z, 0, cp.z - b.max.z)), far = FARCH.on && d > FARCH.d;
+    for (const e of g.ents) { let v = 0; if (far) for (const k of e.kids) { _sp.copy(k.geometry.boundingSphere); if (_fr.intersectsSphere(_sp) && cp.distanceTo(_sp.center) - _sp.radius < fogFar) v++ }
+      const use = v >= FARCH.min; if (use !== e.use) { e.use = use; e.fm.visible = use; for (const k of e.kids) k.visible = !use } if (use) { n++; sv += v - 1 } } }
+  FARCH.merged = n; FARCH.saved = sv } export function setNight(v) { const e = Math.max(0, (v - .25) / .75); for (const [m, k] of NIGHT_MATS) m.emissiveIntensity = e * k; if (NIGHT_POOL.mat) NIGHT_POOL.mat.opacity = Math.max(0, v - .15) * .85 }
 export function windowMat() { return new THREE.MeshLambertMaterial({ vertexColors: true }) }
 export function detailMat() { return new THREE.MeshLambertMaterial({ vertexColors: true }) }
 export function planarMat(tex, scale, kind, std) { const m = std ? new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: .9, metalness: 0, envMapIntensity: .6 }) : new THREE.MeshLambertMaterial({ vertexColors: true, map: tex });
@@ -195,7 +205,7 @@ export function buildCity(scene) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uT;varying vec3 vWPw;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nvec2 w=vWPw.xz;vec2 q1=w*.045+vec2(uT*.03,uT*.017),q2=w*.13-vec2(uT*.05,-uT*.04),q3=w*.41+vec2(uT*.11,uT*.07);float h1=sin(q1.x*3.1+sin(q1.y*2.3))*cos(q1.y*2.7+sin(q1.x*1.7)),h2=sin(q2.x*2.2+q2.y*1.3+sin(q2.y*3.1))*.6,h3=sin(q3.x*1.9-q3.y*2.4)*cos(q3.x*.7+q3.y*1.6)*.35;normal=normalize(normal+vec3(h1*.05+h2*.04+h3*.03,0.,(h1-h2)*.04+h3*.035));') };
   const water = new THREE.Mesh(wg, riverShade(wmat, U)); scene.add(water);
   // ===== 道路 =====
-  const TILE = 320; const CH = new Map(); const chunk = (x, z) => { const k = Math.floor(x / TILE) * 4096 + Math.floor(z / TILE); let c = CH.get(k); if (!c) CH.set(k, c = { road: new GB(), walk: new GB(), line: new GB(), plaza: new GB(), deck: new GB(), walls: [0, 1, 2, 3, 4, 5].map(() => new GB()), flat: new GB(), tin: new GB(), shop: new GB(), prop: new GB() }); return c };
+  const TILE = 320; const CH = new Map(); const chunk = (x, z) => { const k = Math.floor(x / TILE) * 4096 + Math.floor(z / TILE); let c = CH.get(k); if (!c) CH.set(k, c = { tx: Math.floor(x / TILE), tz: Math.floor(z / TILE), road: new GB(), walk: new GB(), line: new GB(), plaza: new GB(), deck: new GB(), walls: [0, 1, 2, 3, 4, 5].map(() => new GB()), flat: new GB(), tin: new GB(), shop: new GB(), prop: new GB() }); return c };
   const up = [0, 1, 0]; const ROADC = { 0: '#e8e9ec', 1: '#eceef0', 2: '#f0f0f2', 3: '#f3f3f4', 4: '#f6f6f6', 5: '#fafaf8', 6: '#fcfbf8', 7: '#ffffff', 9: '#e07a66', 10: '#eceef0' };
   const strip = (gb, A, B, o1, o2, y1, y2, col) => { const dx = B.x - A.x, dz = B.z - A.z, L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L; gb.quad([A.x + nx * o1, y1, A.z + nz * o1], [B.x + nx * o1, y2, B.z + nz * o1], [B.x + nx * o2, y2, B.z + nz * o2], [A.x + nx * o2, y1, A.z + nz * o2], up, null, null, null, null, col) };
   const seg = (gb, A, B, t0, t1, o1, o2, dy, col) => { const P = t => ({ x: A.x + (B.x - A.x) * t, z: A.z + (B.z - A.z) * t, y: A.y + (B.y - A.y) * t }); const a = P(t0), b = P(t1); strip(gb, a, b, o1, o2, a.y + dy, b.y + dy, col) };
@@ -252,14 +262,26 @@ export function buildCity(scene) {
   const tinMat = new THREE.MeshLambertMaterial({ map: BT.tin, vertexColors: true }); const flatMat = new THREE.MeshLambertMaterial({ map: BT.gravel, vertexColors: true });
   const roadMat = wetRoad(planarMat(BT.asphalt, 7, 'road', true), U); ROADMAT = roadMat; const _rm = 0, walkMat = planarMat(BT.sidewalk, 5, 'walk'), plazaMat = planarMat(BT.pavers, 4, 'walk'); const lineMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const shopMat = new THREE.MeshLambertMaterial({ map: BT.shop[0], emissiveMap: BT.shop[1], vertexColors: true, emissive: 0xffffff, emissiveIntensity: .3 }); NIGHT_MATS.push([{ set emissiveIntensity(v) { shopMat.emissiveIntensity = .3 + v } }, .5]); // 白天店内也亮灯（只有室内区域在 emissiveMap 里）
-  for (const c of CH.values()) { const add = (gb, mat, sh = 0, ck = '') => { if (gb.empty) return; const m = new THREE.Mesh(gb.build(), mat); m.userData.ck = ck; m.receiveShadow = true; if (sh) m.castShadow = true; scene.add(m); return m };
-    add(c.road, roadMat, 0, 'road'); add(c.walk, walkMat, 0, 'walk'); add(c.plaza, plazaMat, 0, 'plaza'); { const m = add(c.line, lineMat, 0, 'line'); if (m) m.userData.cullD = 240 } add(c.deck, lam, 1, 'deck'); c.walls.forEach((g, i) => add(g, wallMats[i], 1, 'wall' + i)); add(c.flat, flatMat, 1, 'flat'); add(c.tin, tinMat, 1, 'tin'); { const m = add(c.shop, shopMat, 0, 'shop'); if (m) m.userData.cullDay = 420 } { const m = add(c.prop, lam, 1, 'prop'); if (m) m.userData.cullD = 220 } }
   // ===== 街道小品：垃圾桶 / 消防栓 / 停车牌 =====
   { let pi = 0; for (const e of edges) { if (e.c < 2 || e.c > 6 || e.y > .3 || e.L < 22) continue; const A = nodes[e.a], B = nodes[e.b]; const mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2; if (Math.hypot(mx - 300, mz + 250) > 1800) continue; const nx = -(B.z - A.z) / e.L, nz = (B.x - A.x) / e.L;
     for (let s = 8; s < e.L - 8; s += 26) { const sd = (pi++ % 2) ? 1 : -1; if (e.ow && sd > 0) continue; const t = s / e.L, o = sd * (e.w / 2 + .55); const x = A.x + (B.x - A.x) * t + nx * o, z = A.z + (B.z - A.z) * t + nz * o; if (inBuilding(x, z) || W_onRoadOther(x, z, e)) continue; const ch = chunk(x, z), ry = Math.atan2(nx, nz); const kind = pi % 5;
       if (kind === 0) { ch.prop.box(x, .45, z, .22, .9, .22, C3(0xd23a2a)); ch.prop.box(x, .92, z, .3, .12, .3, C3(0xd8d8d8)) }
       else if (kind === 1 || kind === 3) { ch.prop.box(x, .55, z, .62, 1.05, .7, C3(kind === 1 ? 0x2f6b3a : 0xd9b21f), ry); ch.prop.box(x, 1.1, z, .66, .08, .74, C3(0x2a2a2a), ry) }
       else { ch.prop.box(x, 1.25, z, .07, 2.5, .07, C3(0x9aa0a6)); ch.prop.box(x, 2.35, z, .05, .45, .32, C3(0xf2f2f2), ry); ch.prop.box(x, 2.35, z + .001, .055, .18, .2, C3(0x2e7d32), ry) } addSolid(x, z, .5, .5, 1) } } }
+  // 分块网格要在街道小品放进 ch.prop 之后才 build（v88 之前先 build 后放，垃圾桶/消防栓/停车牌一直是看不见的碰撞体）
+  // 远景合并 (v88): 2×2 个 320 m 块的同材质几何体放进同一组顶点缓冲；每个块的网格只用自己的 drawRange（共享属性，不多占显存），
+  // 另有一个画整组的合并网格。相机离这一组足够远时 farChunks() 只显示合并网格（1 次 draw call 代替最多 4 次）。
+  const KINDS = [[c => c.road, roadMat, 0, 'road'], [c => c.walk, walkMat, 0, 'walk'], [c => c.plaza, plazaMat, 0, 'plaza'], [c => c.line, lineMat, 0, 'line', { cullD: 240 }], [c => c.deck, lam, 1, 'deck'], ...[0, 1, 2, 3, 4, 5].map(i => [c => c.walls[i], wallMats[i], 1, 'wall' + i]), [c => c.flat, flatMat, 1, 'flat'], [c => c.tin, tinMat, 1, 'tin'], [c => c.shop, shopMat, 0, 'shop', { cullDay: 420 }], [c => c.prop, lam, 1, 'prop', { cullD: 220 }]];
+  const SG = new Map(); for (const c of CH.values()) { const k = (c.tx >> 1) * 4096 + (c.tz >> 1); let l = SG.get(k); if (!l) SG.set(k, l = []); l.push(c) }
+  FARCH.groups.length = 0;
+  for (const cs of SG.values()) { const grp = { box: new THREE.Box3(), ents: [] };
+    for (const [get, mat, sh, ck, ud] of KINDS) { const gbs = cs.map(get).filter(g => !g.empty); if (!gbs.length) continue;
+      const mk = (geo, far) => { const m = new THREE.Mesh(geo, mat); m.userData.ck = far ? ck + 'F' : ck; if (ud) Object.assign(m.userData, ud); m.receiveShadow = true; if (sh) m.castShadow = true; scene.add(m); return m };
+      if (gbs.length === 1 || (ud && ud.cullD)) { for (const g of gbs) mk(g.build(), 0); continue } // 只在近处画的细节不合并
+      const all = gbs.map(g => g.build()), mg = mergeGeometries(all); mg.computeBoundingBox(); mg.computeBoundingSphere(); let st = 0; const kids = [];
+      for (const g of all) { const n = g.attributes.position.count, kg = new THREE.BufferGeometry(); for (const a in mg.attributes) kg.setAttribute(a, mg.attributes[a]); kg.setDrawRange(st, n); g.computeBoundingBox(); kg.boundingBox = g.boundingBox; kg.boundingSphere = g.boundingSphere; st += n; g.dispose(); kids.push(mk(kg, 0)) }
+      const fm = mk(mg, 1); fm.visible = false; grp.ents.push({ fm, kids, use: false }); grp.box.union(mg.boundingBox) }
+    if (grp.ents.length) FARCH.groups.push(grp) }
   // ===== 树 =====
   const trees = []; const okTree = (x, z) => { for (const [a, b] of [[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]]) { const k = rIdx(x + a, z + b); if (k < 0 || (RAST[k] & (a || b ? 3 : 7))) return false } return true };
   eachPoly(PK, 2, (p, [k]) => { if (k === 2 || k === 3) return; let a = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < p.length; i++) { const [xa, za] = p[i], [xb, zb] = p[(i + 1) % p.length]; a += xa * zb - xb * za; x0 = Math.min(x0, xa); x1 = Math.max(x1, xa); z0 = Math.min(z0, za); z1 = Math.max(z1, za) } const cnt = Math.min(400, Math.abs(a) / 2 / (k === 5 ? 70 : 260));

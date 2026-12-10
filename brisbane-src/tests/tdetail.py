@@ -1,11 +1,12 @@
 # v69 detail-distance cull: same-session, same-frame A/B (detail cull off vs on), traffic hidden.
+# (v88: only meshes that were visible before the cull count as 'near' — far-chunk merge keeps unused copies hidden.)
 # PASS when calls never rise, at least one spot saves calls, and nothing near the camera (< cullD) is hidden.
 import asyncio,os
 from playwright.async_api import async_playwright
 URL=os.environ.get('B3D','file://'+os.path.abspath('dist/index.html'))
 SPOTS=[('cbd',None),('wheel','-27.4762,153.0212,2.4'),('story','-27.4648,153.0352,0.4'),('subs','-27.4835,153.0120,1.0')]
-AB="""(()=>{const G=__G,c=G.camera,F=G.FOGCULL,out={};for(const on of [false,true]){F.detail=on;F.begin(G.scene,c,true);
-let near=0;if(on)for(const o of G.scene.children){const u=o.userData;if(!o.visible&&u.dcBox){const d=u.dcBox.distanceToPoint(c.position);if(d<(u.cullD>0?u.cullD:u.cullDay)-1)near++}}
+AB="""(()=>{const G=__G,c=G.camera,F=G.FOGCULL,out={};for(const on of [false,true]){F.detail=on;const vis=new Set(G.scene.children.filter(o=>o.visible));F.begin(G.scene,c,true);
+let near=0;if(on)for(const o of G.scene.children){const u=o.userData;if(!o.visible&&vis.has(o)&&u.dcBox){const d=u.dcBox.distanceToPoint(c.position);if(d<(u.cullD>0?u.cullD:u.cullDay)-1)near++}}
 G.renderer.render(G.scene,c);F.end();const i=G.renderer.info.render;out[on?'on':'off']={calls:i.calls,tris:i.triangles,dc:F.dculled,near}}F.detail=true;return out})()"""
 async def main():
   async with async_playwright() as p:

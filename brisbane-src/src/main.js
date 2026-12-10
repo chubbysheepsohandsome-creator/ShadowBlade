@@ -459,7 +459,7 @@ function frame(now) { requestAnimationFrame(frame); const cap = fpsCap(); if (ca
   flashT -= dt; hudSet('flash', 'opacity', String(Math.max(0, flashT * 3)));
   updCam(dt); AU.update(dt, rpm, load, skid, siren ? 1 : 0, raining);
   { const cx = camera.position.x, cz = camera.position.z; for (const v of traffic.cars) carLOD(v, cx, cz); for (const v of parked) carLOD(v, cx, cz); for (const v of police) carLOD(v, cx, cz); for (const n of npcs) carLOD(n.v, cx, cz); if (myCar) carLOD(myCar, cx, cz) } blobBatch(scene);
-  W.treeLOD(camera.position.x, camera.position.z);
+  W.treeLOD(camera.position.x, camera.position.z); W.farChunks(camera, scene.fog && scene.fog.isFog ? scene.fog.far : 1e9);
   // 动态分辨率：必须在 render 之前改像素比。setPixelRatio 会改 canvas 尺寸并清空画布，放在 render 之后这一帧就会以全黑呈现（掉帧时闪黑）
   { const pr = dynRes.tick(rawDt, cap); if (pr) renderer.setPixelRatio(pr) }
   fogCullBegin(scene, camera, skyMesh.visible); renderer.render(scene, camera); fogCullEnd();
