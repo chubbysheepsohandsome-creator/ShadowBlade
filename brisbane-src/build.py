@@ -1,6 +1,8 @@
 import subprocess,os,json,shutil
+if os.path.exists('/tmp/b3d.js'): os.remove('/tmp/b3d.js')  # never embed a stale bundle
 r=subprocess.run(['node_modules/.bin/esbuild','src/main.js','--bundle','--minify','--format=esm','--target=es2022','--outfile=/tmp/b3d.js'],capture_output=True,text=True)
 print(r.stderr[-2000:])
+if r.returncode!=0 or not os.path.exists('/tmp/b3d.js'): raise SystemExit('esbuild failed - dist not written')
 js=open('/tmp/b3d.js').read().replace('</script','<\\/script')
 import base64
 kb=base64.b64encode(open('assets/kenney.glb','rb').read()).decode()
