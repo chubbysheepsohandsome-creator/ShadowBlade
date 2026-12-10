@@ -31,6 +31,9 @@ const NAMEDK={
  shuten:{mv:{combo2:1.5,sweep:1,nm_flame:1.3,firepillars:.8},mn:{nm_flame:'酒吞吐焰',firepillars:'赤火柱'},tip:'吐焰前先挥一刀，弹开后立刻拉开距离'},
  shirayuki:{melee:1,mv:{combo2:1.4,nm_blink:1.4,icespikes:.9,shurifan:.7},mn:{nm_blink:'雪隐·回身斩',icespikes:'冰华',shurifan:'雪华三连'},tip:'消失后会从背后现身，收尾一击是下段'},
  kurogane:{mv:{bash:1.4,nm_wall:1.3,slam:.8,thrust:.6},mn:{nm_wall:'铁壁三连',slam:'铁山崩',thrust:'破甲突'},tip:'每刀都重削架势，稳住弹刀；突刺用看破'}};
+// v32 名将卷: names for the named elites' ordinary moves (their signature moves are in NAMEDK.mn)
+const NMG={combo2:'二连斩',combo3:'三连斩',combo4:'四连斩',sweep:'横扫',slam:'碎地斩',thrust:'突刺',grab:'擒拿',bash:'盾击',firepillars:'赤火柱',icespikes:'冰华',shurifan:'雪华三连'};
+function namedMet(id){const w=SV.world||{};return!!((w.nmet&&w.nmet[id])||(w.named&&w.named[id]))}
 // 剑冢问刀：无名按玩家的流派换招，专考那一流的看家本领；赢了传授本流派下一式
 Object.assign(MOVES,{mu_tsubame:[{k:'NORMAL',wd:.8},{k:'NORMAL',wd:.34},{k:'NORMAL',wd:.34},{k:'NORMAL',wd:.5,post:1.5}],mu_ken:[{k:'NORMAL'},{k:'THRUST',wd:.45}],
  mu_kasumi:[{k:'SWEEP',wd:.9},{k:'SWEEP',wd:.5}],mu_iai:[{k:'NORMAL',wd:1.1,flash:1,dmg:2,post:1.6}]});
@@ -216,7 +219,7 @@ function worldUpdate(g,dt){const p=g.p,w=WS();g.stTime+=dt;worldRegion(g);W_.fad
 function bossIntro(g,bk,go){const L=STORY['B_'+bk+'_in']||STORY['B_'+bk];W_.lairStarted=0;const start=()=>{go();W_.lairStarted=1;g.stTime=0};if(L&&Array.isArray(L)){g.state='TALK';$('ctl').classList.add('hide');talk(L,()=>{g.state='PLAY';$('ctl').classList.remove('hide');start()})}else start()}
 /* 敌人：未发现玩家时巡逻 */
 function worldEnemyIdle(g,e,dt){if(g.mode!=='world'||e.aggro||e.boss)return false;const p=g.p,d=Math.abs(p.x-e.x);
- if(d<(e.ranged?430:340)||e.hc>0||e.post>0){e.aggro=true;if(e.ntip&&!e.met){e.met=1;e.st='RECOVER';e.stT=2.2;e.face=p.x>=e.x?1:-1;g.stamp('将',g.cx(),LH*.36,'#fdba74',46);AU.play('sheath',.7,.8);toast(`<b>名将 · ${e.name}</b><br>${e.ntip}`)}g.text(e.x,GY-e.h-30,'！','#fbbf24',.8);for(const o of g.en)if(o.camp&&o.camp===e.camp)o.aggro=true;return false}
+ if(d<(e.ranged?430:340)||e.hc>0||e.post>0){e.aggro=true;if(e.ntip&&!e.met){e.met=1;{const w2=WS();(w2.nmet||(w2.nmet={}))[e.named]=1}e.st='RECOVER';e.stT=2.2;e.face=p.x>=e.x?1:-1;g.stamp('将',g.cx(),LH*.36,'#fdba74',46);AU.play('sheath',.7,.8);toast(`<b>名将 · ${e.name}</b><br>${e.ntip}`)}g.text(e.x,GY-e.h-30,'！','#fbbf24',.8);for(const o of g.en)if(o.camp&&o.camp===e.camp)o.aggro=true;return false}
  e.pt=(e.pt||rand(1,3))-dt;if(e.pt<=0){e.pt=rand(2,4);e.pdir=Math.random()<.5?-1:Math.random()<.5?1:0}const tx=(e.home||e.x)+(e.pdir||0)*90;if(Math.abs(tx-e.x)>6){e.face=tx>e.x?1:-1;e.x+=e.face*e.sp*.3*dt}return true}
 function worldKill(g,e){const w=WS();btyAdd('kill',e.x);if(e.duel){btyAdd('elite',e.x);duelWin(g,e);return}if(e.elite)btyAdd('elite',e.x);if(e.amb&&!g.en.some(o=>o.amb)){btyAdd('ambush',e.x);g.stamp('破',g.cx(),LH*.36,'#86efac',44);g.soulRun+=150}if(e.named&&e.named!=='onimaru'){w.named[e.named]=1;worldGive(g,'steel');const v=400+regAt(e.x)*120;g.soulRun+=v;g.stamp('讨',g.cx(),LH*.36,'#fca5a5',50);toast(`讨伐「${e.name}」· +${v} 魂玉 · 玉钢`);worldSave(g);return}if(e.camp&&W_.active[e.camp]){const a=W_.active[e.camp];a.left--;if(a.left<=0){w.camps[e.camp]='done';btyAdd('camp',e.x);const c=WORLD.camps.find(c=>c.id===e.camp);g.stamp('制压',g.cx(),LH*.36,'#86efac',40);const v=200+c.r*120;g.soulRun+=v;toast(`营地「${c.n}」已制压 · +${v} 魂玉`);mainAdvance(g,e.camp);worldSave(g)}}
  if(e.named){w.named[e.named]=1;if(e.named==='onimaru'){worldGive(g,'steel');if(w.q.s2===1){w.q.s2=3}toast('讨伐「浪人头目·鬼丸」！回去告诉村长')}}
