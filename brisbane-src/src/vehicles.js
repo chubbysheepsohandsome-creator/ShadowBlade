@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { KIT, kitCar } from './assets.js';
-import { groundShadowTex, wetCarLampMat } from './extras.js';
+import { wetCarLampMat } from './extras.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { box, cyl, merge, colorGeo, nodes, edges, CELL, HALF, ROADW, rnd, rr, pick, clamp, collideCircle, ground, onBridge, inRiver, inBuilding, N, edgeOf, roadAt, surfaceY, edgesNear } from './world.js';
 
@@ -49,8 +49,15 @@ function carLamps(bb, T) { const W = bb.max.x - bb.min.x, H = bb.max.y - bb.min.
 // the other transparent things (lamp glows, wet reflections) as before. A car that leaves the scene drops out of the batch
 // and gets its own quad back, so nothing is lost if it is re-added later.
 export const BLOBS = { on: true, n: 0, set: new Set(), mesh: null };
+// v84: road strips sit at node y + .06 (lane lines + .085) and the car at node y, so a quad at .06 was coplanar with the asphalt.
+// Lift it just above the lines (+ polygonOffset). The old round radial blob also faded out inside the car outline (alpha ~.1 past
+// the body), so cars looked pasted on the road: carBlobTex() is a soft rounded rectangle that stays dark to the body edge.
+const BLOB_Y = .1, BLOB_S = [1.35, 1.18];
+let CBT = null; function carBlobTex() { if (CBT) return CBT; const N = 64, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), im = x.createImageData(N, N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const u = Math.abs((i + .5) / N * 2 - 1), v = Math.abs((j + .5) / N * 2 - 1), d = Math.pow(u ** 4 + v ** 4, .25), t = Math.min(1, Math.max(0, (d - .5) / .5)); im.data[(j * N + i) * 4 + 3] = Math.round(255 * .92 * (1 - t * t * (3 - 2 * t))) }
+  x.putImageData(im, 0, 0); return CBT = new THREE.CanvasTexture(c) }
 let BLOB_MAT = null; const BM = new THREE.Matrix4(), BS = new THREE.Matrix4();
-function blobMat() { return BLOB_MAT || (BLOB_MAT = new THREE.MeshBasicMaterial({ map: groundShadowTex(), color: 0xffffff, transparent: true, opacity: .58, depthWrite: false })) }
+function blobMat() { return BLOB_MAT || (BLOB_MAT = new THREE.MeshBasicMaterial({ map: carBlobTex(), color: 0xffffff, transparent: true, opacity: .72, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })) }
 function blobReg(w, l) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), blobMat()); m.userData.bs = [w, l]; BLOBS.set.add(m); return m }
 function blobCap(scene, n) { let im = BLOBS.mesh; if (im && im.instanceMatrix.count >= n) return im; if (im) { scene.remove(im); im.dispose() }
   im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), blobMat(), Math.max(64, Math.ceil(n * 1.5))); im.name = 'car-blobs'; im.frustumCulled = false; im.renderOrder = -1; im.count = 0; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(im); return BLOBS.mesh = im }
@@ -67,7 +74,7 @@ export function makeCar(type, color) {
       // HQ police model (build_sedan.mjs police) has a modelled light bar at z=-.2: lay the flashing lenses exactly over its red (+X) / blue (-X) halves
       if (k.hq) { const top = new THREE.Box3().setFromObject(k.group.children[0]).max.y, s = k.scale; for (const [i, x] of [[0, .285], [1, -.285]]) { const m = siren[i]; m.geometry = new THREE.BoxGeometry(.56 * s, .092 * s, .24 * s); m.position.set(x * s, top - .042 * s, -.2 * s) } }
       g.add(...siren) }
-    const sh = blobReg(W * 1.2, L * 1.05); sh.rotation.x = -Math.PI / 2; sh.position.y = .06; g.add(sh);
+    const sh = blobReg(W * BLOB_S[0], L * BLOB_S[1]); sh.rotation.x = -Math.PI / 2; sh.position.y = BLOB_Y; g.add(sh);
     g.traverse(o => { if (o.isMesh && o !== sh) o.castShadow = true }); const wl = wheelLOD(type + ':' + T.len, k.wheels, g); g.userData = { T, wheels: k.wheels, front: k.front, siren, lights: lm, brake: lb.brake, kit: 1, wl }; return g } }
   const g = new THREE.Group(); const L = T.len, W = T.w, H = T.h; const b = [], l = [];
   const col = T.taxi ? 0xf5c518 : T.police ? 0xf4f4f4 : T.bus ? 0xf2c230 : color;
@@ -84,7 +91,7 @@ export function makeCar(type, color) {
   const lm = new THREE.Mesh(merge(l), lightMat); g.add(lm);
   const wheels = []; const wz = L / 2 - (T.bus ? 2 : .85); for (const sz of [1, -1]) for (const sx of [-1, 1]) { const w = new THREE.Mesh(wheelGeo, wheelMat); w.position.set(sx * (W / 2 - .05), .38, sz * wz); g.add(w); wheels.push(w) }
   let siren = null; if (T.police) { siren = [new THREE.Mesh(new THREE.BoxGeometry(.5, .25, .3), new THREE.MeshBasicMaterial({ color: 0xff0000 })), new THREE.Mesh(new THREE.BoxGeometry(.5, .25, .3), new THREE.MeshBasicMaterial({ color: 0x0044ff }))]; siren[0].position.set(-.3, H + .15, -L * .05); siren[1].position.set(.3, H + .15, -L * .05); g.add(...siren) }
-  const sh = blobReg(W * 1.2, L * 1.1); sh.rotation.x = -Math.PI / 2; sh.position.y = .06; g.add(sh);
+  const sh = blobReg(W * BLOB_S[0], L * BLOB_S[1]); sh.rotation.x = -Math.PI / 2; sh.position.y = BLOB_Y; g.add(sh);
   g.userData = { T, wheels, front: wheels.slice(0, 2), siren, body };
   return g
 }
