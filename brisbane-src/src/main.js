@@ -143,7 +143,11 @@ function toggleCar() {
 // 手机震动反馈（安卓 Chrome 等支持 navigator.vibrate；iPhone Safari 不支持，菜单里也就不显示这个开关）
 const CAN_VIB = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function'; let vibT = 0;
 function buzz(p, force) { if (!CAN_VIB || !SV.set.vib) return; const t = performance.now(); if (!force && t - vibT < 180) return; vibT = t; try { navigator.vibrate(p) } catch (e) { } }
-function toast(t, ms = 2400) { const e = $('toast'); e.innerHTML = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), ms) }
+// 房产框显示时，提示条（收到房租/已存档）挪到框下面：旧版提示条在 30% 高度，正好盖住房产框（收租箱、买下按钮）。
+// 只在框内容变化 / 窗口尺寸变化时读一次布局（offsetTop 不受 body.rot 旋转影响）
+let pbTop = null; const pbTopKey = () => innerWidth + 'x' + innerHeight;
+function pbPlace(pb) { pbTop = pbTopKey(); document.body.style.setProperty('--pbB', (pb.offsetTop + pb.offsetHeight + 8) + 'px'); document.body.classList.add('pbx') }
+function toast(t, ms = 2400) { const e = $('toast'); e.innerHTML = t; if (pbTop !== null) pbPlace($('propBox')); e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), ms) }
 function big(t, sub = '', c = '#fde047') { const e = $('big'); e.innerHTML = `<b style="color:${c}">${t}</b><small>${sub}</small>`; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on') }
 function money(d, why) { SV.money = Math.max(0, SV.money + d); save(); const e = document.createElement('div'); e.className = 'mpop ' + (d >= 0 ? 'g' : 'r'); e.textContent = (d >= 0 ? '+$' : '-$') + Math.abs(d) + (why ? ' ' + why : ''); $('mpops').appendChild(e); setTimeout(() => e.remove(), 1800); if (d > 0) AU.cash() }
 
@@ -587,7 +591,8 @@ function updProps(dt) { const dm = time - lastPropT, gm = dm > 0 && dm < 2 ? dm 
   for (const p of PROPS) if (SV.props.includes(p.i)) { const was = SV.till[p.i] || 0, t = Math.min(p.cap, was + p.inc * gm / 60); SV.till[p.i] = t; if (was < p.cap && t >= p.cap) toast('🏠 ' + p.n + ' 的收租箱满了（$' + p.cap + '），回去收一下') }
   const c = P.mode === 'car' ? P.car : P; let near = null; PROPS.forEach((p, i) => { propM[i].rotation.y += dt; const d = Math.hypot(p.x - c.x, p.z - c.z); if (d < 6 && Math.abs(c.speed || 0) < 4) near = p; else if (d > 15) p._saved = 0 });
   const pb = $('propBox'); if (near && !mission) { const own = SV.props.includes(near.i); if (own && !near._saved) { near._saved = 1; const got = tillOf(near); if (got > 0) { SV.till[near.i] -= got; money(got, '房租'); AU.tone(880, .1, 'triangle', .1) } parkSave(); save(); toast(got > 0 ? '🏠 收到 ' + near.n + ' 房租 +$' + got + ' · 💾 已存档' : '💾 已在 ' + near.n + ' 存档') }
-    hudHide('propBox', false); if (hudSet('propBox', 'h', `<b>🏠 ${near.n}</b><small>${own ? '你的房产 · 每游戏小时 +$' + near.inc + ' · 收租箱 $' + tillOf(near) + '/' + near.cap : '售价 $' + near.price + ' · 每游戏小时 +$' + near.inc + '（约 7 分钟）'}</small>${own ? '' : '<button id="pBuy">买下</button>'}`)) { const b = $('pBuy'); if (b) b.onpointerdown = e => { e.stopPropagation(); if (SV.money < near.price) { toast('钱不够'); return } money(-near.price, near.n); SV.props.push(near.i); SV.till[near.i] = 0; near._saved = 1; save(); big('🏠 买下了！', near.n + ' · 每游戏小时 +$' + near.inc + '，回来收租') } } } else hudHide('propBox', true) }
+    hudHide('propBox', false); const pbNew = hudSet('propBox', 'h', `<b>🏠 ${near.n}</b><small>${own ? '你的房产 · 每游戏小时 +$' + near.inc + ' · 收租箱 $' + tillOf(near) + '/' + near.cap : '售价 $' + near.price + ' · 每游戏小时 +$' + near.inc + '（约 7 分钟）'}</small>${own ? '' : '<button id="pBuy">买下</button>'}`); if (pbNew) { const b = $('pBuy'); if (b) b.onpointerdown = e => { e.stopPropagation(); if (SV.money < near.price) { toast('钱不够'); return } money(-near.price, near.n); SV.props.push(near.i); SV.till[near.i] = 0; near._saved = 1; save(); big('🏠 买下了！', near.n + ' · 每游戏小时 +$' + near.inc + '，回来收租') } }
+    if (pbNew || pbTop !== pbTopKey()) pbPlace(pb) } else if (pbTop !== null) { hudHide('propBox', true); pbTop = null; document.body.classList.remove('pbx') } else hudHide('propBox', true) }
 // 随机街头事件
 let evT = 60, ev = null;
 // 事件车头顶的倒锥标记（运钞车金色 / 劫匪车红色）+ 小地图边缘指向 + HUD 距离；撞也能撞停（运钞车装甲，撞击伤害减半）；开枪/撞劫匪车不算犯罪
