@@ -32,25 +32,25 @@ export function ndWheel(scene, x, z) {
 }
 export function ndStoryBridge(b) { const o = art().model('story-truss', art().storyBridge); const dx = b.bx - b.ax, dz = b.bz - b.az; o.position.set((b.ax + b.bx) * .5, b.y, (b.az + b.bz) * .5); o.rotation.y = Math.atan2(dx, dz); o.scale.set(Math.max(1, (b.w + 2) / 28), 1, Math.hypot(dx, dz) / 282); o.receiveShadow = true; return o }
 export function ndCityHall(scene) { const h = art().model('brisbane-city-hall', art().cityHall); h.material = hallMat(); h.position.set(-157.6, 0, -92.4); h.rotation.y = 2.285; h.scale.set(1.22, 1, 1.52); h.receiveShadow = h.castShadow = true; scene.add(h); return h.material }
-// 市政厅砂岩：世界坐标的方石砌缝（远处淡出防摩尔纹）+ 每块色差 + 底部污渍；窗玻璃按唯一颜色识别，夜里随机亮灯 + 立面暖色泛光（emissiveIntensity 由 setNight 控制）
+// 市政厅砂岩：世界坐标的方石砌缝（远处淡出防摩尔纹）+ 每块色差 + 底部污渍；窗玻璃按唯一颜色识别，夜里随机亮灯 + 立面暖色泛光：墙脚每 5.6 m 一盏上照灯，扇形光斑随高度变宽变暗，乘砂岩底色保留砌缝（emissiveIntensity 由 setNight 控制）
 function hallMat() { const g = new THREE.Color(0x2f4650), G = `vec3(${g.r.toFixed(4)},${g.g.toFixed(4)},${g.b.toFixed(4)})`;
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffcf96, emissiveIntensity: 0 });
   m.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHw;varying vec3 vHn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHw=(modelMatrix*vec4(position,1.)).xyz;vHn=mat3(modelMatrix)*normal;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vHw;varying vec3 vHn;float hH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-float hStone,hGlass,hLit;`).replace('#include <color_fragment>', `#include <color_fragment>
-{vec3 c=vColor.rgb;hStone=step(.12,c.r-c.b)*step(c.r,.84)*step(c.b+.02,c.g);hGlass=1.-step(.01,length(c-${G}));
+float hStone,hGlass,hLit,hWarm,hU;`).replace('#include <color_fragment>', `#include <color_fragment>
+{vec3 c=vColor.rgb;hStone=step(.12,c.r-c.b)*step(c.r,.84)*step(c.b+.02,c.g);hGlass=1.-step(.01,length(c-${G}));hWarm=step(.12,c.r-c.b)*step(c.b+.02,c.g);
 vec3 n=normalize(vHn);vec2 uv=abs(n.y)>.6?vHw.xz:vec2(dot(vHw.xz,normalize(vec2(-n.z,n.x)+1e-5)),vHw.y);
 float row=floor(uv.y/.62),uu=uv.x/1.25+row*.5;vec2 cell=vec2(floor(uu),row);vec2 f=vec2(fract(uu)*1.25,fract(uv.y/.62)*.62);
-vec2 fw=fwidth(uv)+1e-4;float fade=1.-smoothstep(.04,.16,max(fw.x,fw.y));
+hU=uv.x;vec2 fw=fwidth(uv)+1e-4;float fade=1.-smoothstep(.04,.16,max(fw.x,fw.y));
 float mort=1.-smoothstep(.015,.045+fw.x,min(f.x,1.25-f.x))*smoothstep(.015,.045+fw.y,min(f.y,.62-f.y));
 float bt=(hH(cell)-.5)*.13;float mot=sin(uv.x*.37+sin(uv.y*.23)*2.)*sin(uv.y*.29+uv.x*.11)*.05;
 float gr=mix(.78,1.,smoothstep(.2,4.,vHw.y))*(1.-.06*hH(vec2(floor(uv.x*1.7),3.1))*(1.-smoothstep(1.,12.,vHw.y)));
 vec3 sc=diffuseColor.rgb*(1.+bt*fade+mot)*(1.-mort*.3*fade)*gr;sc.r*=1.+bt*.15*fade;
 diffuseColor.rgb=mix(diffuseColor.rgb,sc,hStone);
 vec2 wc=floor(vec2(uv.x/2.9,vHw.y/4.4));hLit=step(.42,hH(wc+5.3));
-float pane=smoothstep(0.,1.,fract(vHw.y/4.4));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*(.75+.45*hH(wc))+vec3(.03,.045,.06)*pane,hGlass);}`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance*=hGlass*hLit*1.1+hStone*(.1+.14*(1.-smoothstep(0.,30.,vHw.y)));') };
+float pane=smoothstep(0.,1.,fract(vHw.y/4.4));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*(.75+.45*hH(wc))+vec3(.03,.045,.06)*pane,hGlass);}`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{vec3 n=normalize(vHn);float y=max(vHw.y-.25,0.),wall=1.-step(.6,abs(n.y)),dx=(fract(hU/5.6+.5)-.5)*5.6,w=.5+y*.4;float fl=wall*(exp(-dx*dx/(w*w))*1.9/(1.+y*.2)*smoothstep(0.,.6,y)+.16+.3*(1.-smoothstep(0.,24.,y)))+step(.6,n.y)*.5*(1.-smoothstep(2.,22.,y));totalEmissiveRadiance*=hGlass*hLit*1.1+hWarm*(1.-hGlass)*fl*diffuseColor.rgb;}') };
   m.customProgramCacheKey = () => 'cityhall'; return m }
 // 市政厅原始楼块：只保留碰撞墙，由精模代替显示
 export function isHallFootprint(cx, cz, h) { return (Math.abs(h - 14.4) < .02 && Math.hypot(cx + 153.3, cz + 98.7) < 1) || (Math.abs(h - 85) < .02 && Math.hypot(cx + 132.8, cz + 113.5) < 1) }
