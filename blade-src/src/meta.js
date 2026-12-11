@@ -81,7 +81,7 @@ function showResult(r,next){const o=$('over');hideAll();$('hud').classList.add('
 async function boot(){IMG.atlas=await loadImg(ASSETS.atlas);for(const k in ASSETS.bg)IMG[k]=await loadImg(ASSETS.bg[k]);
  try{await document.fonts.load('900 20px SBSerif')}catch(e){}
  G=new Game();window.G=G;bindControls();
- $('resume').onclick=()=>G.resume();$('quit').onclick=()=>{closeDossier();if(G.mode==='world'){G.state='PLAY';worldLeave();return}$('pause').classList.add('hide');G.state='PLAY';G.loseWhy='撤退';G.state='WAIT';G.runEnd(false)};$('pauseB').onclick=()=>G.pause();
+ $('resume').onclick=()=>G.resume();$('quit').onclick=()=>{closeDossier();if(G.mode==='drill'){drillLeave();return}if(G.mode==='world'){G.state='PLAY';worldLeave();return}$('pause').classList.add('hide');G.state='PLAY';G.loseWhy='撤退';G.state='WAIT';G.runEnd(false)};$('pauseB').onclick=()=>G.pause();
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.state==='PLAY')G.pause();saveSV()});document.addEventListener('gesturestart',e=>e.preventDefault());
  $('loading').classList.add('hide');checkAch();toHub();if(!SV.seen.intro){SV.seen.intro=1;saveSV()}
  let last=performance.now();window.FPSN=0;const fpsCap=()=>{const st=G.state;if(st==='PLAY'||st==='WAIT')return (SV.set.fps??1)?60:30;if(st==='PAUSE'||st==='OVER')return 15;return 30};const loop=now=>{requestAnimationFrame(loop);if(now-last<1000/fpsCap()-3.5)return;const dt=(now-last)/1000;last=now;FPSN++;try{G.update(dt);G.render()}catch(err){console.error(err)}};requestAnimationFrame(loop);
@@ -112,7 +112,7 @@ function dossStep(s){if(s.k==='ACT')return DOSS_ACT[s.act]||['避','av'];if(s.k=
  return['弹','pa'+(s.flash?' q':'')+(s.dmg>1||s.act==='shock'?' h':'')]}
 function dossCol(bk,set,other,cur,title,names){names=names||MN[bk];const B=BOSSES[bk],ks=Object.keys(set).sort((a,b)=>set[b]-set[a]),top=set[ks[0]];
  return`<div class="dcol${cur?' cur':''}"><div class="dch">${title}${cur?'<i>当前</i>':''}</div>${ks.map(m=>{const seq=MOVES[m]||[];const tags=(other&&!(m in other)?'<em class="nw">新</em>':'')+(set[m]>=top&&set[m]>=2?'<em>常用</em>':'');
-  return`<div class="dm"><b>${(names&&names[m])||m}</b>${tags}<span class="dc">${seq.map(s=>{const[t,c]=dossStep(s);return`<i class="${c}">${t}</i>`}).join('<u>›</u>')}</span></div>`}).join('')}</div>`}
+  return`<div class="dm" data-mv="${m}"><b>${(names&&names[m])||m}</b>${tags}<span class="dc">${seq.map(s=>{const[t,c]=dossStep(s);return`<i class="${c}">${t}</i>`}).join('<u>›</u>')}</span><span class="dgo2">演武</span></div>`}).join('')}</div>`}
 function namedDossHTML(id){const nm=WORLD.named.find(o=>o.id===id),K=NAMEDK[id];if(!nm||!K)return'';const T=ETYPES[nm.type]||{},w=SV.world||{},done=w.named&&w.named[id];let img='';try{img=`<img src="${frameCv('_1',T.v).toDataURL()}">`}catch(e){}
  const names=Object.assign({},NMG,K.mn),sig={},rest={};for(const m in K.mv)(m in K.mn?sig:rest)[m]=K.mv[m];const reg=WORLD.regions[nm.r];
  return`<div class="dbox nm" role="dialog"><div class="dhd">${img}<div class="dti"><b class="serif">${nm.n}</b><small>大世界名将 · ${reg?reg.n:''} · ${done?'已讨伐':'未讨伐'}</small></div><button class="ib dx" id="dossX" aria-label="关闭">✕</button></div>
@@ -121,10 +121,20 @@ function namedDossHTML(id){const nm=WORLD.named.find(o=>o.id===id),K=NAMEDK[id];
  <p class="dtip">${K.tip}<br><span>名将不会复活；讨伐后得玄铁与魂玉。看家招出手时头上会写出招名。</span></p></div>`}
 function dossierHTML(bk,cur){if(String(bk).startsWith('N_'))return namedDossHTML(bk.slice(2));const B=BOSSES[bk];if(!B)return'';const c=SV.codex&&SV.codex['B_'+bk],w=SV.world||{},bt=w.remBest&&w.remBest[bk];let img='';try{img=`<img src="${frameCv('_24',B.v).toDataURL()}">`}catch(e){}
  const rec=[c?`击杀 ${c.k}`:'',w.bossDone&&w.bossDone[bk]?'大世界已讨伐':'',bt?`血月再战最佳 ${bt}s`:''].filter(Boolean).join(' · ');
- return`<div class="dbox" role="dialog"><div class="dhd">${img}<div class="dti"><b class="serif">${B.n}</b><small>${rec||'首领卷'}</small></div><button class="ib dx" id="dossX" aria-label="关闭">✕</button></div>
+ return`<div class="dbox" role="dialog"><div class="dhd">${img}<div class="dti"><b class="serif">${B.n}</b><small>${rec||'首领卷'}</small></div>${drillOK()?'<button class="ib dd" id="dossDrill">演 武</button>':''}<button class="ib dx" id="dossX" aria-label="关闭">✕</button></div>
+ <p class="dpk">选一招演武：首领只出这一招 · 打不倒、也伤不死 · 暂停可换招或返回</p>
  <div class="dlg"><span><i class="pa">弹</i>弹刀</span><span><i class="pa q">弹</i>刀光极快</span><span><i class="pa h">弹</i>重击·伤架势</span><span><i class="mk">见切</i>突刺</span><span><i class="jp">跳</i>下段</span><span><i class="dg">闪</i>擒拿</span><span><i class="av">离</i>离开/绕背</span><span><i class="tl">回</i>回身</span><span><i class="sl">斩</i>先斩</span></div>
  <div class="dcols">${dossCol(bk,B.moves,null,cur===1,'一之型')}${dossCol(bk,B.p2||{},B.moves,cur===2,'二之型')}</div>
  <p class="dtip">${B.tip}<br><span>最后一命：二之型招式首尾相接，连成「修罗连环」。</span></p></div>`}
 function showDossier(bk,cur){closeDossier();const d=document.createElement('div');d.id='doss';d.className='doss';d.innerHTML=dossierHTML(bk,cur);document.body.appendChild(d);
- d.addEventListener('click',ev=>{if(ev.target===d)closeDossier()});$('dossX').onclick=closeDossier;try{AU.tone(520,.08,'sine',.03,660)}catch(e){}}
+ d.addEventListener('click',ev=>{if(ev.target===d)closeDossier()});$('dossX').onclick=closeDossier;
+ const db=$('dossDrill');if(db&&!String(bk).startsWith('N_')){db.onclick=()=>{const on=d.classList.toggle('pick');db.textContent=on?'取 消':'演 武';db.classList.toggle('on',on);try{AU.tone(on?620:480,.06,'sine',.03,on?740:400)}catch(e){}};
+  d.querySelectorAll('.dm[data-mv]').forEach(r=>{r.setAttribute('role','button');if(G.mode==='drill'&&G.opt&&G.opt.bk===bk&&G.opt.mv===r.dataset.mv)r.classList.add('now');r.onclick=()=>{if(d.classList.contains('pick'))startDrill(bk,r.dataset.mv)}})}try{AU.tone(520,.08,'sine',.03,660)}catch(e){}}
 function closeDossier(){const d=$('doss');if(d)d.remove()}
+
+/* ---------- 首领卷 · 演武：只练一招 ---------- */
+function drillMvName(bk,mv){return(MN[bk]&&MN[bk][mv])||mv||''}
+function drillOK(){return!G.mode||G.mode==='drill'}
+function drillRestore(){if(G.drSV){try{const o=JSON.parse(G.drSV);SV.stats=o.stats;SV.codex=o.codex}catch(e){}G.drSV=null}}
+function startDrill(bk,mv){if(!BOSSES[bk]||!MOVES[mv])return;closeDossier();if(G.mode==='drill'){drillRestore();$('pause').classList.add('hide')}G.state='PLAY';startMode('drill',{bk,mv})}
+function drillLeave(){const bk=G.opt&&G.opt.bk;drillRestore();G.dr=null;$('pause').classList.add('hide');G.state='PLAY';toHub();openPanel('codex');if(bk)showDossier(bk,0)}
