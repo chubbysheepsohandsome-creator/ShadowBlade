@@ -1,0 +1,119 @@
+diff --git a/brisbane-src/src/vehicles.js b/brisbane-src/src/vehicles.js
+index a97398a..09050b3 100644
+--- a/brisbane-src/src/vehicles.js
++++ b/brisbane-src/src/vehicles.js
+@@ -183,18 +183,26 @@ export function lightState(n, time) { const cyc = (time + n.ph) % 16; return cyc
+ 
+ // 借道绕行能往路中心挪多少米（最多 2.7 m，车身离对面路缘留 1 m）
+ function passRoom(a) { const e = edgeOf(a.A.id, a.B.id); return e ? clamp(laneOff(a.A, a.B) + e.w / 2 - 1, 0, 2.7) : 0 }
++let _sr = 90217; const SR = () => ((_sr = (_sr * 1103515245 + 12345) >>> 0) / 4294967296); SR.pick = a => a[(SR() * a.length) | 0];
++function nextOf(a) { let nb = a.B.out.map(i => nodes[i]).filter(n => n !== a.A); if (!nb.length) nb = a.B.out.map(i => nodes[i]); if (!nb.length) nb = [a.A]; return nb.length > 1 ? pickTurn(a.A, a.B, nb) : nb[0] }
++function segD(p, q, r, s) { const d = (a, b, c) => { const ux = c[0] - b[0], uz = c[1] - b[1], l = ux * ux + uz * uz || 1, t = clamp(((a[0] - b[0]) * ux + (a[1] - b[1]) * uz) / l, 0, 1); return Math.hypot(b[0] + ux * t - a[0], b[1] + uz * t - a[1]) }; const cr = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); if (cr(p, q, r) * cr(p, q, s) < 0 && cr(r, s, p) * cr(r, s, q) < 0) return 0; return Math.min(d(p, r, s), d(q, r, s), d(r, p, q), d(s, p, q)) }
++// 穿过路口 B 的一段路线：A→B 进口（离路口中心 r+1）到 B→N 出口（r+4）
++function jPath(A, B, N, r) { const L1 = Math.hypot(B.x - A.x, B.z - A.z) || 1, L2 = Math.hypot(N.x - B.x, N.z - B.z) || 1; return [lanePos(A, B, clamp(1 - (r + 1) / L1, 0, 1)), lanePos(B, N, clamp((r + 4) / L2, 0, 1))] }
+ export class Traffic {
+   constructor(scene, n) { this.scene = scene; this.cars = []; for (let i = 0; i < n; i++)this.spawn() }
+-  spawn(near, forceType, forcePaint) { near = near || null; const CE = carEdges(); const ok = CE.filter(e => !near || Math.hypot(nodes[e.a].x - near.x, nodes[e.a].z - near.z) < 450); const e = pick(ok.length ? ok : CE); const fw = e.ow || rnd() < .5; const A = nodes[fw ? e.a : e.b], B = nodes[fw ? e.b : e.a];
++  spawn(near, forceType, forcePaint) { near = near || null; const CE = carEdges(); const ok = CE.filter(e => !near || Math.hypot(nodes[e.a].x - near.x, nodes[e.a].z - near.z) < 450); let e = pick(ok.length ? ok : CE), fw = e.ow || rnd() < .5, A = nodes[fw ? e.a : e.b], B = nodes[fw ? e.b : e.a];
+     const r = rnd(); const type = forceType || (r < .05 ? 'bus' : r < .13 ? 'taxi' : r < .21 ? 'van' : r < .29 ? 'ute' : r < .35 ? 'sport' : r < .45 ? 'suv' : r < .5 ? 'lux' : r < .52 ? 'super' : r < .55 ? 'ambulance' : pick(['hatch', 'sedan', 'sedan']));
+-    const v = new Vehicle(this.scene, type, forcePaint ?? pick(PAINTS), 0, 0); v.ai = { A, B, t: rnd() * .8, sp: 0, want: wantSp(e), stop: 0, honk: 0 }; { const [x, z, h] = lanePos(A, B, v.ai.t); v.x = x; v.z = z; v.h = h; v.y = A.y + (B.y - A.y) * v.ai.t; v.placeAt() } this.cars.push(v); return v }
++    const v = new Vehicle(this.scene, type, forcePaint ?? pick(PAINTS), 0, 0); let t0 = rnd() * .8; for (let k = 0; k < 8; k++) { const [x, z] = lanePos(A, B, t0); if (!this.cars.some(o => Math.abs(o.x - x) < 10 && Math.abs(o.z - z) < 10)) break; const L = SR.pick(ok.length ? ok : CE), f = L.ow || SR() < .5; A = nodes[f ? L.a : L.b]; B = nodes[f ? L.b : L.a]; t0 = SR() * .8 } // 不刷在别的车身上（v90）；重抽用自己的随机数，不打乱全局 rnd 序列（行人/世界照旧）
++    v.ai = { A, B, t: t0, sp: 0, want: wantSp(e), stop: 0, honk: 0 }; { const [x, z, h] = lanePos(A, B, v.ai.t); v.x = x; v.z = z; v.h = h; v.y = A.y + (B.y - A.y) * v.ai.t; v.placeAt() } this.cars.push(v); return v }
+   update(dt, time, player, others, peds) {
+     for (const v of this.cars) { const a = v.ai; if (v.knock > 0) { v.knock -= dt; v.x += v.vx * dt; v.z += v.vz * dt; v.vx *= Math.pow(.2, dt); v.vz *= Math.pow(.2, dt); v.collide(); v.place(); if (v.knock <= 0) this.resnap(v); continue }
+       const L = Math.hypot(a.B.x - a.A.x, a.B.z - a.A.z); let target = a.want;
+       // 红灯
+       const distEnd = (1 - a.t) * L; if (a.B.light && !lightGreen(a.B, a.A, time) && distEnd < a.B.W / 2 + 10 && distEnd > a.B.W / 2 + 1) target = 0;
+-      // 前车
+-      for (const o of this.cars) { if (o === v) continue; const dx = o.x - v.x, dz = o.z - v.z; const [fx, fz] = v.fwd; const ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx); if (ahead > 0 && ahead < 11 && side < 2.5) target = Math.min(target, (ahead - 6) * 1.5) }
++      // 路口让行（v90）：三岔以上的路口，车到停止线前先定好下一段路；和已经在路口里、或离停止线更近的车路线交叉/并到同一条出口时，停在线前等（等 8 s 还不行就慢慢开过去，免得死锁）
++      if (a.B.edges.length >= 3) { const r = a.B.W / 2, dv = distEnd - r; if (dv < 12 && dv > .5) { if (a.NB !== a.B) { a.N = nextOf(a); a.NB = a.B } if (a.jw > 8 || !this.mustYield(v, a, dv, L, time)) a.jw = 0; else { target = Math.min(target, Math.max(0, (dv - 1.5) * 1.2)); a.jw = (a.jw || 0) + dt } } else a.jw = 0 }
++      // 前车（停车距离按两车车长算，公交不会再被小车顶进车尾）
++      for (const o of this.cars) { if (o === v) continue; const dx = o.x - v.x, dz = o.z - v.z; const [fx, fz] = v.fwd; const ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx); const gap = (v.T.len + o.T.len) / 2 + 1.6; if (ahead > 0 && ahead < gap + 5 && side < 2.5) target = Math.min(target, (ahead - gap) * 1.5) }
+       if (player) { const dx = player.x - v.x, dz = player.z - v.z; const [fx, fz] = v.fwd; const ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx); if (ahead > 0 && ahead < 12 && side < 3) { target = Math.min(target, (ahead - 6) * 1.3); if (ahead < 9) a.honk += dt } }
+       // 让行人：车头前 3–22 m、离车身中线 1.7 m 以内正在走的行人 → 停在人前 ~4 m 等；等了 4 s 还挡着就慢慢挤过去（行人照旧会闪开），免得人沿着车道走时整条街卡死
+       if (peds && !(a.pi > 0)) { const [fx, fz] = v.fwd; let yp = 0; for (const p of peds) { if (p.st !== 'walk') continue; const dx = p.x - v.x, dz = p.z - v.z; if (dx > 22 || dx < -22 || dz > 22 || dz < -22) continue; const ah = dx * fx + dz * fz; if (ah < 2.5 || ah > 22) continue; if (Math.abs(dx * fz - dz * fx) > 1.7) continue; target = Math.min(target, Math.sqrt(Math.max(0, ah - 4.5) * 5)); yp = 1 } if (yp && a.sp < .6) { a.pw = (a.pw || 0) + dt; if (a.pw > 4) { a.pi = 3; a.pw = 0 } } else if (!yp) a.pw = 0; a.yp = yp } else if (a.pi > 0) { a.pi -= dt; a.yp = 0 }
+@@ -204,14 +212,24 @@ export class Traffic {
+       if (a.ov) { if (blk) a.ovT = 1.2; else if ((a.ovT -= dt) < 0) a.ov = 0; target = Math.min(target, 1.5 + (a.os || 0) * 6) } a.os = (a.os || 0) + clamp((a.ov ? 1 : 0) - (a.os || 0), -dt * .6, dt * .6); if (a.os < .001) a.os = 0;
+       if (a.honk > 1.4) { v.honked = 1; a.honk = -4 }
+       a.bk = target < a.sp - .4 || (a.sp < .5 && target <= 0) ? .5 : (a.bk || 0) - dt; if (v.mesh.userData.brake) v.mesh.userData.brake.visible = a.bk > 0; a.sp += clamp(Math.max(0, target) - a.sp, -14 * dt, 6 * dt); v.speed = a.sp; a.t += a.sp * dt / L;
+-      if (a.t >= 1) { let nb = a.B.out.map(i => nodes[i]).filter(n => n !== a.A); if (!nb.length) nb = a.B.out.map(i => nodes[i]); if (!nb.length) nb = [a.A]; const L1 = a.t - 1; const nx = nb.length > 1 ? pickTurn(a.A, a.B, nb) : nb[0]; a.A = a.B; a.B = nx; a.t = L1 * L / Math.max(1, Math.hypot(nx.x - a.A.x, nx.z - a.A.z)); a.want = wantSp(edgeOf(a.A.id, a.B.id)) }
++      if (a.t >= 1) { const L1 = a.t - 1; const nx = a.NB === a.B && a.N ? a.N : nextOf(a); a.N = a.NB = null; a.A = a.B; a.B = nx; a.t = L1 * L / Math.max(1, Math.hypot(nx.x - a.A.x, nx.z - a.A.z)); a.want = wantSp(edgeOf(a.A.id, a.B.id)) }
+       const [x, z, h] = a.os ? lanePos(a.A, a.B, a.t, laneOff(a.A, a.B) - a.os * passRoom(a)) : lanePos(a.A, a.B, a.t); const dh = ((h - v.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI; const turn = Math.abs(dh) > .1;
+       v.x += (x - v.x) * Math.min(1, dt * (turn ? 3 : 8)); v.z += (z - v.z) * Math.min(1, dt * (turn ? 3 : 8)); v.h += dh * Math.min(1, dt * 4); v.steer = clamp(dh, -.6, .6); v.y = a.A.y + (a.B.y - a.A.y) * clamp(a.t, 0, 1); v.placeAt();
+       const [fx, fz] = v.fwd; v.vx = fx * a.sp; v.vz = fz * a.sp;
+       if (player) { const dx = v.x - player.x, dz = v.z - player.z, d = Math.hypot(dx, dz); if (d > 680 || (d > 360 && (dx * Math.sin(player.h || 0) + dz * Math.cos(player.h || 0)) / d < -.3)) this.respawnNear(v, player) } }
+   }
+-  resnap(v) { let best = null, bd = 1e9; for (const e of edgesNear(v.x, v.z).concat(edgesNear(v.x + 24, v.z), edgesNear(v.x - 24, v.z), edgesNear(v.x, v.z + 24), edgesNear(v.x, v.z - 24))) { if (!e.car || e.oob) continue; const A = nodes[e.a], B = nodes[e.b]; for (const [P, Q] of (e.ow ? [[A, B]] : [[A, B], [B, A]])) { const L = Math.hypot(Q.x - P.x, Q.z - P.z); const t = clamp(((v.x - P.x) * (Q.x - P.x) + (v.z - P.z) * (Q.z - P.z)) / (L * L), 0, 1); const [x, z, h] = lanePos(P, Q, t); const d = (x - v.x) ** 2 + (z - v.z) ** 2 + Math.abs(((h - v.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * 30; if (d < bd) { bd = d; best = { A: P, B: Q, t } } } } if (best) Object.assign(v.ai, best, { sp: 0, ov: 0, os: 0, wt: 0 }); else this.respawnNear(v, v) }
+-  respawnNear(v, p) { const fx = Math.sin(p.h || 0), fz = Math.cos(p.h || 0); const cand = carEdges().filter(e => { const dx = nodes[e.a].x - p.x, dz = nodes[e.a].z - p.z, d = Math.hypot(dx, dz); return d < 470 && (d > 330 || (d > 120 && (dx * fx + dz * fz) / d < -.35)) }); if (!cand.length) return; const e = pick(cand); const fw = e.ow || rnd() < .5; v.ai.want = wantSp(e); v.ai.A = nodes[fw ? e.a : e.b]; v.ai.B = nodes[fw ? e.b : e.a]; v.ai.t = rnd() * .7; v.ai.sp = v.ai.want * .7; v.ai.ov = v.ai.os = v.ai.wt = 0; const [x, z, h] = lanePos(v.ai.A, v.ai.B, v.ai.t); v.x = x; v.z = z; v.h = h; v.y = v.ai.A.y + (v.ai.B.y - v.ai.A.y) * v.ai.t; v.placeAt() }
++  mustYield(v, a, dv, L, time) { const B = a.B, r = B.W / 2; const [p1, p2] = jPath(a.A, B, a.N, r);
++    for (const o of this.cars) { if (o === v || o.knock > 0) continue; const oa = o.ai; let q;
++      if (oa.B === B) { if (oa.A === a.A) continue; const Lo = Math.hypot(B.x - oa.A.x, B.z - oa.A.z) || 1, od = (1 - oa.t) * Lo - r; if (od > 12) continue;
++        if (od > .5) { if (B.light && !lightGreen(B, oa.A, time)) continue; if (od > dv || (od === dv && this.cars.indexOf(o) > this.cars.indexOf(v))) continue }
++        if (oa.NB === B && oa.N && oa.N === a.N) return true; q = oa.NB === B && oa.N ? jPath(oa.A, B, oa.N, r) : [lanePos(oa.A, B, clamp(1 - (r + 1) / Lo, 0, 1)), [B.x, B.z]] }
++      else if (oa.A === B) { const Lo = Math.hypot(oa.B.x - B.x, oa.B.z - B.z) || 1; if (oa.t * Lo > r + 5) continue; if (oa.B === a.N) return true; q = [[o.x, o.z], lanePos(B, oa.B, clamp((r + 4) / Lo, 0, 1))] }
++      else continue;
++      if (segD(p1, p2, q[0], q[1]) < 2.3) return true }
++    return false }
++  resnap(v) { let best = null, bd = 1e9; for (const e of edgesNear(v.x, v.z).concat(edgesNear(v.x + 24, v.z), edgesNear(v.x - 24, v.z), edgesNear(v.x, v.z + 24), edgesNear(v.x, v.z - 24))) { if (!e.car || e.oob) continue; const A = nodes[e.a], B = nodes[e.b]; for (const [P, Q] of (e.ow ? [[A, B]] : [[A, B], [B, A]])) { const L = Math.hypot(Q.x - P.x, Q.z - P.z); const t = clamp(((v.x - P.x) * (Q.x - P.x) + (v.z - P.z) * (Q.z - P.z)) / (L * L), 0, 1); const [x, z, h] = lanePos(P, Q, t); const d = (x - v.x) ** 2 + (z - v.z) ** 2 + Math.abs(((h - v.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * 30; if (d < bd) { bd = d; best = { A: P, B: Q, t } } } } if (best) Object.assign(v.ai, best, { sp: 0, ov: 0, os: 0, wt: 0, jw: 0, N: null, NB: null }); else this.respawnNear(v, v) }
++  respawnNear(v, p) { const fx = Math.sin(p.h || 0), fz = Math.cos(p.h || 0); const cand = carEdges().filter(e => { const dx = nodes[e.a].x - p.x, dz = nodes[e.a].z - p.z, d = Math.hypot(dx, dz); return d < 470 && (d > 330 || (d > 120 && (dx * fx + dz * fz) / d < -.35)) }); if (!cand.length) return; let e = pick(cand), fw = e.ow || rnd() < .5, A, B, t, x, z, h; for (let k = 0; k < 8; k++) { if (k) { e = SR.pick(cand); fw = e.ow || SR() < .5 } A = nodes[fw ? e.a : e.b]; B = nodes[fw ? e.b : e.a]; t = (k ? SR() : rnd()) * .7; [x, z, h] = lanePos(A, B, t); if (!this.cars.some(o => o !== v && Math.abs(o.x - x) < 10 && Math.abs(o.z - z) < 10)) break } // 不刷在别的车身上（v90）
++    v.ai.want = wantSp(e); v.ai.A = A; v.ai.B = B; v.ai.t = t; v.ai.sp = v.ai.want * .7; v.ai.ov = v.ai.os = v.ai.wt = v.ai.jw = 0; v.ai.N = v.ai.NB = null; v.x = x; v.z = z; v.h = h; v.y = v.ai.A.y + (v.ai.B.y - v.ai.A.y) * v.ai.t; v.placeAt() }
+ }
+ 
+ // ---------- 行人 ----------
+diff --git a/brisbane-src/tests/gates.sh b/brisbane-src/tests/gates.sh
+index 92e6e25..f83f131 100755
+--- a/brisbane-src/tests/gates.sh
++++ b/brisbane-src/tests/gates.sh
+@@ -6,7 +6,7 @@ mkdir -p /tmp/gates
+ (cd dist && python3 -m http.server 8766 >/dev/null 2>&1 &) ; sleep 1
+ export B3D=${B3D:-http://localhost:8766/index.html}
+ run(){ timeout 480 python3 "tests/$1.py" > "/tmp/gates/$1.txt" 2>&1; echo "$1 exit=$? :: $(grep -v 'agent-proxy\|accounts.google\|Allowed domains\|Use the Read' /tmp/gates/$1.txt | tail -n 2 | tr '\n' ' ' | cut -c1-220)"; }
+-for pair in "t14 t2" "t20 t22" "mob tui" "tauto treset" "tems tsteal" "tvib tbound" "tleak tpole" "tsearch ttreelod" "tped tsolid" "tdeliv ttaxi" "tshadow tjobui" "tpark tblock" "tdetail tmenu" "tyield thud" "tbg tpedjump" "tdynflash tevent" "tblob tslide" "tpauserot tprop" "tfarch ttoastbox"; do set -- $pair; run "$1" & { [ -n "$2" ] && run "$2"; }; wait; done
++for pair in "t14 t2" "t20 t22" "mob tui" "tauto treset" "tems tsteal" "tvib tbound" "tleak tpole" "tsearch ttreelod" "tped tsolid" "tdeliv ttaxi" "tshadow tjobui" "tpark tblock" "tdetail tmenu" "tyield thud" "tbg tpedjump" "tdynflash tevent" "tblob tslide" "tpauserot tprop" "tfarch ttoastbox" "tovl"; do set -- $pair; run "$1" & { [ -n "$2" ] && run "$2"; }; wait; done
+ 
+ node tests/tdynres.mjs | tail -n 1
+ node tests/tfogcull.mjs | tail -n 1
+diff --git a/brisbane-src/tests/tovl.py b/brisbane-src/tests/tovl.py
+new file mode 100644
+index 0000000..06aac57
+--- /dev/null
++++ b/brisbane-src/tests/tovl.py
+@@ -0,0 +1,37 @@
++# Traffic cars driving through each other (OBB overlap of every traffic pair, 0.9x car size), 8 spots x 30 samples x 0.5 s. v90.
++# Live v89: ~110 overlap events (mostly junction merges + spawns on top of another car). v90 (junction yield + spawn check): ~12-18.
++# Also checks traffic still flows (mean speed) and nothing waits forever. PASS: events < 50, mean speed > 8 m/s, no car still > 20 s.
++import asyncio,os,json
++from playwright.async_api import async_playwright
++CHECK="""(()=>{const G=__G,C=G.traffic.cars;const out=[];const H=(v)=>[v.T.w*.45,v.T.len*.45];
++ const ax=v=>[Math.sin(v.h),Math.cos(v.h)];
++ for(let i=0;i<C.length;i++)for(let j=i+1;j<C.length;j++){const a=C[i],b=C[j];if(!a.mesh.visible||!b.mesh.visible)continue;const dx=b.x-a.x,dz=b.z-a.z;if(dx*dx+dz*dz>144||Math.abs(a.y-b.y)>2)continue;
++  const A=[ax(a),[ax(a)[1],-ax(a)[0]]],B=[ax(b),[ax(b)[1],-ax(b)[0]]],ha=H(a),hb=H(b);let sep=false;
++  for(const n of [A[0],A[1],B[0],B[1]]){const pa=ha[1]*Math.abs(A[0][0]*n[0]+A[0][1]*n[1])+ha[0]*Math.abs(A[1][0]*n[0]+A[1][1]*n[1]);const pb=hb[1]*Math.abs(B[0][0]*n[0]+B[0][1]*n[1])+hb[0]*Math.abs(B[1][0]*n[0]+B[1][1]*n[1]);if(Math.abs(dx*n[0]+dz*n[1])>pa+pb){sep=true;break}}
++  if(!sep){const cos=A[0][0]*B[0][0]+A[0][1]*B[0][1];const fa=ax(a);const ah=(dx*fa[0]+dz*fa[1]);out.push([a.type+'/'+b.type,+ah.toFixed(1),(a.__j||0)+'/'+(b.__j||0),i,j,a.x|0,a.z|0,+cos.toFixed(2),a.ai.B.id===b.ai.B.id?'sameB':'',a.ai.B.light?'L':'', +a.ai.sp.toFixed(1),+b.ai.sp.toFixed(1), (a.ai.B.out||[]).length])}}
++ for(const v of C){v.__s=v.ai.sp<.3?(v.__s||0)+1:0;window.__mx=Math.max(window.__mx||0,v.__s);window.__ssum=(window.__ssum||0)+v.ai.sp;window.__sn=(window.__sn||0)+1;if(v.__s==24)window.__stk=(window.__stk||0)+1;const q=v.__p;v.__j=q&&Math.hypot(q[0]-v.x,q[1]-v.z)>30?(v.__j||0)+1:(v.__j||0);v.__p=[v.x,v.z]}return out})()"""
++async def main():
++  async with async_playwright() as p:
++    b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
++    pg=await b.new_page(viewport={'width':640,'height':300})
++    errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
++    await pg.goto(os.environ.get('B3D','file://'+os.path.abspath('dist/index.html')));await pg.wait_for_timeout(14000)
++    await pg.evaluate("document.getElementById('helpX').click()")
++    spots=[(-27.4698,153.0251),(-27.4640,153.0350),(-27.4770,153.0200),(-27.4580,153.0345),(-27.4850,153.0370),(-27.4700,153.0050),(-27.4660,153.0280),(-27.4740,153.0300)]
++    pairs={};samples=0;evs=[]
++    for la,lo in spots:
++      await pg.evaluate(f"(()=>{{const c=__G.P.car;const p=__G.W.LL({la},{lo});const n=__G.W.nearestNode(p.x,p.z);c.x=n.x;c.z=n.z;c.y=n.y;c.vx=c.vz=0;c.speed=0;for(const v of __G.traffic.cars)v.__s=0}})()")
++      for k in range(30):
++        await pg.wait_for_timeout(500);samples+=1
++        r=await pg.evaluate(CHECK)
++        for x in r:
++          key=(x[0],x[1]);pairs[key]=pairs.get(key,0)+1;evs.append(x)
++    print('samples',samples,'overlap events',len(evs),'distinct pairs',len(pairs),'cars',await pg.evaluate("__G.traffic.cars.length"))
++    from collections import Counter
++    print('cos buckets',Counter(round(e[7]) for e in evs))
++    print('sameB',sum(1 for e in evs if e[8]),'atLight',sum(1 for e in evs if e[9]))
++    for e in evs[:8]:print(e)
++    print('mean sp',await pg.evaluate('(window.__ssum/window.__sn).toFixed(2)'),'stuck>=12s',await pg.evaluate('window.__stk||0'),'max still samples',await pg.evaluate('window.__mx'));ms=float(await pg.evaluate('(window.__ssum/window.__sn)'));mx=await pg.evaluate('window.__mx')
++    ok=len(evs)<50 and ms>8 and mx<40 and not errs
++    print('ERR',errs[:3]);print('RESULT','PASS' if ok else 'FAIL');await b.close()
++asyncio.run(main())
