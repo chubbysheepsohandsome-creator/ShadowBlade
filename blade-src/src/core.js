@@ -6,9 +6,16 @@ const F=ASSETS.frames;const IMG={};
 const loadImg=src=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
 const wpick=o=>{let t=0;for(const k in o)t+=o[k];let r=Math.random()*t;for(const k in o){r-=o[k];if(r<=0)return k}return Object.keys(o)[0]};
 VARS.villager={body:[150,120,90],band:[90,140,200]};
-const SAVE0={soul:0,ch:1,stars:{},diff:0,cleared:{},weapons:{katana:0},weapon:'katana',tools:{shuriken:1},toolsEq:['shuriken'],charms:{},charmEq:[],perm:{},ach:{},stats:{parry:0,mikiri:0,stomp:0,exec:0,kills:0,maxCombo:0,awaken:0,awakenAll:0,awakenSet:[]},codex:{},endless:0,rush:0,daily:{},set:{snd:1,vib:1,fx:1,nums:1,btn:1},seen:{}};
+const SAVE0={soul:0,ch:1,stars:{},diff:0,cleared:{},weapons:{katana:0},weapon:'katana',tools:{shuriken:1},toolsEq:['shuriken'],charms:{},charmEq:[],perm:{},ach:{},stats:{parry:0,mikiri:0,stomp:0,exec:0,kills:0,maxCombo:0,awaken:0,awakenAll:0,awakenSet:[]},codex:{},endless:0,rush:0,daily:{},set:{snd:1,vib:1,fx:1,nums:1,btn:1},seen:{},sm:{}};
 let SV=Object.assign(JSON.parse(JSON.stringify(SAVE0)),store.get('save',{}));for(const k of['stats','set','perm'])SV[k]=Object.assign({},SAVE0[k],SV[k]||{});
 const saveSV=()=>store.set('save',SV);
+if(!SV.sm||typeof SV.sm!=='object')SV.sm={};
+/* ============ 流派修为：用哪条刀道打，哪条刀道就涨修为；四境各有一份常驻好处（下一局起生效） ============ */
+const SMR=[{n:'入门',x:0},{n:'小成',x:120},{n:'大成',x:400},{n:'宗师',x:1000}];
+function smXP(k){return Math.max(0,+((SV.sm||{})[k])||0)}
+function smRank(k){const v=smXP(k);let r=0;for(let i=0;i<SMR.length;i++)if(v>=SMR[i].x)r=i;return r}
+function smFirst(k){return SKILLS.find(s=>s.path===k)}
+function smGift(k,r){if(r===1)return'灵符上限 +1';if(r===2){const f=smFirst(k);return'开局自带「'+(f?f.name:'首卷')+'」'}if(r===3)return'集齐三卷即觉醒';return''}
 /* ============ 精灵着色 ============ */
 const vcache={};
 function frameCv(name,variant){const key=name+'|'+variant;let c=vcache[key];if(c)return c;const f=F[name];c=document.createElement('canvas');c.width=f[2];c.height=f[3];const x=c.getContext('2d');x.drawImage(IMG.atlas,f[0],f[1],f[2],f[3],0,0,f[2],f[3]);
@@ -103,13 +110,14 @@ class Game{
 
  /* ---------- 局开始 ---------- */
  startRun(mode,opt={}){this.mode=mode;this.opt=opt;this.diff=DIFFS[mode==='story'?SV.diff:mode==='daily'?1:Math.min(SV.diff,1)];
-  this.rc={};this.shuraT=0;this.school=SCHOOL[SV.school]?SV.school:null;this.score=0;this.parries=0;this.counters=0;this.maxCombo=0;this.level=1;this.xp=0;this.xpNext=80;this.skills=new Set();this.pc={PARRY:0,GALE:0,SHURA:0,LIGHTNING:0};this.awaken=null;this.soulRun=0;this.runKills=0;
+  this.rc={};this.shuraT=0;this.school=SCHOOL[SV.school]?SV.school:null;this.score=0;this.parries=0;this.counters=0;this.maxCombo=0;this.level=1;this.xp=0;this.xpNext=80;this.skills=new Set();this.pc={PARRY:0,GALE:0,SHURA:0,LIGHTNING:0};this.awaken=null;this.soulRun=0;this.runKills=0;this.smRun=0;this.smShown=0;this.smRS=null;this.smR0=this.school?smRank(this.school):0;this.awkN=4;
   this.newPlayer();const p=this.p,pm=SV.perm,CH=this.CH=new Set(SV.charmEq);
   const wid=opt.weapon||SV.weapon;this.W_=Object.assign({},WEAPONS.find(w=>w.id===wid)||WEAPONS[0]);this.wlvl=SV.weapons[wid]||0;
   p.maxHp=5+(pm.hp||0)+(CH.has('kongo')?2:0);p.hp=p.maxHp;p.maxPost=100*(1+.2*(pm.post||0));p.maxEm=5+(pm.emb||0);p.em=p.maxEm;p.maxGourd=3+(pm.gourd||0);p.gourd=p.maxGourd;
   this.tools=(opt.tools||SV.toolsEq).filter(t=>TOOLS.find(x=>x.id===t));if(!this.tools.length)this.tools=['shuriken'];this.ti=0;
   this.dmgMul=this.W_.dmg*(1+.12*this.wlvl)*(1+.1*(pm.dmg||0))*(CH.has('onimask')?1.25:1)*(opt.mod==='blade'?.5:1);this.eyeMul=(1+.12*(pm.eye||0))*(CH.has('mirror')?1.35:1);this.xpMul=1+.2*(pm.wis||0);
   if(opt.mod==='tools'){p.maxEm=99;p.em=99}
+  if(this.school){const r=this.smR0;if(r>=1&&opt.mod!=='tools'){p.maxEm++;p.em=p.maxEm}if(r>=2){const f=smFirst(this.school);if(f&&!this.skills.has(f.id)){this.skills.add(f.id);this.pc[f.path]++;if(f.id==='shura_1')p.fire=true}}if(r>=3)this.awkN=3}
   if(this.school==='PARRY')this.eyeMul*=1.25;if(this.school==='SHURA')this.dmgMul*=1.1;
   {const tier=Math.min(2,Math.floor((this.mode==='story'?(opt.ch??0):this.mode==='world'?2:1)/2));const pool=BOUNTIES.slice().sort(()=>Math.random()-.5).slice(0,3);this.bounties=pool.map(b=>({b,goal:b.g[tier],done:false}))}
   this.stageCfg=null;this.ci=opt.ch??0;this.si=0;this.wave=1;this.rushI=0;this.lock=null;this.camX=0;if(mode==='world')worldBegin(this);else this.startStage();
@@ -127,7 +135,7 @@ class Game{
   if(this.mode==='story'&&!this.opt.noTalk){const k='ch'+this.ci+'_'+this.si;if(STORY[k]){this.state='TALK';$('ctl').classList.add('hide');talk(STORY[k],()=>{this.state='PLAY';$('ctl').classList.remove('hide');this.p.inv=1})}}}
  spawnBoss(key,hpMul,side){const b=BOSSES[key];const e=this.spawn('BOSS',{bk:key,hpMul,side});e.name=b.n;if(!this.boss){this.boss=e;$('bossName').textContent=b.n;$('boss').classList.remove('hide')}this.stamp(b.n.split('·')[1]||b.n,this.cx(),LH*.42,'#e11d48',52);AU.danger();this.shake=14;this.see('B_'+key);return e}
  see(k){if(!SV.codex[k])SV.codex[k]={seen:1,k:0}}
- pause(){if(this.state!=='PLAY')return;this.state='PAUSE';$('pause').classList.remove('hide');$('pauseBuild').textContent=this.awaken?'★ '+PATHS[this.awaken].ult:Object.entries(this.pc).filter(e=>e[1]).map(([k,v])=>PATHS[k].name+' '+v+'/4').join('  ')||'尚未参悟秘卷';{const pb=this.en.filter(e=>e.boss&&!e.clone&&e.hp>0&&BOSSES[e.bk]).sort((a,b)=>Math.abs(a.x-this.p.x)-Math.abs(b.x-this.p.x))[0],bd=$('pDoss');if(bd){const nb=!pb&&this.mode==='world'&&this.en.filter(e=>e.named&&NAMEDK[e.named]&&e.hp>0&&!e.dead&&(e.aggro||e.met)&&Math.abs(e.x-this.p.x)<this.W).sort((a,b)=>Math.abs(a.x-this.p.x)-Math.abs(b.x-this.p.x))[0];bd.classList.toggle('hide',!pb&&!nb);if(pb){bd.innerHTML=`首领卷 · ${BOSSES[pb.bk].n.split('·').pop()}`;bd.onclick=()=>showDossier(pb.bk,pb.phase2?2:1)}else if(nb){bd.innerHTML=`首领卷 · ${nb.name.split('·').pop()}`;bd.onclick=()=>showDossier('N_'+nb.named,0)}}}$('pauseIcons').innerHTML=[...this.skills].map(id=>{const s=SKILLS.find(x=>x.id==id);return s?`<span style="color:${PATHS[s.path].color}">${icon(s.icon)}</span>`:''}).join('')}
+ pause(){if(this.state!=='PLAY')return;this.state='PAUSE';$('pause').classList.remove('hide');$('pauseBuild').textContent=this.awaken?'★ '+PATHS[this.awaken].ult:Object.entries(this.pc).filter(e=>e[1]).map(([k,v])=>PATHS[k].name+' '+v+'/'+(k===this.school?this.awkN||4:4)).join('  ')||'尚未参悟秘卷';{const pb=this.en.filter(e=>e.boss&&!e.clone&&e.hp>0&&BOSSES[e.bk]).sort((a,b)=>Math.abs(a.x-this.p.x)-Math.abs(b.x-this.p.x))[0],bd=$('pDoss');if(bd){const nb=!pb&&this.mode==='world'&&this.en.filter(e=>e.named&&NAMEDK[e.named]&&e.hp>0&&!e.dead&&(e.aggro||e.met)&&Math.abs(e.x-this.p.x)<this.W).sort((a,b)=>Math.abs(a.x-this.p.x)-Math.abs(b.x-this.p.x))[0];bd.classList.toggle('hide',!pb&&!nb);if(pb){bd.innerHTML=`首领卷 · ${BOSSES[pb.bk].n.split('·').pop()}`;bd.onclick=()=>showDossier(pb.bk,pb.phase2?2:1)}else if(nb){bd.innerHTML=`首领卷 · ${nb.name.split('·').pop()}`;bd.onclick=()=>showDossier('N_'+nb.named,0)}}}$('pauseIcons').innerHTML=[...this.skills].map(id=>{const s=SKILLS.find(x=>x.id==id);return s?`<span style="color:${PATHS[s.path].color}">${icon(s.icon)}</span>`:''}).join('')}
  resume(){closeDossier();if(this.state==='PAUSE'){this.state='PLAY';$('pause').classList.add('hide')}}
  banner(t){this.stamps.push({t,x:this.cx(),y:LH*.36,life:2,max:2,size:30,c:'#f5d38a',banner:true})}
 
@@ -177,7 +185,7 @@ class Game{
   if(!any)AU.play('swing3',.4,1.3)}
  reflect(pr){pr.own='p';pr.vx=-pr.vx*1.6;pr.vy=0;pr.ref=true;this.parryFx(pr.x,pr.y,'弾',1)}
  parry(e){if(e.parried)return;e.parried=true;const last=!e.seq||e.si>=e.seq.length-1;if(last){e.st='STUN';e.stT=.55}else{e.st='STRIKE';e.stT=.12}e.vx=-e.face*(e.boss?120:240);let pd=(e.boss?30:55)*(e.step&&e.step.post||1);if(this.skills.has('parry_1'))pd*=1.45;this.posture(e,pd);
-  const cx=(this.p.x+e.x)/2,cy=GY-58;this.parryFx(cx,cy,e.broken?'崩':'弾',e.boss?1.3:1);SV.stats.parry++;
+  const cx=(this.p.x+e.x)/2,cy=GY-58;this.parryFx(cx,cy,e.broken?'崩':'弾',e.boss?1.3:1);SV.stats.parry++;this.smAdd(1);
   if(this.skills.has('parry_2')){this.ring(this.p.x,GY-50,'#fbbf24',190,6);for(const o of this.en)if(o!==e&&Math.abs(o.x-this.p.x)<190)this.posture(o,35)}
   this.p.parryStreak++;if(this.skills.has('parry_3')&&this.p.parryStreak%3===0)this.wave_(this.p.face,'#fbbf24',1.5);
   if(this.awaken==='PARRY'){this.wave_(this.p.face,'#fbbf24',1.8);if(this.parries%4===0&&this.p.hp<this.p.maxHp)this.p.hp++}
@@ -230,7 +238,7 @@ class Game{
   if(this.skills.has('light_2')||this.awaken==='LIGHTNING'){const t=this.nearest();if(t)this.bolt(t.x)}if(this.awaken==='SHURA'||this.skills.has('shura_1'))this.fireRing(p.x+p.face*60);this.hud()}
  schoolArt(){const p=this.p,sc=this.school,col=PATHS[sc].color;if(p.em<=0){this.text(p.x,p.y-120,'灵符不足（处决可补充）','#94a3b8',.9);return}
   if(sc==='SHURA'&&p.hp<=1){this.text(p.x,p.y-120,'血不足以献祭','#fca5a5',.9);return}
-  p.em--;this.rc.art=(this.rc.art||0)+1;const n=this.nearest(400);if(IN.ax)p.face=Math.sign(IN.ax);else if(n)p.face=n.x>=p.x?1:-1;
+  p.em--;this.rc.art=(this.rc.art||0)+1;this.smAdd(1);const n=this.nearest(400);if(IN.ax)p.face=Math.sign(IN.ax);else if(n)p.face=n.x>=p.x?1:-1;
   this.stamp(SCHOOL[sc].art,p.x,p.y-140,col,30);
   if(sc==='PARRY'){p.st='DEFLECT';p.stD=p.stT=1.1;p.defW=1.1;p.stance=1.1;p.inv=Math.max(p.inv,.2);AU.play('draw',.8,.85,0,.3);this.ring(p.x,p.y-50,col,90,4);for(const pr of this.proj)if(pr.own==='e'&&pr.parry&&Math.abs(pr.x-p.x)<260)this.reflect(pr)}
   else if(sc==='GALE'){this.galeSlash(260,1.6)}
@@ -267,7 +275,7 @@ class Game{
  fireRing(x){AU.boom();this.ring(x,GY-30,'#fb923c',150,8);for(let i=0;i<30;i++)this.parts.push({x:x+rand(-40,40),y:GY-rand(0,40),vx:rand(-200,200),vy:rand(-300,-50),l:rand(.4,.8),ml:.8,c:pick(['#fb923c','#f97316','#fde047','#ef4444']),s:rand(3,7),g:-80,add:1});for(const e of this.en.slice())if(Math.abs(e.x-x)<150){if(e.clone){this.poof(e);continue}e.hp-=1.5;e.burn=3;this.posture(e,25);if(e.hp<=0)this.kill(e,false)}}
  hazard(x,type,delay,track){this.hz.push({x,type,delay,track,w:type==='breath'?170:type==='ice'?60:type==='bolt'?70:80,life:type==='breath'?1.2:.5,erupt:false,tick:0})}
  execute(e){const p=this.p;const sx=p.x,dir=e.x>=p.x?1:-1,dx=clamp(e.x+dir*80,this.L()+40,this.R()-40);for(let i=0;i<7;i++){const t=i/7;this.after.push({x:sx+(dx-sx)*t,y:GY,f:'_12',face:dir,a:.7*(1-t),c:'#e11d48'})}
-  p.x=dx;p.y=GY;p.face=-dir;p.st='EXECUTE';p.stD=p.stT=.55;p.inv=.8;p.hp=Math.min(p.maxHp,p.hp+(this.CH.has('blood')?2:1));p.post=0;p.em=Math.min(p.maxEm,p.em+(this.skills.has('gale_4')?2:1));SV.stats.exec++;
+  p.x=dx;p.y=GY;p.face=-dir;p.st='EXECUTE';p.stD=p.stT=.55;p.inv=.8;p.hp=Math.min(p.maxHp,p.hp+(this.CH.has('blood')?2:1));p.post=0;p.em=Math.min(p.maxEm,p.em+(this.skills.has('gale_4')?2:1));SV.stats.exec++;this.smAdd(1);
   AU.exec();vib([50,30,90]);this.hitstop=.16;this.slowmo(.6,.2);this.flash=.35;this.flashC='#e11d48';this.shake=16;this.kx+=dir*9;this.rc.exec=(this.rc.exec||0)+1;if(e.elite)this.rc.elite=(this.rc.elite||0)+1;this.cuts.push({x:e.x,y:GY-e.h*.6,a:-.4,L:e.h*.8,l:.3,ml:.3,c:'#e11d48'});this.punch(e.x,GY-50,1.14);this.cine=.55;
   this.stamp(e.boss?'絶命斬':'斬',e.x,GY-150,'#e11d48',e.boss?64:78);for(let k=0;k<3;k++)this.bloodFx(e.x,GY-e.h*.6,dir,1.6,true);this.decal(e.x,2.2);
   if(this.awaken==='SHURA'){this.ring(e.x,GY-45,'#f43f5e',this.W*.7,10);AU.boom();for(const o of this.en.slice())if(o!==e){o.hp-=4;o.burn=4;if(o.hp<=0)this.kill(o,false)}}
@@ -278,7 +286,7 @@ class Game{
   if(e.boss&&e.lives>1&&!silent){e.lives--;e.broken=false;e.post=0;e.st='STUN';e.stT=1.4;e.hp=e.maxHp;e.vx=-e.face*200;const BB=BOSSES[e.bk];const ph=(e.maxLives||2)-e.lives+1;e.phase=ph;if(BB&&BB.p2&&!e.phase2){e.phase2=true;e.moves=BB.p2;e.wd*=.88;e.sp*=1.12;if(e.bk==='saint')this.wd=Object.assign({},this.wd,{moon:'red'});if(window.bossP2Talk)bossP2Talk(e.bk)}
    else if(ph>=3&&!e.phase3){e.phase3=true;if(!MOVES[e.bk+'_chain']){const p2k=Object.keys(BB&&BB.p2||{});const A=MOVES[p2k[0]]||MOVES.combo3,Bm=MOVES[p2k[1]]||MOVES.thrust;MOVES[e.bk+'_chain']=A.concat(Bm.map(st=>Object.assign({},st,{wd:(st.wd||1)*.75})),[{k:'THRUST',wd:.5,dmg:2}]);if(MN[e.bk])MN[e.bk][e.bk+'_chain']='终式·修罗连环'}const pm=BB&&BB.p2||e.moves;e.moves=Object.assign({},Array.isArray(pm)?Object.fromEntries(pm.map(m=>[m,1])):pm,{[e.bk+'_chain']:3});e.wd*=.86;e.sp*=1.15;e.maxPost*=1.12;e.stT=1.8;this.text(e.x,GY-e.h-60,'——怒——','#ff3b3b',1.6);for(let i=0;i<3;i++)this.ring(e.x,GY-e.h*.5,'#ef4444',160+i*60,6)}
    this.stamp(e.lives<=1?'终之型':ph>=3?'三之型':'二之型',this.cx(),LH*.4,'#e11d48',56);AU.danger();this.flash=.3;this.flashC='#e11d48';this.score+=1500;this.hud();return}
-this.en.splice(i,1);if(e.clone)return;this.killed++;this.runKills++;this.rc.kills=(this.rc.kills||0)+1;if(this.shuraT>0&&Math.random()<.5&&this.p.hp<this.p.maxHp){this.p.hp++;this.text(this.p.x,this.p.y-120,'+1 血祭','#f43f5e',1)}if(this.mode==='world')worldKill(this,e);AU.chain=0;this.corpses.push({x:e.x,face:e.face,v:e.v,sc:e.sc,t:0,exec,vx:-e.face*(exec?60:140)});
+this.en.splice(i,1);if(e.clone)return;if(!silent)this.smAdd(e.boss?10:e.named?6:e.elite?3:1);this.killed++;this.runKills++;this.rc.kills=(this.rc.kills||0)+1;if(this.shuraT>0&&Math.random()<.5&&this.p.hp<this.p.maxHp){this.p.hp++;this.text(this.p.x,this.p.y-120,'+1 血祭','#f43f5e',1)}if(this.mode==='world')worldKill(this,e);AU.chain=0;this.corpses.push({x:e.x,face:e.face,v:e.v,sc:e.sc,t:0,exec,vx:-e.face*(exec?60:140)});
   SV.stats.kills++;const ck=e.boss?'B_'+e.bk:e.type;SV.codex[ck]=SV.codex[ck]||{seen:1,k:0};SV.codex[ck].k++;
   if(silent)return;
   this.soul(e.x,GY-50,(e.boss?160:exec?48:32)*(e.elite?1.6:1));this.soulRun+=Math.round((e.boss?150:exec?14:9)*(e.elite?2:1)*this.diff.soul);if(!exec){this.bloodFx(e.x,GY-e.h*.5,-e.face,1.1);this.decal(e.x,1.2)}
@@ -302,16 +310,18 @@ this.en.splice(i,1);if(e.clone)return;this.killed++;this.runKills++;this.rc.kill
  pathCol(){return this.awaken?PATHS[this.awaken].color:this.school?PATHS[this.school].color:'#e9f5ff'}
 
  /* ---------- 经验与升级 ---------- */
+ smAdd(n){const k=this.school;if(!k||!(n>0)||this.mode==='hub')return;const r0=smRank(k);SV.sm[k]=smXP(k)+n;this.smRun=(this.smRun||0)+n;const r1=smRank(k);
+  if(r1>r0){saveSV();AU.awaken();const c=PATHS[k].color;this.text(this.p.x,this.p.y-150,'修为 · '+SMR[r1].n,c,1.4);if(typeof toast==='function')toast(`<b style="color:${c}">${PATHS[k].name} · 修为「${SMR[r1].n}」</b> · ${smGift(k,r1)}（下一局起）`)}}
  soul(x,y,xp){const n=Math.min(8,Math.max(3,Math.floor(xp/12)));for(let i=0;i<n;i++){const a=-Math.PI/2+rand(-.9,.9),s=rand(140,340);this.orbs.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,xp:xp/n*this.xpMul,age:0})}}
  gain(x){this.xp+=x;if(this.xp>=this.xpNext&&this.state==='PLAY'){this.xp-=this.xpNext;this.level++;this.xpNext=Math.floor(this.xpNext*1.27);this.levelUp()}this.hud()}
  levelUp(){const pool=SKILLS.filter(s=>!this.skills.has(s.id)).sort(()=>Math.random()-.5);let ch=pool.slice(0,3);if(this.school){const mine=pool.filter(s=>s.path===this.school),oth=pool.filter(s=>s.path!==this.school);ch=mine.slice(0,2).concat(oth).slice(0,3)}let k=0;while(ch.length<3)ch.push(EXTRA[k++%3]);
-  this.state='LVL';const box=$('cards');box.innerHTML='';
-  ch.forEach(s=>{const P=s.path?PATHS[s.path]:{color:'#94e2b8',name:'补给',ult:''};const tier=s.path?this.pc[s.path]:0;const will=s.path&&tier+1===4&&!this.awaken;const c=document.createElement('button');c.className='card';c.style.setProperty('--c',P.color);
-   c.innerHTML=`<div class="top"><div class="big">${icon(s.icon)}</div><div><h3 class="serif">${s.name}</h3><div class="path">${s.path?icon(P.icon,'font-size:13px'):''}${P.name}${s.path?' '+(tier+1)+'/4':''}</div>${s.path?`<div class="pips">${[0,1,2,3].map(i=>`<i class="${i<=tier?'on':''}"></i>`).join('')}</div>`:''}</div></div><p>${s.desc}</p>${will?`<div class="ult">★ 选择即觉醒【${P.ult}】：${P.desc}</div>`:s.path?`<div style="font-size:10px;color:#888">终极奥义：${P.ult}</div>`:''}`;
+  this.state='LVL';const box=$('cards');box.innerHTML='';{const hn=document.querySelector('#lvl .hint');if(hn)hn.textContent=this.school&&(this.awkN||4)<4?'宗师修为：本流派集齐 '+this.awkN+' 卷即觉醒（他流派仍需 4 卷）':'同一流派集齐 4 卷，觉醒终极奥义'}
+  ch.forEach(s=>{const P=s.path?PATHS[s.path]:{color:'#94e2b8',name:'补给',ult:''};const tier=s.path?this.pc[s.path]:0;const AN=s.path===this.school?this.awkN||4:4,will=s.path&&tier+1===AN&&!this.awaken;const c=document.createElement('button');c.className='card';c.style.setProperty('--c',P.color);
+   c.innerHTML=`<div class="top"><div class="big">${icon(s.icon)}</div><div><h3 class="serif">${s.name}</h3><div class="path">${s.path?icon(P.icon,'font-size:13px'):''}${P.name}${s.path?' '+(tier+1)+'/'+AN:''}</div>${s.path?`<div class="pips">${[...Array(AN).keys()].map(i=>`<i class="${i<=tier?'on':''}"></i>`).join('')}</div>`:''}</div></div><p>${s.desc}</p>${will?`<div class="ult">★ 选择即觉醒【${P.ult}】：${P.desc}</div>`:s.path?`<div style="font-size:10px;color:#888">终极奥义：${P.ult}</div>`:''}`;
    c.onclick=()=>this.pickSkill(s);box.appendChild(c)});$('lvl').classList.remove('hide');AU.awaken()}
  pickSkill(s){const p=this.p;if(s.id==='heal'){p.hp=p.maxHp;p.gourd++}else if(s.id==='emb')p.em=p.maxEm;else if(s.id==='soul')this.soulRun+=120;else{this.skills.add(s.id);this.pc[s.path]++;
   if(s.id==='parry_3')p.maxPost+=40;if(s.id==='gale_4'){p.maxEm+=3;p.em=p.maxEm}if(s.id==='shura_1')p.fire=true;if(s.id==='shura_3'){p.maxHp++;p.hp++}if(s.id==='light_4')p.shield=true;
-  if(this.pc[s.path]>=4&&!this.awaken){this.awaken=s.path;SV.stats.awaken++;if(!SV.stats.awakenSet.includes(s.path)){SV.stats.awakenSet.push(s.path);SV.stats.awakenAll=SV.stats.awakenSet.length}const c=PATHS[s.path].color;AU.awaken();this.flash=.4;this.flashC=c;this.shake=12;this.ring(p.x,p.y-50,c,this.W*.6,10);this.ring(p.x,p.y-50,'#fff',200,4);this.stamp('覚醒',this.cx(),LH*.4,c,70);this.text(this.cx(),LH*.55,PATHS[s.path].ult,c,1.6)}}
+  if(this.pc[s.path]>=(s.path===this.school?this.awkN||4:4)&&!this.awaken){this.awaken=s.path;SV.stats.awaken++;if(!SV.stats.awakenSet.includes(s.path)){SV.stats.awakenSet.push(s.path);SV.stats.awakenAll=SV.stats.awakenSet.length}const c=PATHS[s.path].color;AU.awaken();this.flash=.4;this.flashC=c;this.shake=12;this.ring(p.x,p.y-50,c,this.W*.6,10);this.ring(p.x,p.y-50,'#fff',200,4);this.stamp('覚醒',this.cx(),LH*.4,c,70);this.text(this.cx(),LH*.55,PATHS[s.path].ult,c,1.6)}}
   $('lvl').classList.add('hide');this.state='PLAY';AU.parry(3);this.hud()}
 
  /* ---------- 敌人 ---------- */
