@@ -13,6 +13,8 @@
 //                                                                  cladding, roof rails, silver skid plates, 6-spoke 18" wheels)
 //        node tools/build_sedan.mjs assets/car_ute.glb ute       (own 5.3 m dual-cab 4x4 ute: tall blunt nose, 4-door cab, open tray
 //                                                                  with dark liner + wheel tubs, sports bar, step bumper, side steps)
+//        node tools/build_sedan.mjs assets/car_sport.glb sport   (own 4.5 m 2-door GT coupe: long bonnet, low fastback roof, wide rear
+//                                                                  haunches, ducktail lip, light bar, diffuser + quad exhausts, 7-spoke wheels)
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune, dedup, meshopt, quantize } from '@gltf-transform/functions';
@@ -22,8 +24,8 @@ await MeshoptEncoder.ready;
 const out = process.argv[2] || 'assets/car_sedan.glb', VAR = process.argv[3] || 'sedan';
 
 // ---------- dimensions (metres, +Z = front, +X = left) ----------
-const HATCH = VAR === 'hatch', SUV = VAR === 'suv', UTE = VAR === 'ute';
-const [ZF, ZR, WF, WR, HUB, TR, RA, TRACK] = UTE ? [2.62, -2.68, 1.62, -1.6, .4, .4, .48, .82] : SUV ? [2.4, -2.4, 1.45, -1.4, .37, .37, .45, .83] : HATCH ? [2.03, -2.03, 1.27, -1.25, .315, .315, .395, .755] : [2.3, -2.3, 1.40, -1.36, .33, .33, .415, .775];
+const HATCH = VAR === 'hatch', SUV = VAR === 'suv', UTE = VAR === 'ute', SPORT = VAR === 'sport';
+const [ZF, ZR, WF, WR, HUB, TR, RA, TRACK] = SPORT ? [2.25, -2.25, 1.4, -1.24, .345, .345, .425, .8] : UTE ? [2.62, -2.68, 1.62, -1.6, .4, .4, .48, .82] : SUV ? [2.4, -2.4, 1.45, -1.4, .37, .37, .45, .83] : HATCH ? [2.03, -2.03, 1.27, -1.25, .315, .315, .395, .755] : [2.3, -2.3, 1.40, -1.36, .33, .33, .415, .775];
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
 const CB = -.62, TG = ZR + .07, FL = .82; // ute: cab back wall, tailgate inner face, tray floor height
 const inTray = z => UTE && z > TG + .005 && z < CB - .005;
@@ -35,12 +37,12 @@ function spline(knots) { // Catmull-Rom (non-uniform) through ascending [x,y] kn
     let i = 0; while (x > K[i + 1][0]) i++; const h = K[i + 1][0] - K[i][0], t = (x - K[i][0]) / h, t2 = t * t, t3 = t2 * t;
     return (2 * t3 - 3 * t2 + 1) * K[i][1] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * K[i + 1][1] + (t3 - t2) * h * m[i + 1] };
 }
-const top = UTE ? spline([[2.62, 1.02], [2.56, 1.07], [2.45, 1.1], [2.0, 1.13], [1.4, 1.15], [1.0, 1.16], [.3, 1.17], [-.6, 1.17], [-2.6, 1.17], [-2.68, 1.14]]) : SUV ? spline([[2.4, .84], [2.32, .92], [2.15, .975], [1.6, 1.02], [1.06, 1.065], [.3, 1.085], [-.6, 1.1], [-1.5, 1.115], [-2.1, 1.125], [-2.3, 1.1], [-2.4, 1.02]]) : HATCH ? spline([[2.03, .74], [1.95, .79], [1.75, .835], [1.35, .875], [.95, .925], [.3, .955], [-.6, .98], [-1.4, .995], [-1.8, .995], [-1.95, .975], [-2.03, .92]]) : spline([[2.3, .8], [2.2, .85], [2.0, .878], [1.5, .91], [1.02, .955], [.3, .985], [-.6, 1.0], [-1.5, 1.03], [-1.95, 1.035], [-2.17, 1.0], [-2.3, .9]]);
-const roof = UTE ? spline([[1.06, .9], [.9, 1.25], [.65, 1.5], [.35, 1.7], [0, 1.79], [-.3, 1.805], [-.48, 1.79], [-.55, 1.72], [-.59, 1.5], [-.61, 1.25], [-.625, 1.1]]) : SUV ? spline([[1.08, .9], [.85, 1.17], [.55, 1.42], [.25, 1.6], [-.1, 1.67], [-.6, 1.695], [-1.4, 1.695], [-1.95, 1.68], [-2.15, 1.64], [-2.27, 1.48], [-2.33, 1.25], [-2.36, 1.07]]) : HATCH ? spline([[1.0, .7], [.8, .99], [.5, 1.18], [.15, 1.335], [-.2, 1.405], [-.7, 1.43], [-1.3, 1.41], [-1.62, 1.37], [-1.77, 1.27], [-1.89, 1.12], [-1.99, .96]]) : spline([[1.02, 0], [.75, 1.08], [.45, 1.24], [.15, 1.355], [-.15, 1.415], [-.5, 1.43], [-.8, 1.41], [-1.05, 1.33], [-1.3, 1.19], [-1.5, 0]]);
-const hwBase = UTE ? z => .95 - .02 * (z / 2.65) ** 2 : SUV ? z => .94 - .03 * (z / 2.4) ** 2 : HATCH ? z => .88 - .03 * (z / 2.03) ** 2 : z => .905 - .035 * (z / 2.3) ** 2;
-function hw(z) { const b = hwBase(z); let r = UTE ? .42 : SUV ? .46 : HATCH ? .4 : .44, c = ZF - r; if (z > c) return b - r + Math.sqrt(Math.max(0, r * r - (z - c) ** 2));
-  r = UTE ? .12 : SUV ? .26 : HATCH ? .24 : .3; c = ZR + r; if (z < c) return b - r + Math.sqrt(Math.max(0, r * r - (z - c) ** 2)); return b }
-function yb(z) { let y = UTE ? .5 + .1 * sstep(2.1, 2.62, z) + .08 * sstep(-2.3, -2.68, z) : SUV ? .37 + .1 * sstep(1.95, 2.4, z) + .12 * sstep(-1.95, -2.4, z) : HATCH ? .25 + .07 * sstep(1.78, 2.03, z) + .09 * sstep(-1.8, -2.03, z) : .27 + .08 * sstep(2.0, 2.3, z) + .1 * sstep(-2.0, -2.3, z);
+const top = SPORT ? spline([[2.25, .6], [2.17, .645], [1.95, .675], [1.35, .715], [.75, .76], [0, .8], [-.8, .845], [-1.5, .885], [-1.95, .9], [-2.15, .88], [-2.25, .8]]) : UTE ? spline([[2.62, 1.02], [2.56, 1.07], [2.45, 1.1], [2.0, 1.13], [1.4, 1.15], [1.0, 1.16], [.3, 1.17], [-.6, 1.17], [-2.6, 1.17], [-2.68, 1.14]]) : SUV ? spline([[2.4, .84], [2.32, .92], [2.15, .975], [1.6, 1.02], [1.06, 1.065], [.3, 1.085], [-.6, 1.1], [-1.5, 1.115], [-2.1, 1.125], [-2.3, 1.1], [-2.4, 1.02]]) : HATCH ? spline([[2.03, .74], [1.95, .79], [1.75, .835], [1.35, .875], [.95, .925], [.3, .955], [-.6, .98], [-1.4, .995], [-1.8, .995], [-1.95, .975], [-2.03, .92]]) : spline([[2.3, .8], [2.2, .85], [2.0, .878], [1.5, .91], [1.02, .955], [.3, .985], [-.6, 1.0], [-1.5, 1.03], [-1.95, 1.035], [-2.17, 1.0], [-2.3, .9]]);
+const roof = SPORT ? spline([[.82, .7], [.58, .93], [.28, 1.12], [-.05, 1.235], [-.4, 1.265], [-.75, 1.24], [-1.1, 1.155], [-1.45, 1.03], [-1.72, .92], [-1.9, .82]]) : UTE ? spline([[1.06, .9], [.9, 1.25], [.65, 1.5], [.35, 1.7], [0, 1.79], [-.3, 1.805], [-.48, 1.79], [-.55, 1.72], [-.59, 1.5], [-.61, 1.25], [-.625, 1.1]]) : SUV ? spline([[1.08, .9], [.85, 1.17], [.55, 1.42], [.25, 1.6], [-.1, 1.67], [-.6, 1.695], [-1.4, 1.695], [-1.95, 1.68], [-2.15, 1.64], [-2.27, 1.48], [-2.33, 1.25], [-2.36, 1.07]]) : HATCH ? spline([[1.0, .7], [.8, .99], [.5, 1.18], [.15, 1.335], [-.2, 1.405], [-.7, 1.43], [-1.3, 1.41], [-1.62, 1.37], [-1.77, 1.27], [-1.89, 1.12], [-1.99, .96]]) : spline([[1.02, 0], [.75, 1.08], [.45, 1.24], [.15, 1.355], [-.15, 1.415], [-.5, 1.43], [-.8, 1.41], [-1.05, 1.33], [-1.3, 1.19], [-1.5, 0]]);
+const hwBase = SPORT ? z => .9 - .04 * (z / 2.25) ** 2 + .045 * Math.exp(-(((z - WR) / .55) ** 2)) + .02 * Math.exp(-(((z - WF) / .45) ** 2)) : UTE ? z => .95 - .02 * (z / 2.65) ** 2 : SUV ? z => .94 - .03 * (z / 2.4) ** 2 : HATCH ? z => .88 - .03 * (z / 2.03) ** 2 : z => .905 - .035 * (z / 2.3) ** 2;
+function hw(z) { const b = hwBase(z); let r = SPORT ? .46 : UTE ? .42 : SUV ? .46 : HATCH ? .4 : .44, c = ZF - r; if (z > c) return b - r + Math.sqrt(Math.max(0, r * r - (z - c) ** 2));
+  r = SPORT ? .32 : UTE ? .12 : SUV ? .26 : HATCH ? .24 : .3; c = ZR + r; if (z < c) return b - r + Math.sqrt(Math.max(0, r * r - (z - c) ** 2)); return b }
+function yb(z) { let y = SPORT ? .22 + .08 * sstep(1.95, 2.25, z) + .1 * sstep(-1.85, -2.25, z) : UTE ? .5 + .1 * sstep(2.1, 2.62, z) + .08 * sstep(-2.3, -2.68, z) : SUV ? .37 + .1 * sstep(1.95, 2.4, z) + .12 * sstep(-1.95, -2.4, z) : HATCH ? .25 + .07 * sstep(1.78, 2.03, z) + .09 * sstep(-1.8, -2.03, z) : .27 + .08 * sstep(2.0, 2.3, z) + .1 * sstep(-2.0, -2.3, z);
   for (const w of [WF, WR]) { const d = z - w; if (Math.abs(d) < RA) y = Math.max(y, HUB + Math.sqrt(RA * RA - d * d)) } return y }
 
 // ---------- mesh helpers ----------
@@ -95,17 +97,17 @@ const LG = zs.map(z => fullSec(lowerHalf(z), z));
 if (UTE) loft(LG, (i, k) => { const z = (zs[i] + zs[i + 1]) / 2, j = k < 9 ? k : 17 - k; return j >= 6 && z < CB - .006 ? ['matte', 'liner'] : ['paint', 'paint'] },
   p => { const z = p[2]; if (z > CB - .014 && z < CB + .001) return [0, .7, CB + .5]; if (z > TG - .001 && z < TG + .014) return [0, .7, TG - .3];
     if (inTray(z) && p[1] > FL + .02 && Math.abs(p[0]) < hw(z) - .085) return [p[0] * 1.5, p[1], z]; return [0, .6, clamp(z, -2.2, 2.2)] }, true);
-else loft(LG, () => ['paint', 'paint'], p => [0, SUV ? .75 : .6, clamp(p[2], SUV ? -2.0 : HATCH ? -1.6 : -1.9, SUV ? 2.0 : HATCH ? 1.6 : 1.9)], true);
+else loft(LG, () => ['paint', 'paint'], p => [0, SUV ? .75 : SPORT ? .5 : .6, clamp(p[2], SUV ? -2.0 : HATCH ? -1.6 : SPORT ? -1.8 : -1.9, SUV ? 2.0 : HATCH ? 1.6 : SPORT ? 1.8 : 1.9)], true);
 cap(LG[LG.length - 1], 'paint', 'paint', [0, 0, 1], true); cap(LG[0], 'paint', 'paint', [0, 0, -1], true);
 
 // ---------- greenhouse ----------
-const [GZ0, GZ1] = UTE ? [-.625, 1.06] : SUV ? [-2.36, 1.08] : HATCH ? [-1.99, 1.0] : [-1.5, 1.02];
+const [GZ0, GZ1] = SPORT ? [-1.9, .82] : UTE ? [-.625, 1.06] : SUV ? [-2.36, 1.08] : HATCH ? [-1.99, 1.0] : [-1.5, 1.02];
 const gz = []; for (let z = GZ0; z <= GZ1 + 1e-6; z += UTE ? .1 : SUV ? .1 : HATCH ? .07 : .08) gz.push(+z.toFixed(4)); if (UTE) gz.push(-.6, -.58, -.56, -.535, -.5); if (HATCH) gz.push(-1.95, -1.91); if (SUV) gz.push(-2.33, -2.3, -2.27);
 for (let i = gz.length - 1; i > 0; i--) if (Math.abs(gz[i] - gz[i - 1]) < .01) gz.splice(i, 1); gz.push(GZ1); gz.sort((a, b) => a - b);
 const belt = z => top(z) - .035;
 function greenHalf(z) {
-  const b = belt(z), r = Math.max(b, roof(z)), h = r - b, wB = hw(z) - .08, wR = UTE ? .74 : SUV ? .72 : HATCH ? .63 : .655, P = [];
-  const W = y => lerp(wB, wR, clamp((y - b) / ((UTE ? 1.805 : SUV ? 1.695 : HATCH ? 1.43 : 1.42) - b), 0, 1) ** 1.15);
+  const b = belt(z), r = Math.max(b, roof(z)), h = r - b, wB = hw(z) - .08, wR = SPORT ? .6 : UTE ? .74 : SUV ? .72 : HATCH ? .63 : .655, P = [];
+  const W = y => lerp(wB, wR, clamp((y - b) / ((SPORT ? 1.265 : UTE ? 1.805 : SUV ? 1.695 : HATCH ? 1.43 : 1.42) - b), 0, 1) ** 1.15);
   const ys = [b, b + Math.min(.04, h * .2), b + h * .5, r - Math.min(.065, h * .3)];
   for (const y of ys) P.push([W(y), y]);
   const xe = W(r) - .05; P.push([xe, r - Math.min(.014, h * .1)]);
@@ -113,8 +115,8 @@ function greenHalf(z) {
   return P;
 }
 const GG = gz.map(z => fullSec(greenHalf(z), z)); const KH = 7; // half-section index of centre
-const [WS, BL] = UTE ? [.22, -.535] : SUV ? [.02, -2.02] : HATCH ? [-.14, -1.64] : [-.1, -.9]; // windscreen ends / backlight starts
-const [SW0, SW1, BP0, BP1] = UTE ? [-.5, .86, .1, .22] : SUV ? [-2.1, .82, -.22, -.08] : HATCH ? [-1.48, .64, -.44, -.31] : [-1.22, .72, -.31, -.18]; // side windows z-range, B-pillar
+const [WS, BL] = SPORT ? [-.12, -.88] : UTE ? [.22, -.535] : SUV ? [.02, -2.02] : HATCH ? [-.14, -1.64] : [-.1, -.9]; // windscreen ends / backlight starts
+const [SW0, SW1, BP0, BP1] = SPORT ? [-1.3, .6, -.8, -.72] : UTE ? [-.5, .86, .1, .22] : SUV ? [-2.1, .82, -.22, -.08] : HATCH ? [-1.48, .64, -.44, -.31] : [-1.22, .72, -.31, -.18]; // side windows z-range, B-pillar
 function greenMat(i, k) { const z = (gz[i] + gz[i + 1]) / 2, j = k < KH ? k : 2 * KH - 1 - k; // j = quad index from belt (0) to centre (6)
   const side = z < SW1 && z > SW0, bp = z < BP1 && z > BP0 || SUV && z < -1.36 && z > -1.5; // SUV: + C-pillar before the third window
   if (j >= 4) { if (z > WS) return j === 4 ? ['glass', 'black'] : ['glass', 'glass']; if (z < BL) return j === 4 ? ['paint', 'paint'] : ['glass', 'glass']; return ['paint', 'paint'] }
@@ -123,7 +125,7 @@ function greenMat(i, k) { const z = (gz[i] + gz[i + 1]) / 2, j = k < KH ? k : 2 
   if (side) return bp ? ['glass', 'black'] : ['glass', 'glass'];
   return z > .3 ? ['glass', 'black'] : ['paint', 'paint'];
 }
-loft(GG, greenMat, p => UTE ? [0, 1.25, clamp(p[2], -.4, .5)] : [0, SUV ? 1.0 : .7, clamp(p[2], SUV ? -1.8 : HATCH ? -1.45 : -1, SUV ? .4 : HATCH ? .35 : .5)], false);
+loft(GG, greenMat, p => UTE ? [0, 1.25, clamp(p[2], -.4, .5)] : SPORT ? [0, .85, clamp(p[2], -1.1, .2)] : [0, SUV ? 1.0 : .7, clamp(p[2], SUV ? -1.8 : HATCH ? -1.45 : -1, SUV ? .4 : HATCH ? .35 : .5)], false);
 
 // ---------- ray-projected details ----------
 function hit(o, d) { let best = null;
@@ -234,6 +236,36 @@ for (const s of [1, -1]) { const hx = hw(WR) - .21; box([s * hx, FL + .1, WR], [
 box([0, 1.565, CB - .2], [hw(CB - .25) - .06, .035, .035], 'black', 'glass');
 box([0, 1.565, CB - .6], [hw(CB - .25) - .06, .025, .025], 'black', 'glass');
 box([-.6, .47, ZR + .15], [.04, .035, .12], 'chrome', 'glass'); box([-.6, .47, ZR + .03], [.028, .022, .002], 'black', 'glass');
+} else if (SPORT) {
+// GT coupe front: slim swept headlamps with DRL blade, small upper slot, big lower intake with mesh + splitter, side intakes
+decal('front', .36, .86, .535, .625, 7, 2, 'black', .003, (u, v) => [u, v + (u - .36) * .07]);
+decal('front', .39, .83, .548, .614, 6, 2, 'head', .006, (u, v) => [u, v + (u - .36) * .07]);
+decal('front', .44, .8, .548, .558, 4, 1, 'signw', .009, (u, v) => [u, v + (u - .36) * .07]);   // DRL blade
+decal('front', -.3, .3, .5, .55, 6, 1, 'grille', .006, (u, v) => [u * (1 - (.55 - v) * .5), v], false);
+decal('front', -.62, .62, .3, .46, 10, 2, 'black', .004, (u, v) => [u * (1 - (.46 - v) * .45), v], false);
+decal('front', -.58, .58, .315, .445, 10, 2, 'grille', .007, (u, v) => [u * (1 - (.46 - v) * .45), v], false);
+decal('front', -.18, .18, .4, .45, 2, 1, 'plate', .01, (u, v) => [u, v], false);
+decal('front', .66, .84, .32, .44, 2, 1, 'black', .004, (u, v) => [u - (v - .32) * .3, v]); decal('front', .69, .81, .335, .425, 1, 1, 'grille', .007, (u, v) => [u - (v - .32) * .3, v]);
+box([0, .25, ZF - .1], [.6, .01, .07], 'black', 'glass');                                          // front splitter
+// rear: slim tail lamps joined by a full-width light bar, ducktail lip, plate, black diffuser with fins, quad exhausts
+decal('rear', .34, .86, .69, .78, 6, 2, 'black', .003, (u, v) => [u, v + (u - .34) * .05]);
+decal('rear', .36, .84, .7, .77, 6, 2, 'tail', .006, (u, v) => [u, v + (u - .34) * .05]);
+decal('rear', .5, .82, .728, .748, 4, 1, 'tailhi', .009, (u, v) => [u, v + (u - .34) * .05]);
+decal('rear', -.36, .36, .726, .741, 6, 1, 'tail', .006, (u, v) => [u, v], false);                  // light bar
+decal('rear', .37, .48, .704, .722, 2, 1, 'head', .008);
+decal('rear', -.25, .25, .5, .62, 3, 1, 'plate', .005, (u, v) => [u, v], false);
+decal('rear', -.8, .8, .3, .45, 10, 2, 'black', .004, (u, v) => [u, v], false);
+for (const x of [-.24, -.08, .08, .24]) decal('rear', x - .012, x + .012, .3, .43, 1, 1, 'grille', .007, (u, v) => [u, v], false);   // diffuser fins
+{ const zl = -2.02, yl = top(zl) + .01; box([0, yl, zl], [hw(zl) - .16, .012, .1], 'paint', 'paint') }                              // ducktail lip
+for (const s of [1, -1]) for (const x of [.47, .6]) { box([s * x, .37, ZR + .012], [.042, .032, .03], 'chrome', 'glass'); box([s * x, .37, ZR - .019], [.03, .021, .002], 'black', 'glass') }
+// side: skirts, long door shut lines, flush handle, intake behind the front wheel, quarter-glass trim
+decal('side', WR + RA + .02, WF - RA - .02, .25, .32, 10, 1, 'black', .004);
+decal('side', .887, .901, .32, .77, 1, 6, 'black', .003, (u, v) => [u - (v - .32) * .12, v]);
+decal('side', -.577, -.563, .32, .82, 1, 6, 'black', .003, (u, v) => [u + (v - .32) * .08, v]);
+decal('side', -.47, -.33, .74, .755, 2, 1, 'chrome', .005);
+decal('side', .62, .82, .42, .56, 2, 2, 'black', .004, (u, v) => [u - (v - .42) * .5, v]);
+decal('side', .64, .8, .44, .54, 2, 1, 'grille', .007, (u, v) => [u - (v - .42) * .5, v]);
+for (const s of [1, -1]) { box([s * .84, .86, .52], [.045, .02, .03], 'black', 'glass'); box([s * .91, .9, .5], [.075, .045, .05], 'paint', 'paint'); box([s * .91, .9, .449], [.065, .036, .003], 'black', 'glass') }
 } else if (!HATCH) {
 // headlamps: wrap round the front corners, slanted inner edge; amber indicator at the outer end
 decal('front', .36, .84, .615, .735, 7, 2, 'black', .003, (u, v) => [u, v + (u - .36) * .05]);
@@ -291,9 +323,9 @@ for (const s of [1, -1]) { box([s * .86, .97, .74], [.05, .025, .03], 'black', '
   for (const s of [1, -1]) { box([s * .5, .395, ZR - .012], [.05, .032, .03], 'chrome', 'glass'); box([s * .5, .395, ZR - .043], [.036, .02, .002], 'black', 'glass') } }
 }
 // underside + arch liners (stop see-through under the car)
-box([0, UTE ? .6 : SUV ? .52 : HATCH ? .42 : .44, 0], UTE ? [.82, .12, 2.3] : SUV ? [.8, .12, 2.05] : HATCH ? [.72, .11, 1.68] : [.74, .11, 1.95], 'black', 'glass');
+box([0, UTE ? .6 : SUV ? .52 : HATCH ? .42 : SPORT ? .36 : .44, 0], SPORT ? [.74, .1, 1.62] : UTE ? [.82, .12, 2.3] : SUV ? [.8, .12, 2.05] : HATCH ? [.72, .11, 1.68] : [.74, .11, 1.95], 'black', 'glass');
 for (const w of [WF, WR]) { const G = []; for (let a = 0; a <= 14; a++) { const t = lerp(-.25, Math.PI + .25, a / 14); const row = [];
-  for (const x of UTE ? [-.92, .92] : SUV ? [-.9, .9] : HATCH ? [-.83, .83] : [-.86, .86]) row.push([x, HUB + Math.sin(t) * (RA - .01), w + Math.cos(t) * (RA - .01)]); G.push(row) }
+  for (const x of SPORT ? [-.88, .88] : UTE ? [-.92, .92] : SUV ? [-.9, .9] : HATCH ? [-.83, .83] : [-.86, .86]) row.push([x, HUB + Math.sin(t) * (RA - .01), w + Math.cos(t) * (RA - .01)]); G.push(row) }
   if (UTE) for (const s of [1, -1]) loft(G.map(r => [[s * .6, r[0][1], r[0][2]], [s * .92, r[0][1], r[0][2]]]), () => ['glass', 'black'], p => [p[0], HUB, w], false, true); // ute: per-side liners (a full-width one would poke up through the tray floor)
   else loft(G, () => ['glass', 'black'], p => [p[0], HUB, w], false, true) }
 
@@ -344,7 +376,7 @@ if (VAR === 'police') {
 // ---------- wheel (left: outer face +X) ----------
 function wheel(sg) { const m = new Mesh(), S = 18, f = TR / .33;
   const ring = (prof0, ck, flat) => { // prof: [[r, x]...] revolved round X
-    const prof = HATCH || SUV || UTE ? prof0.map(([r, x]) => [r * f, x]) : prof0;
+    const prof = HATCH || SUV || UTE || SPORT ? prof0.map(([r, x]) => [r * f, x]) : prof0;
     for (let s = 0; s < prof.length - 1; s++) { const [r0, x0] = prof[s], [r1, x1] = prof[s + 1]; const pn = norm([-(r1 - r0), x1 - x0]); // (nx, nr)
       const base = m.p.length / 3;
       for (let a = 0; a <= S; a++) { const t = a / S * Math.PI * 2, cy = Math.cos(t), sz = Math.sin(t);
@@ -356,7 +388,7 @@ function wheel(sg) { const m = new Mesh(), S = 18, f = TR / .33;
   ring([[.215, -.108], [0, -.06]], 'dish');
   ring([[.225, .1], [.215, .108]], 'rim'); ring([[.215, .095], [.19, .075], [.075, .05], [.04, .07], [0, .072]], 'dish');
   // 5 spokes (hatch: 10 thinner split spokes)
-  const NS = SUV || UTE ? 6 : HATCH ? 10 : 5, SPK = SUV || UTE ? [[.05 * f, .045, .072], [.2 * f, .03, .086]] : HATCH ? [[.05 * f, .026, .072], [.2 * f, .016, .086]] : [[.05, .05, .072], [.2, .03, .086]];
+  const NS = SPORT ? 7 : SUV || UTE ? 6 : HATCH ? 10 : 5, SPK = SPORT ? [[.05 * f, .034, .072], [.205 * f, .02, .086]] : SUV || UTE ? [[.05 * f, .045, .072], [.2 * f, .03, .086]] : HATCH ? [[.05 * f, .026, .072], [.2 * f, .016, .086]] : [[.05, .05, .072], [.2, .03, .086]];
   for (let k = 0; k < NS; k++) { const t0 = k / NS * Math.PI * 2; const P = [];
     for (const [r, w, x] of SPK) for (const s of [-1, 1]) { const t = t0 + s * w / r * .9; P.push([x * sg, r * Math.cos(t), r * Math.sin(t)]) }
     const n = [sg, 0, 0], ids = P.map(p => m.v(p, n, COL.rim)); const fn = cross(sub(P[1], P[0]), sub(P[2], P[0]));
