@@ -1,12 +1,12 @@
-# v88 gate: far-chunk merge (world.js FARCH). Same frame rendered with the merge off and on (traffic hidden):
+# v88 gate: far-chunk merge (world.js FARCH); v94 adds the 4x4 level (mode 'g2' = 2x2 only, for comparison). Same frame rendered with the merge off and on (traffic hidden):
 # PASS when the merge saves draw calls, triangles rise < 5%, and the two images are (near) pixel-identical.
 import asyncio,os,base64
 from playwright.async_api import async_playwright
 URL=os.environ.get('B3D','file://'+os.path.abspath('dist/index.html'))
 SPOTS=[('cbd',None),('wheel','-27.4762,153.0212,2.4'),('story','-27.4648,153.0352,0.4'),('subs','-27.4835,153.0120,1.0')]
-AB="""(async()=>{const G=__G,R=G.renderer,c=G.camera,F=G.W.FARCH,out={},img={};for(const on of [false,true]){F.on=on;G.W.farChunks(c,G.scene.fog.far);
-G.FOGCULL.begin(G.scene,c,false);R.render(G.scene,c);G.FOGCULL.end();const i=R.info.render;out[on?'on':'off']={calls:i.calls,tris:i.triangles,merged:F.merged};img[on]=R.domElement.toDataURL('image/png')}
-F.on=true;const ld=s=>new Promise(r=>{const m=new Image();m.onload=()=>r(m);m.src=s});const [a,b]=[await ld(img[false]),await ld(img[true])];const w=a.width,h=a.height;
+AB="""(async()=>{const G=__G,R=G.renderer,c=G.camera,F=G.W.FARCH,out={},img={};for(const md of ['off','g2','on']){const on=md!=='off';F.on=on;F.big=md==='on';G.W.farChunks(c,G.scene.fog.far);
+G.FOGCULL.begin(G.scene,c,false);R.render(G.scene,c);G.FOGCULL.end();const i=R.info.render;out[md]={calls:i.calls,tris:i.triangles,merged:F.merged,big4:F.big4};if(md!=='g2')img[on]=R.domElement.toDataURL('image/png')}
+F.on=true;F.big=true;const ld=s=>new Promise(r=>{const m=new Image();m.onload=()=>r(m);m.src=s});const [a,b]=[await ld(img[false]),await ld(img[true])];const w=a.width,h=a.height;
 const px=m=>{const cv=document.createElement('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d');x.drawImage(m,0,0);return x.getImageData(0,0,w,h).data};const A=px(a),B=px(b);let d=0;for(let k=0;k<A.length;k+=4)if(Math.abs(A[k]-B[k])+Math.abs(A[k+1]-B[k+1])+Math.abs(A[k+2]-B[k+2])>24)d++;
 out.diff=+(100*d/(w*h)).toFixed(3);out.shot=img[true];return out})()"""
 async def main():

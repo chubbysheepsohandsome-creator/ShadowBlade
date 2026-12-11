@@ -119,13 +119,24 @@ export const NIGHT_POOL = { mat: null };
 // 远景合并块 (v88): 一组 = 2×2 个块里同一材质的几何体。只有当相机离这一组（水平包围盒）超过 d，且本帧至少 min 个子块
 // 真的会被画（在视锥内、没有整个落在雾外）时，才画合并网格并藏起子块 —— 少 (可见子块数 − 1) 次 draw call；
 // 否则子块照常各自画（近处、或只露出一块时不多画三角形）。合并网格含全部子块，阴影也不会少。
-export const FARCH = { on: true, d: 150, min: 2, groups: [], merged: 0, saved: 0 };
-const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sp = new THREE.Sphere();
-export function farChunks(camera, fogFar = 1e9) { let n = 0, sv = 0; const cp = camera.position; camera.updateMatrixWorld(); _fr.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-  for (const g of FARCH.groups) { const b = g.box, d = Math.hypot(Math.max(b.min.x - cp.x, 0, cp.x - b.max.x), Math.max(b.min.z - cp.z, 0, cp.z - b.max.z)), far = FARCH.on && d > FARCH.d;
-    for (const e of g.ents) { let v = 0; if (far) for (const k of e.kids) { _sp.copy(k.geometry.boundingSphere); if (_fr.intersectsSphere(_sp) && cp.distanceTo(_sp.center) - _sp.radius < fogFar) v++ }
-      const use = v >= FARCH.min; if (use !== e.use) { e.use = use; e.fm.visible = use; for (const k of e.kids) k.visible = !use } if (use) { n++; sv += v - 1 } } }
-  FARCH.merged = n; FARCH.saved = sv } export function setNight(v) { const e = Math.max(0, (v - .25) / .75); for (const [m, k] of NIGHT_MATS) m.emissiveIntensity = e * k; if (NIGHT_POOL.mat) NIGHT_POOL.mat.opacity = Math.max(0, v - .15) * .85 }
+export const FARCH = { on: true, d: 150, min: 2, D: 150, xb: 15000, big: true, groups: [], merged: 0, saved: 0, big4: 0, extra: 0 };
+const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sp = new THREE.Sphere(), _cand = [];
+const _bd = (b, cp) => Math.hypot(Math.max(b.min.x - cp.x, 0, cp.x - b.max.x), Math.max(b.min.z - cp.z, 0, cp.z - b.max.z));
+// v94: 再上一级 —— 4×4 组整体离相机超过 D 时，同材质可以一次画完整组（省下 2×2 方案剩下的那几次 call），代价是顺带画出视锥外/雾外的子块。
+// 每帧多画的三角形总共不超过 xb：候选按「多画三角形 / 省下的 call」从小到大挑，超预算的照旧走 2×2/单块。
+export function farChunks(camera, fogFar = 1e9) { let n = 0, sv = 0, nb = 0, xs = 0; const cp = camera.position; camera.updateMatrixWorld(); _fr.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  const seen = k => { _sp.copy(k.geometry.boundingSphere); return _fr.intersectsSphere(_sp) && cp.distanceTo(_sp.center) - _sp.radius < fogFar };
+  _cand.length = 0;
+  for (const g of FARCH.groups) { const bigFar = FARCH.on && FARCH.big && _bd(g.box, cp) > FARCH.D;
+    for (const e of g.ents) { // e = { bm: 4×4 合并网格|null, tris, subs: [{ fm|null, kids: [{ m, tris }], box, far, v, use }] }
+      let vis = 0, vt = 0, c2 = 0; e.useB = false;
+      for (const sb of e.subs) { sb.far = FARCH.on && _bd(sb.box, cp) > FARCH.d; let v = 0; if (sb.far || bigFar) for (const k of sb.kids) if (seen(k.m)) { v++; vt += k.tris } sb.v = v; vis += v;
+        sb.use = !!sb.fm && sb.far && v >= FARCH.min; c2 += sb.use ? 1 : v }
+      if (e.bm && bigFar && c2 >= 2) { e.gain = c2 - 1; e.extra = e.tris - vt; e.vis = vis; _cand.push(e) } } }
+  if (_cand.length) { _cand.sort((a, b) => a.extra / a.gain - b.extra / b.gain); for (const e of _cand) if (xs + e.extra <= FARCH.xb) { xs += e.extra; e.useB = true } }
+  for (const g of FARCH.groups) for (const e of g.ents) { const B = e.useB; if (e.bm) e.bm.visible = B; if (B) { n++; nb++; sv += e.vis - 1 }
+    for (const sb of e.subs) { const use = !B && sb.use; if (sb.fm) sb.fm.visible = use; for (const k of sb.kids) k.m.visible = !B && !use; if (use) { n++; sv += sb.v - 1 } } }
+  FARCH.merged = n; FARCH.saved = sv; FARCH.big4 = nb; FARCH.extra = xs } export function setNight(v) { const e = Math.max(0, (v - .25) / .75); for (const [m, k] of NIGHT_MATS) m.emissiveIntensity = e * k; if (NIGHT_POOL.mat) NIGHT_POOL.mat.opacity = Math.max(0, v - .15) * .85 }
 export function windowMat() { return new THREE.MeshLambertMaterial({ vertexColors: true }) }
 export function detailMat() { return new THREE.MeshLambertMaterial({ vertexColors: true }) }
 export function planarMat(tex, scale, kind, std) { const m = std ? new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: .9, metalness: 0, envMapIntensity: .6 }) : new THREE.MeshLambertMaterial({ vertexColors: true, map: tex });
@@ -275,15 +286,21 @@ export function buildCity(scene) {
   // 远景合并 (v88): 2×2 个 320 m 块的同材质几何体放进同一组顶点缓冲；每个块的网格只用自己的 drawRange（共享属性，不多占显存），
   // 另有一个画整组的合并网格。相机离这一组足够远时 farChunks() 只显示合并网格（1 次 draw call 代替最多 4 次）。
   const KINDS = [[c => c.road, roadMat, 0, 'road'], [c => c.walk, walkMat, 0, 'walk'], [c => c.plaza, plazaMat, 0, 'plaza'], [c => c.line, lineMat, 0, 'line', { cullD: 240 }], [c => c.deck, lam, 1, 'deck'], ...[0, 1, 2, 3, 4, 5].map(i => [c => c.walls[i], wallMats[i], 1, 'wall' + i]), [c => c.flat, flatMat, 1, 'flat'], [c => c.tin, tinMat, 1, 'tin'], [c => c.shop, shopMat, 0, 'shop', { cullDay: 420 }], [c => c.prop, lam, 1, 'prop', { cullD: 220 }]];
-  const SG = new Map(); for (const c of CH.values()) { const k = (c.tx >> 1) * 4096 + (c.tz >> 1); let l = SG.get(k); if (!l) SG.set(k, l = []); l.push(c) }
+  // v94: 两级 —— 4×4 个块一组共用一个顶点缓冲（按 2×2 子组连续排列），2×2 子组和单块都只是其中的 drawRange；
+  // 整个 4×4 组都在远处时 farChunks() 可以用一次 draw call 画完（多画的看不见的三角形有上限）。
+  const SG = new Map(); for (const c of CH.values()) { const k = (c.tx >> 2) * 4096 + (c.tz >> 2); let l = SG.get(k); if (!l) SG.set(k, l = []); l.push(c) }
   FARCH.groups.length = 0;
+  const rng = (mg, st, n, box) => { const kg = new THREE.BufferGeometry(); for (const a in mg.attributes) kg.setAttribute(a, mg.attributes[a]); kg.setDrawRange(st, n); kg.boundingBox = box; kg.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); return kg };
   for (const cs of SG.values()) { const grp = { box: new THREE.Box3(), ents: [] };
-    for (const [get, mat, sh, ck, ud] of KINDS) { const gbs = cs.map(get).filter(g => !g.empty); if (!gbs.length) continue;
-      const mk = (geo, far) => { const m = new THREE.Mesh(geo, mat); m.userData.ck = far ? ck + 'F' : ck; if (ud) Object.assign(m.userData, ud); m.receiveShadow = true; if (sh) m.castShadow = true; scene.add(m); return m };
-      if (gbs.length === 1 || (ud && ud.cullD)) { for (const g of gbs) mk(g.build(), 0); continue } // 只在近处画的细节不合并
-      const all = gbs.map(g => g.build()), mg = mergeGeometries(all); mg.computeBoundingBox(); mg.computeBoundingSphere(); let st = 0; const kids = [];
-      for (const g of all) { const n = g.attributes.position.count, kg = new THREE.BufferGeometry(); for (const a in mg.attributes) kg.setAttribute(a, mg.attributes[a]); kg.setDrawRange(st, n); g.computeBoundingBox(); kg.boundingBox = g.boundingBox; kg.boundingSphere = g.boundingSphere; st += n; g.dispose(); kids.push(mk(kg, 0)) }
-      const fm = mk(mg, 1); fm.visible = false; grp.ents.push({ fm, kids, use: false }); grp.box.union(mg.boundingBox) }
+    cs.sort((a, b) => (((a.tx >> 1) & 1) * 2 + ((a.tz >> 1) & 1)) - (((b.tx >> 1) & 1) * 2 + ((b.tz >> 1) & 1)));
+    for (const [get, mat, sh, ck, ud] of KINDS) { const cg = cs.map(c => [c, get(c)]).filter(([, g]) => !g.empty); if (!cg.length) continue;
+      const mk = (geo, far) => { const m = new THREE.Mesh(geo, mat); m.userData.ck = far ? ck + (far > 1 ? 'B' : 'F') : ck; if (ud) Object.assign(m.userData, ud); m.receiveShadow = true; if (sh) m.castShadow = true; scene.add(m); return m };
+      if (cg.length === 1 || (ud && ud.cullD)) { for (const [, g] of cg) mk(g.build(), 0); continue } // 只在近处画的细节不合并
+      const all = cg.map(([, g]) => g.build()), mg = mergeGeometries(all); mg.computeBoundingBox(); mg.computeBoundingSphere(); let st = 0; const subs = new Map();
+      all.forEach((g, i) => { const c = cg[i][0], sk = ((c.tx >> 1) & 1) * 2 + ((c.tz >> 1) & 1), n = g.attributes.position.count; g.computeBoundingBox(); let sb = subs.get(sk); if (!sb) subs.set(sk, sb = { st, n: 0, kids: [], box: new THREE.Box3() });
+        sb.kids.push({ m: mk(rng(mg, st, n, g.boundingBox), 0), tris: n / 3 }); sb.n += n; sb.box.union(g.boundingBox); st += n; g.dispose() });
+      const sl = [...subs.values()]; for (const sb of sl) { sb.fm = null; if (sb.kids.length > 1) { sb.fm = mk(rng(mg, sb.st, sb.n, sb.box.clone()), 1); sb.fm.visible = false } }
+      let bm = null; if (sl.length > 1) { bm = mk(mg, 2); bm.visible = false } grp.ents.push({ bm, tris: st / 3, subs: sl }); grp.box.union(mg.boundingBox) }
     if (grp.ents.length) FARCH.groups.push(grp) }
   // ===== 树 =====
   const trees = []; const okTree = (x, z) => { for (const [a, b] of [[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]]) { const k = rIdx(x + a, z + b); if (k < 0 || (RAST[k] & (a || b ? 3 : 7))) return false } return true };
