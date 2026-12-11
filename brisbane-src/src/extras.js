@@ -30,7 +30,21 @@ export function ndWheel(scene, x, z) {
     cabins.instanceMatrix.needsUpdate = true; glow.visible = night > .18; if (glow.visible) glow.instanceMatrix.needsUpdate = true } };
   wheel.tick(0, 0, x, z); return wheel;
 }
-export function ndStoryBridge(b) { const o = art().model('story-truss', art().storyBridge); const dx = b.bx - b.ax, dz = b.bz - b.az; o.position.set((b.ax + b.bx) * .5, b.y, (b.az + b.bz) * .5); o.rotation.y = Math.atan2(dx, dz); o.scale.set(Math.max(1, (b.w + 2) / 28), 1, Math.hypot(dx, dz) / 282); o.receiveShadow = true; return o }
+export function ndStoryBridge(b) { const o = art().model('story-truss', art().storyBridge); const dx = b.bx - b.ax, dz = b.bz - b.az; o.position.set((b.ax + b.bx) * .5, b.y, (b.az + b.bz) * .5); o.rotation.y = Math.atan2(dx, dz); o.scale.set(Math.max(1, (b.w + 2) / 28), 1, Math.hypot(dx, dz) / 282); o.receiveShadow = true; o.material = bridgeMat(); return o }
+// 故事桥夜间泛光：桥面高度的 LED 投光灯沿两侧桁架每个节间往上打（冷白，顶部略偏蓝紫），乘以钢材底色，白天 emissiveIntensity=0
+let BRIDGE_MAT = null;
+export function storyBridgeMat() { return BRIDGE_MAT }
+function bridgeMat() { if (BRIDGE_MAT) return BRIDGE_MAT;
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xe4ecff, emissiveIntensity: 0 });
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSb;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSb=position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSb;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{float y=max(vSb.y-.4,0.),dz=(fract(vSb.z/16.+.5)-.5)*16.,w=1.2+y*.32;
+float pool=exp(-dz*dz/(w*w))*1.5/(1.+y*.09);float wash=.18+.3*(1.-smoothstep(3.,40.,y));
+float side=smoothstep(9.,13.5,abs(vSb.x));float fl=(pool+wash)*mix(.55,1.,side);
+vec3 tint=mix(vec3(1.,.97,.9),vec3(.72,.8,1.15),smoothstep(6.,34.,y));
+totalEmissiveRadiance*=fl*tint*(diffuseColor.rgb*.9+.03);}`) };
+  m.customProgramCacheKey = () => 'storybridge'; BRIDGE_MAT = m; return m }
 export function ndCityHall(scene) { const h = art().model('brisbane-city-hall', art().cityHall); h.material = hallMat(); h.position.set(-157.6, 0, -92.4); h.rotation.y = 2.285; h.scale.set(1.22, 1, 1.52); h.receiveShadow = h.castShadow = true; scene.add(h); return h.material }
 // 市政厅砂岩：世界坐标的方石砌缝（远处淡出防摩尔纹）+ 每块色差 + 底部污渍；窗玻璃按唯一颜色识别，夜里随机亮灯 + 立面暖色泛光：墙脚每 5.6 m 一盏上照灯，扇形光斑随高度变宽变暗，乘砂岩底色保留砌缝（emissiveIntensity 由 setNight 控制）
 function hallMat() { const g = new THREE.Color(0x2f4650), G = `vec3(${g.r.toFixed(4)},${g.g.toFixed(4)},${g.b.toFixed(4)})`;

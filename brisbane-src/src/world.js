@@ -4,7 +4,7 @@ import { KIT, instanceBuildings } from './assets.js';
 import { makeTextures } from './textures.js';
 import { makeBneTex, signAtlas, poolTex } from './bnetex.js';
 import { BNE } from './bnedata.js';
-import { ndWheel, ndStoryBridge, ndCityHall, isHallFootprint, ndStreetFurniture, wetRoad, riverShade, wetLampStreaks } from './extras.js';
+import { ndWheel, ndStoryBridge, storyBridgeMat, ndCityHall, isHallFootprint, ndStreetFurniture, wetRoad, riverShade, wetLampStreaks } from './extras.js';
 export let TX = null;
 
 // ---------- 随机 ----------
@@ -340,7 +340,7 @@ export function buildCity(scene) {
         for (const sd of [1, -1]) { const a1 = [cxs - ux * hw * sd + nx * .03 * sd, y - .32, czs - uz * hw * sd + nz * .03 * sd], b1 = [cxs + ux * hw * sd + nx * .03 * sd, y - .32, czs + uz * hw * sd + nz * .03 * sd]; sg.quad(a1, b1, [b1[0], y + .32, b1[2]], [a1[0], y + .32, a1[2]], [nx * sd, 0, nz * sd], [u0, v0], [u1, v0], [u1, v1], [u0, v1]) } }) }
     scene.add(new THREE.Mesh(sg.build(), new THREE.MeshBasicMaterial({ map: atlas.tex }))); scene.add(new THREE.Mesh(post.build(), lam)) }
   // ===== 桥 + 地标 =====
-  for (const b of BRIDGES) scene.add(buildBridge(b, lam));
+  for (const b of BRIDGES) scene.add(buildBridge(b, lam)); if (storyBridgeMat()) NIGHT_MATS.push([storyBridgeMat(), 1]);
   ndStreetFurniture(scene, { edges, nodes, inBuilding, inRiver, onRoad, addSolid }, GB, C3);
   const lm = buildLandmarks(scene, lam);
   // ===== 地图画布 =====
