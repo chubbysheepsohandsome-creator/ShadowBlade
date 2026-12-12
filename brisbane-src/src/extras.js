@@ -19,17 +19,33 @@ export function ndWheel(scene, x, z) {
   const A = art(); const root = new THREE.Group(); root.position.set(x, 0, z); root.rotation.y = .5;
   const metal = 0xebe6da, trim = 0xb5c2c0, r = 27, cy = 32; const ring = (a, rad, depth) => [Math.sin(a) * rad, -Math.cos(a) * rad, depth];
   const rim = A.model('wheel-rim', b => { for (let i = 0; i < 42; i++) { const a = i * 2 * Math.PI / 42, next = (i + 1) * 2 * Math.PI / 42; for (const sign of [-1, 1]) { const side = 1.3 * sign; b.bar(ring(a, r, side), ring(next, r, side), .23, .25, metal); b.bar(ring(a, r - 1.5, side), ring(next, r - 1.5, side), .13, .13, trim); b.bar(ring(a, r - 1.5, side), ring(next, r, side), .13, .13, trim); if (i % 2 === 0) b.bar([0, 0, sign * .72], ring(a, r, side), .11, .12, metal) } b.bar(ring(a, r, -1.3), ring(a, r, 1.3), .17, .18, trim) } });
-  rim.position.y = cy;
+  rim.position.y = cy; rim.material = wheelMat(0);
   const base = A.model('wheel-footings', b => { b.box([0, .27, 0], [25, .54, 16], 0xac9f93); for (const side of [-1, 1]) { for (const end of [-1, 1]) { b.bar([end * 9, .55, side * 7], [0, cy, side * 2], .84, .91, metal); b.box([end * 9, .91, side * 7], [2.2, 1.2, 1.8], 0xcfc6b4) } b.bar([-7, 8, side * 5.8], [7, 8, side * 5.8], .33, .35, trim); b.tube([0, cy, side * 1.2], [0, cy, side * 2.2], 1.32, 1.32, metal, 12) } });
+  base.material = wheelMat(1);
   const pod = A.model('wheel-cabin', b => { b.bar([0, 0, 0], [0, -.66, 0], .14, .14, trim); b.box([0, -.68, 0], [1.65, .17, 2.02], metal); b.box([0, -1.22, 0], [1.46, .93, 1.84], 0x435b6b); b.box([0, -1.75, 0], [1.58, .25, 1.93], metal); for (const side of [-1, 1]) { b.box([0, -1.20, side * .93], [.062, .98, .06], metal); b.box([0, -1.43, side * .94], [1.47, .043, .042], trim) } });
   const cabins = new THREE.InstancedMesh(pod.geometry, pod.material, 42); const glow = new THREE.InstancedMesh(new THREE.BoxGeometry(1.42, .081, 1.89), new THREE.MeshBasicMaterial({ color: 0xffc592 }), 42); const m = new THREE.Matrix4();
   for (const o of [cabins, glow]) { o.setMatrixAt(0, m.makeTranslation(0, cy, 0)); o.computeBoundingSphere(); o.boundingSphere.center.set(0, cy, 0); o.boundingSphere.radius = r + 4 }
   root.add(rim, base, cabins, glow); scene.add(root);
-  const wheel = { mesh: rim, R: r, next: 0, tick(time, night, px, pz) { if (time < this.next && this.next - time < .15) return; this.next = time + .08; if (Math.hypot(px - x, pz - z) > 820) return; const ph = time * .05; rim.rotation.z = ph;
+  const wheel = { mesh: rim, R: r, next: 0, mats: WHEEL_MATS, tick(time, night, px, pz) { if (time < this.next && this.next - time < .15) return; this.next = time + .08; if (Math.hypot(px - x, pz - z) > 1600) return; WHEEL_T.value = time % 1000; if (Math.hypot(px - x, pz - z) > 820) return; const ph = time * .05; rim.rotation.z = ph;
     for (let i = 0; i < 42; i++) { const a = i * 2 * Math.PI / 42 + ph, X = Math.sin(a) * r, Y = cy - Math.cos(a) * r; cabins.setMatrixAt(i, m.makeTranslation(X, Y, 0)); if (night > .18) glow.setMatrixAt(i, m.makeTranslation(X, Y - 1.55, 0)) }
     cabins.instanceMatrix.needsUpdate = true; glow.visible = night > .18; if (glow.visible) glow.instanceMatrix.needsUpdate = true } };
   wheel.tick(0, 0, x, z); return wheel;
 }
+// 摩天轮夜间 LED：外圈两道环梁 = 彩色像素灯带（色相沿圆周分三段、随时间缓慢流动），辐条 = 冷白灯带上由内往外跑的光点，
+// 内圈细环/斜撑 = 暗一些的同色；支腿 = 底部往上打的冷白泛光（越高越暗）。白天 emissiveIntensity=0，乘以钢材底色保留明暗
+const WHEEL_T = { value: 0 }, WHEEL_MATS = [];
+function wheelMat(foot) { const m = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0 });
+  m.onBeforeCompile = sh => { sh.uniforms.uWt = WHEEL_T;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWl=position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWl;uniform float uWt;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{vec3 alb=diffuseColor.rgb*.85+.05;${foot ? `float y=max(vWl.y-.6,0.);float fl=(.16+.7*exp(-y*.07))*step(.7,vWl.y);
+totalEmissiveRadiance*=fl*vec3(.85,.9,1.)*alb;` : `float rr=length(vWl.xy),an=atan(vWl.x,-vWl.y)/6.2832+.5;
+float h=fract(an*3.-uWt*.03);vec3 led=.5+.5*cos(6.2832*(h+vec3(0.,.33,.67)));led=mix(led,vec3(1.),.08);
+float outer=smoothstep(25.9,26.4,rr),inner=smoothstep(24.6,25.1,rr)*(1.-outer),spoke=1.-smoothstep(23.5,24.5,rr);
+float run=pow(.5+.5*sin(rr*.55-uWt*2.2),6.);
+vec3 c=led*(outer*1.9+inner*.7)+spoke*mix(vec3(.75,.82,1.),led,.35)*(.28+1.1*run)*smoothstep(1.5,3.,rr);
+totalEmissiveRadiance*=c*alb;`}}`) };
+  m.customProgramCacheKey = () => 'wheel' + foot; WHEEL_MATS.push(m); return m }
 export function ndStoryBridge(b) { const o = art().model('story-truss', art().storyBridge); const dx = b.bx - b.ax, dz = b.bz - b.az; o.position.set((b.ax + b.bx) * .5, b.y, (b.az + b.bz) * .5); o.rotation.y = Math.atan2(dx, dz); o.scale.set(Math.max(1, (b.w + 2) / 28), 1, Math.hypot(dx, dz) / 282); o.receiveShadow = true; o.material = bridgeMat(); return o }
 // 故事桥夜间泛光：桥面高度的 LED 投光灯沿两侧桁架每个节间往上打（冷白，顶部略偏蓝紫），乘以钢材底色，白天 emissiveIntensity=0
 let BRIDGE_MAT = null;

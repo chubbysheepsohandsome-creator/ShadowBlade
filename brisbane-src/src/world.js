@@ -455,7 +455,7 @@ function buildBridge(b, lam) { if (b.style === 'story') return ndStoryBridge(b);
 
 // ---------- 地标 ----------
 function buildLandmarks(scene, lam) { const out = {}; const g = new GB();
-  const wp = LL(-27.47505, 153.02085); out.wheel = ndWheel(scene, wp.x, wp.z); addSolid(wp.x, wp.z, 14, 10, 30, 'wheel');
+  const wp = LL(-27.47505, 153.02085); out.wheel = ndWheel(scene, wp.x, wp.z); for (const m of out.wheel.mats) NIGHT_MATS.push([m, 1]); addSolid(wp.x, wp.z, 14, 10, 30, 'wheel');
   // 人造海滩 Streets Beach
   const bp = LL(-27.47790, 153.02265); const beach = new THREE.Mesh(new THREE.CircleGeometry(24, 24), new THREE.MeshPhongMaterial({ color: 0x3fc8e0, emissive: 0x0b3040, shininess: 90 })); beach.rotation.x = -Math.PI / 2; beach.scale.set(1.6, 1, 1); beach.position.set(bp.x, .32, bp.z); scene.add(beach); g.box(bp.x, .14, bp.z, 90, .25, 56, C3(0xe8d8a8));
   NIGHT_MATS.push([ndCityHall(scene), 1]);
