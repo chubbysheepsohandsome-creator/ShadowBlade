@@ -6,20 +6,35 @@ function dailyCfg(){const r=seeded(todayKey());const m=MODS[Math.floor(r()*MODS.
 // 短时间内的上一条仍在时并排成两行（新的在上），不再互相顶掉。
 const TOASTOV=['over','lvl','pause','wmap','panel','story'];
 function toastVis(e){return !!(e&&e.offsetWidth&&e.offsetHeight&&!e.classList.contains('hide'))}
+function toastCx(){return toastVis($('hub'))?'hub':(TOASTOV.find(i=>toastVis($(i)))||'game')}
+// 覆盖层上：逐 4px 扫描纵向位置 × 居中/靠左/靠右三列，按「按钮 ×6、标题 ×4、其他文字 ×1」加权求重叠，取最小；
+// 返回剩下的重叠量（0 = 找到完全空白处）。
+function toastOvPlace(t,ov,H,W){const cs=getComputedStyle(ov);
+ const rs=[];for(const e of ov.querySelectorAll('*')){if(!e.offsetWidth||e.childElementCount&&e.tagName!=='BUTTON'&&![...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()))continue;const tg=e.tagName,btn=tg==='BUTTON'||e.getAttribute('role')==='button'||!!e.closest('button,[role=button],.card');if(!btn&&tg!=='CANVAS'&&!e.textContent.trim())continue;const b=e.getBoundingClientRect();if(!b.width||b.bottom<=0||b.top>=H)continue;rs.push([b.left,b.top,b.right,b.bottom,btn?6:/^H[1-3]$/.test(tg)||e.closest('h2,h3')?4:1])}
+ t.style.margin='0';t.style.left='0';t.style.right='auto';const h=t.offsetHeight,w=t.offsetWidth,m=Math.max(12,parseFloat(cs.paddingLeft)||0,parseFloat(cs.paddingRight)||0);
+ const xs=[[(W-w)/2,0],[m,1],[W-w-m,1]];let best=null,bs=1e15;
+ for(let y=6;y<=H-h-6;y+=4)for(const[x,pen]of xs){let a=0;for(const r of rs){const ox=Math.min(x+w,r[2])-Math.max(x,r[0]),oy=Math.min(y+h,r[3])-Math.max(y,r[1]);if(ox>2&&oy>2)a+=ox*oy*r[4]}
+  const sc=a+pen*40+y*.05;if(sc<bs){bs=sc;best=[x,y,a]}}
+ if(!best)best=[(W-w)/2,6,1];t.style.left=Math.round(best[0])+'px';t.style.top=Math.round(best[1])+'px';return best[2]}
 function toastPlace(t){const H=innerHeight,W=innerWidth,hb=$('hub'),hub=toastVis(hb),hud=$('hud');
  const ov=hub?null:TOASTOV.map(i=>$(i)).find(toastVis);
- t.classList.toggle('low',hub);t.classList.toggle('ig',!hub&&!ov&&toastVis(hud));t.style.top='';t.style.bottom='';if(hud)hud.classList.remove('toasting');if(hub)return;
+ t.classList.toggle('low',hub);t.classList.toggle('ig',!hub&&!ov&&toastVis(hud));t.style.top='';t.style.bottom='';t.style.left='';t.style.right='';t.style.margin='';t.classList.remove('sm');if(hud)hud.classList.remove('toasting');if(hub)return 0;
  const h=t.offsetHeight,w=t.offsetWidth,l=(W-w)/2,r=(W+w)/2;
- const hit=(top,rs)=>{let a=0;for(const b of rs){const ox=Math.min(r,b.right)-Math.max(l,b.left),oy=Math.min(top+h,b.bottom)-Math.max(top,b.top);if(ox>2&&oy>2)a+=ox*oy}return a};
- if(ov){const rs=[...ov.querySelectorAll('*')].filter(e=>e.offsetWidth&&(!e.childElementCount||e.tagName==='BUTTON')&&(e.textContent.trim()||e.tagName==='BUTTON'||e.tagName==='CANVAS')).map(e=>e.getBoundingClientRect()).filter(b=>b.width&&b.bottom>0&&b.top<H);
-  const c=[8,Math.round(H*.14),H-h-14,Math.round(H*.5-h/2)];let best=c[0],ba=1e12;for(const y of c){const a=hit(y,rs);if(a<ba){ba=a;best=y}if(!a)break}t.style.top=best+'px';return}
+ if(ov){t.classList.remove('sm');let a=toastOvPlace(t,ov,H,W);if(a>0){t.classList.add('sm');const a2=toastOvPlace(t,ov,H,W);if(a2<a)a=a2;else{t.classList.remove('sm');a=toastOvPlace(t,ov,H,W)}}return a}
  if(toastVis(hud)){let y=0;for(const id of ['wave','obj','boss','pl','rt']){const e=$(id);if(toastVis(e)){const b=e.getBoundingClientRect();if(b.right>l&&b.left<r)y=Math.max(y,b.bottom)}}
-  if(y){hud.classList.add('toasting');t.style.top=Math.min(y+6,H*.45)+'px'}}}
-function toast(html){const t=$('toast'),now=performance.now();
- const hb=$('hub'),cx=toastVis(hb)?'hub':(TOASTOV.find(i=>toastVis($(i)))||'game');
- const prev=t.classList.contains('on')&&now-(t._at||0)<1400&&t._h&&t._h!==html&&t._cx===cx?t._h:null;t._cx=cx;
+  if(y){hud.classList.add('toasting');t.style.top=Math.min(y+6,H*.45)+'px'}}return 0}
+function toastHide(){const t=$('toast');clearInterval(t._w);clearTimeout(t._t);t.classList.remove('on');const hud=$('hud');if(hud)hud.classList.remove('toasting')}
+// 提示条出现后才打开的覆盖层（六境图、参悟秘卷、暂停……）：立刻（同一帧）挪位，不等 200ms 轮询；
+// 若这张覆盖层上实在没有空处，这条旧提示提前淡出，不挡住刚打开的内容。
+function toastRe(){const t=$('toast');if(!t||!t.classList.contains('on'))return;const c2=toastCx(),ch=c2!==t._cx,now=performance.now();if(!ch&&now-(t._rp||0)<250)return;t._rp=now;t._cx=c2;
+ const left=toastPlace(t);if(ch&&left>0&&c2!=='game'&&c2!=='hub'&&t._ocx!==c2){clearTimeout(t._t);t._t=setTimeout(toastHide,650)}}
+function toastObs(){if(toastObs.on||typeof MutationObserver!=='function')return;toastObs.on=1;let q=0;const mo=new MutationObserver(()=>{if(q)return;q=1;Promise.resolve().then(()=>{q=0;toastRe()})});
+ for(const id of ['hub',...TOASTOV]){const e=$(id);if(e)mo.observe(e,{attributes:true,attributeFilter:['class'],childList:true,subtree:true})}}
+function toast(html){const t=$('toast'),now=performance.now();toastObs();
+ const cx=toastCx();
+ const prev=t.classList.contains('on')&&now-(t._at||0)<1400&&t._h&&t._h!==html&&t._cx===cx?t._h:null;t._cx=cx;t._ocx=cx;
  t.innerHTML=`<div>${html}</div>`+(prev?`<div class="tp">${prev}</div>`:'');t._h=html;t._at=now;
- t.classList.add('on');toastPlace(t);clearInterval(t._w);t._w=setInterval(()=>{const c2=toastVis($('hub'))?'hub':(TOASTOV.find(i=>toastVis($(i)))||'game');if(c2!==t._cx){t._cx=c2;toastPlace(t)}},200);clearTimeout(t._t);t._t=setTimeout(()=>{clearInterval(t._w);t.classList.remove('on');const hud=$('hud');if(hud)hud.classList.remove('toasting')},2600)}
+ t.classList.add('on');toastPlace(t);clearInterval(t._w);t._w=setInterval(()=>{if(toastCx()!==t._cx)toastRe()},200);clearTimeout(t._t);t._t=setTimeout(toastHide,2600)}
 function checkAch(){for(const a of ACH){if(SV.ach[a.id])continue;let ok=false;try{ok=a.f(SV.stats,SV)}catch(e){}if(ok){SV.ach[a.id]=1;SV.soul+=a.r;toast(`🏆 成就达成：<b>${a.n}</b> · +${a.r} 魂玉`);AU.awaken()}}saveSV()}
 const soulTxt=()=>`<span class="soul">${icon('gems')} ${SV.soul}</span>`;
 function hideAll(){['hub','panel','story','over','pause','lvl','wmap'].forEach(i=>$(i).classList.add('hide'))}
