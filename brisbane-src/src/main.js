@@ -405,7 +405,7 @@ const hudHide = (id, h) => { const e = $(id); if (e.classList.contains('hide') !
 // ---------- 主循环 ----------
 let last = performance.now(), hudT = 0, rawDt = 0; const clock = { t: 0 };
 let lastPauseDraw = -1000, lastAutoSave = 0;
-function frame(now) { requestAnimationFrame(frame); const cap = fpsCap(); if (cap < 60 && now - lastF < 1000 / cap - 3) return; lastF = now; rawDt = (now - last) / 1000; let dt = Math.min(.05, rawDt); last = now; if (document.hidden) return; if (!$('panel').classList.contains('hide') || !$('map').classList.contains('hide') || !$('help').classList.contains('hide') || !$('journey').classList.contains('hide')) { if (pauseDirty || now - lastPauseDraw > 220) { renderer.render(scene, camera); lastPauseDraw = now; pauseDirty = false } return }
+function frame(now) { requestAnimationFrame(frame); const cap = fpsCap(); if (cap < 60 && now - lastF < 1000 / cap - 3) return; lastF = now; rawDt = Math.max(0, (now - last) / 1000); let dt = Math.min(.05, rawDt); /* 首帧的 rAF 时间戳可能早于同步初始化结束时的 last，负 dt 会让白闪/HUD 冻住几秒 */ last = now; if (document.hidden) return; if (!$('panel').classList.contains('hide') || !$('map').classList.contains('hide') || !$('help').classList.contains('hide') || !$('journey').classList.contains('hide')) { if (pauseDirty || now - lastPauseDraw > 220) { renderer.render(scene, camera); lastPauseDraw = now; pauseDirty = false } return }
   IN.dt = dt; IN_DT.v = dt; ndWet.value += ((raining ? 1 : 0) - ndWet.value) * .04; clock.t += dt; time += dt / 20 * 60 / 60 * 3; U.time.value = clock.t; const inp = input();
   // 天气
   rainT -= dt; if (rainT <= 0) { rainT = rr(60, 160); raining = !raining && rnd() < .4 ? 1 : 0; cloudCov = rollCloud(); if (raining) toast('🌧️ 午后雷阵雨来了') }
