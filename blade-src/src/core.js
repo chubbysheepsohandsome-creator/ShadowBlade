@@ -19,6 +19,8 @@ function smGift(k,r){if(r===1)return'灵符上限 +1';if(r===2){const f=smFirst(
 /* ============ 精灵着色 ============ */
 const vcache={};
 function frameCv(name,variant){const key=name+'|'+variant;let c=vcache[key];if(c)return c;const f=F[name];c=document.createElement('canvas');c.width=f[2];c.height=f[3];const x=c.getContext('2d');x.drawImage(IMG.atlas,f[0],f[1],f[2],f[3],0,0,f[2],f[3]);
+ /* v38: 变体名以 ~ 结尾 = 去刀（村民/僧人/铁匠等平民 NPC 不再人人持刀）：刀身是帧里最大的一块亮色连通区，整块抹掉，手中只剩刀柄，再由 npcProp 画扫帚/锡杖/手杖/锤 */
+ if(variant.endsWith('~')){variant=variant.slice(0,-1);stripBlade(x,c.width,c.height)}
  if(variant!=='base'){const d=x.getImageData(0,0,c.width,c.height),p=d.data;let tint=null,v=VARS[variant];if(variant[0]=='#'){tint=[parseInt(variant.slice(1,3),16),parseInt(variant.slice(3,5),16),parseInt(variant.slice(5,7),16)]}
   for(let i=0;i<p.length;i+=4){if(!p[i+3])continue;const r=p[i],g=p[i+1],b=p[i+2];
    if(variant==='flash'){p[i]=p[i+1]=p[i+2]=255;continue}
@@ -30,6 +32,10 @@ function frameCv(name,variant){const key=name+'|'+variant;let c=vcache[key];if(c
    else if(mx<75){const k=.45+mx/75*.75;p[i]=Math.min(255,v.body[0]*k+mx*.2);p[i+1]=Math.min(255,v.body[1]*k+mx*.2);p[i+2]=Math.min(255,v.body[2]*k+mx*.2)}}
   x.putImageData(d,0,0)}
  vcache[key]=c;return c}
+function stripBlade(x,W,H){const d=x.getImageData(0,0,W,H),p=d.data,br=new Uint8Array(W*H),lab=new Int32Array(W*H);
+ for(let i=0,j=0;i<p.length;i+=4,j++){if(!p[i+3])continue;const r=p[i],g=p[i+1],b=p[i+2];if(Math.max(r,g,b)>=75&&!(r>110&&r-g>55&&r-b>55))br[j]=1}
+ let best=0,bestN=0,id=0;const st=[];for(let s=0;s<br.length;s++){if(!br[s]||lab[s])continue;id++;let n=0;lab[s]=id;st.push(s);while(st.length){const q=st.pop();n++;const qx=q%W,qy=(q/W)|0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=qx+dx,ny=qy+dy;if(nx<0||ny<0||nx>=W||ny>=H)continue;const k=ny*W+nx;if(br[k]&&!lab[k]){lab[k]=id;st.push(k)}}}if(n>bestN){bestN=n;best=id}}
+ if(bestN<300)return;for(let j=0;j<lab.length;j++)if(lab[j]===best)p[j*4+3]=0;x.putImageData(d,0,0)}
 const SPR=.5;
 function drawFrame(ctx,name,variant,x,y,face,sc,alpha,rot){const f=F[name];if(!f)return;const c=frameCv(name,variant);ctx.save();ctx.translate(x,y);if(rot)ctx.rotate(rot);ctx.scale(face*sc*SPR,sc*SPR);if(alpha!=null)ctx.globalAlpha=alpha;ctx.drawImage(c,-f[4],-f[3]);ctx.restore()}
 function vib(p){if(!SV.set.vib)return;try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
@@ -525,7 +531,7 @@ this.en.splice(i,1);if(e.clone)return;if(!silent)this.smAdd(e.boss?10:e.named?6:
   this.drawGround(c);if(this.mode==='world'&&window.drawWorld)drawWorld(c,this,false);this.drawHazards(c,false);
   for(const cl of this.clouds){const g=c.createRadialGradient(cl.x,GY-30,5,cl.x,GY-30,cl.r*1.2);g.addColorStop(0,`rgba(90,200,90,${.25*Math.min(1,cl.life)})`);g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(cl.x-cl.r*1.2,GY-130,cl.r*2.4,140)}
   for(const k of this.corpses){const fr=k.t<.12?'_31':k.t<.3?'_38':k.t<.5?'_32':'_33';drawFrame(c,fr,k.v,k.x,GY,k.face,k.sc,k.t>1.8?Math.max(0,1-(k.t-1.8)/.8):1)}
-  if(this.vill){const v=this.vill;drawFrame(c,'_1',v.flash>0?'flash':'villager',v.x,GY,-1,.9);c.fillStyle='rgba(10,8,14,.85)';c.fillRect(v.x-26,GY-112,52,6);c.fillStyle='#86efac';c.fillRect(v.x-25,GY-111,50*Math.max(0,v.hp/v.max),4);c.fillStyle='#fff';c.font='900 10px SBSerif,serif';c.textAlign='center';c.fillText('村人',v.x,GY-117)}
+  if(this.vill){const v=this.vill;drawFrame(c,'_1',v.flash>0?'flash~':'villager~',v.x,GY,-1,.9);c.fillStyle='rgba(10,8,14,.85)';c.fillRect(v.x-26,GY-112,52,6);c.fillStyle='#86efac';c.fillRect(v.x-25,GY-111,50*Math.max(0,v.hp/v.max),4);c.fillStyle='#fff';c.font='900 10px SBSerif,serif';c.textAlign='center';c.fillText('村人',v.x,GY-117)}
   c.globalCompositeOperation='lighter';for(const a of this.after)drawFrame(c,a.f,a.c,a.x,a.y,a.face,1,a.a*.6);c.globalCompositeOperation='source-over';
   if(this.mode==='world'&&window.drawWorld)drawWorld(c,this,'mid');for(const e of this.en)this.drawEnemy(c,e);
   this.drawPlayer(c);

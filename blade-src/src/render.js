@@ -3,7 +3,7 @@ Object.assign(Game.prototype,{
   // 星
   c.fillStyle='rgba(255,255,255,.5)';for(let i=0;i<40;i++){const x=(i*137.5)%W,y=(i*71.3)%(GY*.6);if((i+Math.floor(t*2))%7)c.fillRect(x,y,1,1)}
   // 月
-  if(wd.moon!=='none'&&F.moon){const red=wd.moon==='red'||this.wave>=10;const mx=W*.74,my=LH*.24,mr=LH*.17;const g=c.createRadialGradient(mx,my,mr*.6,mx,my,mr*2.6);g.addColorStop(0,red?'rgba(225,40,50,.35)':'rgba(200,210,255,.18)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(mx-mr*3,my-mr*3,mr*6,mr*6);
+  if(wd.moon!=='none'&&F.moon){const red=wd.moon==='red'||this.mode!=='world'&&this.wave>=10;const mx=W*.74,my=LH*.24,mr=LH*.17;const g=c.createRadialGradient(mx,my,mr*.6,mx,my,mr*2.6);g.addColorStop(0,red?'rgba(225,40,50,.35)':'rgba(200,210,255,.18)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(mx-mr*3,my-mr*3,mr*6,mr*6);
    const mc=frameCv('moon',red?'redmoon':'palemoon');c.drawImage(mc,mx-mr,my-mr,mr*2,mr*2);
    c.fillStyle=red?'rgba(40,0,6,.5)':'rgba(10,12,24,.45)';for(let i=0;i<3;i++){const cy=my+mr*(-.4+i*.45)+Math.sin(t*.2+i)*4;c.beginPath();c.ellipse(mx+Math.sin(t*.1+i*2)*mr*.6,cy,mr*1.4,mr*.09,0,0,7);c.fill()}}
   const par=this.mode==='world'?this.camX/W*.5:(this.p.x-W/2)/W;const sp=[.04,.09,.16,.26];
