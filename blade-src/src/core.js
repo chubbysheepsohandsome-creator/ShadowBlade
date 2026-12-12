@@ -46,7 +46,7 @@ const AU={ctx:null,get on(){return!!SV.set.snd},buf:{},grp:{},master:null,bgmT:n
    this.verb=C.createConvolver();this.verb.buffer=ir;const vg=C.createGain();vg.gain.value=.55;const vlp=C.createBiquadFilter();vlp.type='lowpass';vlp.frequency.value=4200;this.verb.connect(vlp);vlp.connect(vg);vg.connect(this.master);
    const nl=C.sampleRate;this.noise=C.createBuffer(1,nl,C.sampleRate);const d=this.noise.getChannelData(0);for(let i=0;i<nl;i++)d[i]=Math.random()*2-1;
    for(const k in ASSETS.snd){const base=k.replace(/\d+$/,'');(this.grp[base]=this.grp[base]||[]).push(k);const bin=atob(ASSETS.snd[k]);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);try{C.decodeAudioData(u.buffer,buf=>this.buf[k]=buf,()=>{})}catch(e){}}}
-  if(this.ctx.state==='suspended')this.ctx.resume();if(!this.bgmT)this.bgm()},
+  if(this.ctx.state==='suspended')this.ctx.resume();if(!this.bgmT)this.bgm();if(!this.ambT)this.ambT=setInterval(()=>{try{this.ambTick()}catch(e){}},250)},
  pickK(k){if(this.buf[k])return k;const g=this.grp[this.ALIAS[k]||k];if(!g||!g.length)return null;let c=g[Math.floor(Math.random()*g.length)];if(g.length>1&&c===this.last[k])c=g[(g.indexOf(c)+1)%g.length];this.last[k]=c;return c},
  play(k,vol=1,rate=1,delay=0,wet=0){if(!this.on||!this.ctx)return;const kk=this.pickK(k);if(!kk||!this.buf[kk])return;const C=this.ctx,s=C.createBufferSource();s.buffer=this.buf[kk];s.playbackRate.value=rate;const g=C.createGain();g.gain.value=vol;s.connect(g);g.connect(this.master);if(wet){const w=C.createGain();w.gain.value=wet;g.connect(w);w.connect(this.verb)}s.start(C.currentTime+delay)},
  tone(f,d,type='sine',v=.3,f2,delay=0){if(!this.on||!this.ctx)return;const t=this.ctx.currentTime+delay,o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+d+.02)},
@@ -68,6 +68,33 @@ const AU={ctx:null,get on(){return!!SV.set.snd},buf:{},grp:{},master:null,bgmT:n
  whoosh(){this.play('swing',.5,.75)},
  awaken(){[523,659,784,1046].forEach((f,i)=>this.tone(f,1.2,'sine',.14,null,i*.07));this.thump(55,.6,1.2)},
  hurt(){this.play('thud',.9,.8);this.play('flesh',.5,.75);this.thump(80,.6,.3)},
+ // 大世界环境音：每个地域一层柔和的底噪（海浪/竹风/山门风与远钟/鬼火噼啪/雪岭风啸/草原虫鸣），跨地域交叉淡化，交战时压低
+ AMBW:[[1,.25,0,0,0],[0,1,0,0,.25],[0,.45,.12,0,.3],[0,.12,1,0,0],[0,.2,0,1,0],[0,.35,.1,.12,1]],
+ ambOK(){return this.on&&(SV.set.amb??1)&&this.ctx&&this.ctx.state==='running'&&G&&(G.state==='PLAY'||G.state==='TALK'||G.state==='LVL')&&G.mode==='world'&&!document.hidden},
+ ambStart(){const C=this.ctx;if(this.amb)return;if(!this.ambN){const n=Math.floor(C.sampleRate*7.3);this.ambN=C.createBuffer(1,n,C.sampleRate);const d=this.ambN.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;const f=Math.floor(C.sampleRate*.05);for(let i=0;i<f;i++){const m=i/f;d[i]=d[i]*m+d[n-f+i]*(1-m)}}const src=C.createBufferSource();src.buffer=this.ambN;src.loop=true;const out=C.createGain();out.gain.value=0;out.connect(this.master);
+  const mk=(type,f,q,g)=>{const fl=C.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;const ga=C.createGain();ga.gain.value=0;src.connect(fl);fl.connect(ga);ga.connect(out);return{fl,ga,k:g}};
+  // 0 海浪 1 风 2 低沉火声 3 风啸 4 草风
+  const L=[mk('lowpass',420,.4,.5),mk('bandpass',850,.6,.16),mk('lowpass',170,.5,.7),mk('bandpass',600,3.2,.5),mk('bandpass',2600,.7,.06)];
+  src.start();this.amb={src,out,L,ev:{},w:[0,0,0,0,0,0],lv:0,off:0}},
+ ambStop(){const A=this.amb;if(!A)return;try{A.src.stop();A.src.disconnect();A.out.disconnect()}catch(e){}this.amb=null},
+ ambTick(){if(!this.ctx)return;const ok=this.ambOK(),A=this.amb;if(!ok){if(A){A.out.gain.setTargetAtTime(0,this.ctx.currentTime,.25);if(++A.off>8)this.ambStop()}return}
+  if(!A)this.ambStart();const B=this.amb;B.off=0;const C=this.ctx,t=C.currentTime,RWd=3200,x=G.p.x,r=Math.max(0,Math.min(5,Math.floor(x/RWd))),fx=x-r*RWd;
+  // 交界 ±320 px 内交叉淡化
+  const w=[0,0,0,0,0,0];let n=-1,a=0;if(fx<320&&r>0){n=r-1;a=.5-fx/640}else if(fx>RWd-320&&r<5){n=r+1;a=.5-(RWd-fx)/640}w[r]=1-Math.max(0,a);if(n>=0)w[n]=Math.max(0,a);B.w=w;
+  const fight=!!G.boss||G.en.some(e=>e.hp>0&&(e.aggro||e.boss)&&Math.abs(e.x-x)<700),lv=fight?.4:1;B.lv=lv;B.out.gain.setTargetAtTime(.9*lv,t,fight?.35:1.2);
+  const sw=.55+.45*Math.sin(t*.9),gust=.7+.3*Math.sin(t*.31)*Math.sin(t*.73+1);
+  B.L.forEach((l,i)=>{let v=0;for(let k=0;k<6;k++)v+=w[k]*this.AMBW[k][i];let m=1;if(i===0)m=.35+.65*sw;else if(i===1||i===4)m=gust;else if(i===3)m=.6+.4*Math.sin(t*.47);l.ga.gain.setTargetAtTime(v*l.k*m,t,.6)});
+  B.L[3].fl.frequency.setTargetAtTime(520+260*Math.sin(t*.37)+90*Math.sin(t*1.3),t,.5);B.L[0].fl.frequency.setTargetAtTime(300+260*sw,t,.5);
+  // 点缀：竹节相碰 / 远处寺钟 / 鬼火噼啪 / 虫鸣
+  const E=B.ev,now=performance.now(),due=(k,a2,b2)=>{if(!E[k])E[k]=now+rand(a2,b2)*500;if(now>=E[k]){E[k]=now+rand(a2,b2)*1000;return true}return false},sc=lv*(fight?.5:1);
+  if(w[1]>.3&&due('bam',5,11)){const f=rand(330,420);[0,rand(.09,.16)].forEach((d,j)=>this.ambTone(f*(j?1.22:1),.22,'triangle',.05*w[1]*sc,d,.35))}
+  if(w[2]>.3&&due('bell',16,26))this.ambBell(.06*w[2]*sc);
+  if(w[3]>.3&&due('crk',.25,1.1)){const k=1+Math.floor(Math.random()*3);for(let j=0;j<k;j++)this.ambClick(.05*w[3]*sc,j*rand(.02,.07))}
+  if(w[5]>.3&&due('cri',1.6,3.4)){const f=rand(3900,4500),k=3+Math.floor(Math.random()*3);for(let j=0;j<k;j++)this.ambTone(f,.045,'sine',.012*w[5]*sc,j*.07,0)}
+  if(w[0]>.3&&due('wood',9,16))this.ambTone(rand(95,125),.5,'sine',.05*w[0]*sc,0,.3,.7)},
+ ambTone(f,d,type,v,delay=0,wet=0,f2){if(v<=.0005)return;const C=this.ctx,t=C.currentTime+delay,o=C.createOscillator(),g=C.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f*f2,t+d);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.006);g.gain.exponentialRampToValueAtTime(.0005,t+d);o.connect(g);g.connect(this.master);if(wet){const wg=C.createGain();wg.gain.value=wet;g.connect(wg);wg.connect(this.verb)}o.start(t);o.stop(t+d+.03)},
+ ambBell(v){if(v<=.0005)return;[[98,4.5,1],[196,3.5,.5],[262,2.6,.3],[331,2,.22],[523,1.2,.1]].forEach(([f,d,m])=>this.ambTone(f,d,'sine',v*m,0,.8))},
+ ambClick(v,delay){if(v<=.0005)return;const C=this.ctx,t=C.currentTime+delay,s=C.createBufferSource();s.buffer=this.noise;const fl=C.createBiquadFilter();fl.type='bandpass';fl.frequency.value=rand(1400,2600);fl.Q.value=1.5;const g=C.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0005,t+.035);s.connect(fl);fl.connect(g);g.connect(this.master);s.start(t,Math.random()*.9);s.stop(t+.05)},
  bgm(){this.bgmT=setInterval(()=>{if(!this.on||!this.ctx||this.ctx.state!=='running'||!G||G.state!=='PLAY')return;const s=this.step%32,t=this.ctx.currentTime,boss=!!G.boss;
    if(s%8==0||s==14||s==30||(boss&&s%4==2)){const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.frequency.setValueAtTime(s%8==0?88:70,t);o.frequency.exponentialRampToValueAtTime(30,t+.2);g.gain.setValueAtTime(boss?.3:.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+.24)}
    if([0,3,6,10,16,19,22,26].includes(s)){const sc=[110,130.8,146.8,164.8,196,220];const f=sc[(this.step*7+s)%sc.length];const o=this.ctx.createOscillator(),fl=this.ctx.createBiquadFilter(),g=this.ctx.createGain();o.type='triangle';o.frequency.value=f;fl.type='lowpass';fl.frequency.setValueAtTime(700,t);fl.frequency.exponentialRampToValueAtTime(160,t+.18);g.gain.setValueAtTime(.07,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(fl);fl.connect(g);g.connect(this.master);o.start(t);o.stop(t+.22)}
