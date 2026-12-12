@@ -45,6 +45,8 @@ body[data-auto="1"] #bGas{display:none}
 #bHand{width:58px;height:58px;right:max(112px,calc(var(--sr) + 94px));bottom:max(96px,calc(var(--sb) + 84px));font-size:12px}
 #bEnter{width:58px;height:58px;right:max(28px,calc(var(--sr) + 10px));bottom:max(122px,calc(var(--sb) + 110px));font-size:13px;border-color:#93c5fd;color:#93c5fd}
 #bEnter.pulse{animation:pl .8s infinite alternate}@keyframes pl{to{box-shadow:0 0 18px #60a5fa;background:rgba(96,165,250,.4)}}
+/* 2026-12-13: car on fire — 「下车」 flashes orange and shows the seconds left inside the button (no extra element to collide with the minimap on short screens), so a phone player sees where to tap and how long is left after the big banner fades */
+#bEnter.hot{border-color:#fb923c;color:#fff;line-height:1.15;animation:ht .35s infinite alternate}@keyframes ht{from{background:rgba(234,88,12,.55)}to{background:rgba(234,88,12,.95);box-shadow:0 0 22px #f97316}}
 #bHorn{width:44px;height:44px;right:max(186px,calc(var(--sr) + 168px));bottom:max(90px,calc(var(--sb) + 78px));font-size:18px}
 #job{position:fixed;left:50%;bottom:max(90px,calc(var(--sb) + 80px));transform:translateX(-50%);background:rgba(15,23,42,.9);border:1px solid rgba(253,224,71,.6);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:4px;align-items:center;width:min(360px,60vw);text-align:center}
 #job small{color:#cbd5e1;font-size:12px}
