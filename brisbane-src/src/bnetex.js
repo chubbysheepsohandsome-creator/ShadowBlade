@@ -94,13 +94,36 @@ function shed() { const W = 256, H = 256; const [c, x] = cv(W, H); x.fillStyle =
 
 // 5 混凝土商业楼 16m（4 层，带状窗 + 底层店面）
 function concrete() { const W = 512, H = 512; const [c, x] = cv(W, H); const [e, y] = cv(W, H); y.fillStyle = '#000'; y.fillRect(0, 0, W, H);
-  x.fillStyle = '#cfc9bd'; x.fillRect(0, 0, W, H); noise(x, W, H, 22, 12000);
-  const fl = 4, fh = H / fl;
-  for (let f = 0; f < fl; f++) { const Y = f * fh; x.fillStyle = 'rgba(0,0,0,.08)'; x.fillRect(0, Y + fh - 4, W, 4);
-    let X = 10; while (X < W - 20) { const ww = rr(60, 110); x.fillStyle = glassGrad(x, X, Y + 26, ww, fh - 56, true); x.fillRect(X, Y + 26, ww, fh - 56); x.fillStyle = '#8f8a80'; x.fillRect(X, Y + 26 + (fh - 56) / 2, ww, 3); x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(X, Y + fh - 30, ww, 4);
-      if (R() < .28) { y.fillStyle = `rgba(255,240,210,${rr(.4, .8)})`; y.fillRect(X + 2, Y + 28, ww - 4, fh - 60) } X += ww + rr(14, 30) } }
-  // 空调外机
-  for (let i = 0; i < 5; i++) { const X = rr(10, W - 40), Y = Math.floor(rr(0, fl)) * fh + fh - 26; x.fillStyle = '#e8e6e0'; x.fillRect(X, Y, 30, 20); x.strokeStyle = '#999'; x.strokeRect(X + 3, Y + 3, 16, 14) }
+  // 预制混凝土板外墙：12m = 4 层 × 4 开间（3m）。底色 + 大块色斑 + 细骨料颗粒
+  x.fillStyle = '#d2ccc0'; x.fillRect(0, 0, W, H);
+  const blot = (X, Y, r, a) => { for (const dx of [-W, 0, W]) for (const dy of [-H, 0, H]) { const g = x.createRadialGradient(X + dx, Y + dy, 0, X + dx, Y + dy, r); g.addColorStop(0, a); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(X + dx - r, Y + dy - r, r * 2, r * 2) } };
+  for (let i = 0; i < 26; i++) blot(R() * W, R() * H, rr(40, 120), R() < .5 ? `rgba(90,82,70,${rr(.05, .11)})` : `rgba(255,252,240,${rr(.06, .12)})`);
+  noise(x, W, H, 26, 16000);
+  const fl = 4, fh = H / fl, col = 4, cw = W / col, ww = 82, wh = 70, wy = 30; // 窗洞
+  // 板缝：每层楼板处横缝，每两开间竖缝（深线 + 下侧高光）
+  for (let f = 0; f < fl; f++) { const Y = f * fh + fh - 2; x.fillStyle = 'rgba(40,36,30,.45)'; x.fillRect(0, Y, W, 2); x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(0, (Y + 2) % H, W, 1) }
+  for (let k = 0; k < col; k += 2) { const X = k * cw; x.fillStyle = 'rgba(40,36,30,.40)'; x.fillRect(X, 0, 2, H); x.fillStyle = 'rgba(255,255,255,.16)'; x.fillRect(X + 2, 0, 1, H) }
+  for (let f = 0; f < fl; f++) for (let k = 0; k < col; k++) { const X = k * cw + (cw - ww) / 2, Y = f * fh + wy;
+    // 雨痕：窗台两角往下流的灰色水渍（跨贴图上下边界时回绕）
+    for (const sx of [X + 3, X + ww - 7]) if (R() < .7) { const L = rr(30, 110), Y0 = Y + wh + 8; for (const dy of [0, -H]) { const g = x.createLinearGradient(0, Y0 + dy, 0, Y0 + dy + L); g.addColorStop(0, `rgba(70,66,58,${rr(.22, .36)})`); g.addColorStop(1, 'rgba(70,66,58,0)'); x.fillStyle = g; x.fillRect(sx + rr(-2, 2), Y0 + dy, rr(3, 7), L) } }
+    // 窗洞内侧阴影（凹进去的深度感：上、左深，右下浅）
+    x.fillStyle = '#6f6a60'; x.fillRect(X - 4, Y - 4, ww + 8, wh + 8); x.fillStyle = '#9b958a'; x.fillRect(X, Y + wh - 2, ww + 4, 6); x.fillRect(X + ww, Y, 4, wh + 4);
+    // 玻璃：天空反射（上亮下暗）+ 每扇略不同
+    const t = rr(-.08, .08), g = x.createLinearGradient(X, Y, X + ww * .4, Y + wh); g.addColorStop(0, `rgb(${120 + t * 200 | 0},${146 + t * 200 | 0},${166 + t * 180 | 0})`); g.addColorStop(.55, '#4d6476'); g.addColorStop(1, '#2d3d4a');
+    x.fillStyle = g; x.fillRect(X + 2, Y + 2, ww - 2, wh - 2);
+    // 室内：百叶/窗帘（浅色）或深色室内
+    const rnd = R(); if (rnd < .35) { const bh = (wh - 4) * rr(.25, .9); x.fillStyle = `rgba(222,216,200,${rr(.55, .8)})`; x.fillRect(X + 3, Y + 3, ww - 4, bh); x.fillStyle = 'rgba(0,0,0,.10)'; for (let j = Y + 6; j < Y + 3 + bh; j += 4) x.fillRect(X + 3, j, ww - 4, 1) }
+    else if (rnd < .5) { x.fillStyle = `rgba(235,230,215,${rr(.35, .55)})`; x.fillRect(X + 3, Y + 3, ww * .3, wh - 4); x.fillRect(X + ww * .7, Y + 3, ww * .3 - 1, wh - 4) }
+    // 斜向高光一条
+    x.fillStyle = 'rgba(255,255,255,.07)'; x.beginPath(); x.moveTo(X + ww * .15, Y + 2); x.lineTo(X + ww * .45, Y + 2); x.lineTo(X + ww * .2, Y + wh); x.lineTo(X + 2, Y + wh); x.fill();
+    // 铝窗框 + 中梃
+    x.strokeStyle = '#a9aba6'; x.lineWidth = 3; x.strokeRect(X + 1.5, Y + 1.5, ww - 1, wh - 1); x.fillStyle = '#a9aba6'; x.fillRect(X + ww / 2 - 1.5, Y, 3, wh); x.fillRect(X, Y + wh * .3, ww, 2);
+    x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(X, Y, ww, 1);
+    // 窗台：突出的混凝土条（上沿亮，下方投影）
+    x.fillStyle = '#e2ddd2'; x.fillRect(X - 8, Y + wh + 2, ww + 16, 6); x.fillStyle = 'rgba(255,255,255,.4)'; x.fillRect(X - 8, Y + wh + 2, ww + 16, 1); x.fillStyle = 'rgba(30,26,20,.32)'; x.fillRect(X - 6, Y + wh + 8, ww + 12, 4);
+    if (R() < .28) { y.fillStyle = `rgba(255,240,210,${rr(.4, .8)})`; y.fillRect(X + 3, Y + 3, ww - 4, wh - 4) } }
+  // 空调外机（挂在窗下）
+  for (let i = 0; i < 4; i++) { const k = Math.floor(rr(0, col)), f = Math.floor(rr(0, fl)), X = k * cw + rr(14, cw - 50), Y = f * fh + wy + wh + 16; x.fillStyle = '#e8e6e0'; x.fillRect(X, Y, 32, 20); x.fillStyle = '#9a9a96'; x.beginPath(); x.arc(X + 11, Y + 10, 7, 0, 7); x.fill(); x.fillStyle = 'rgba(0,0,0,.3)'; x.fillRect(X, Y + 20, 32, 3) }
   return [T(c), T(e)] }
 
 // 屋顶：波纹铁皮（白底，用顶点颜色染色）
