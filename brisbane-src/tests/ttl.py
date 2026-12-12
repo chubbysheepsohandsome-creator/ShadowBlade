@@ -1,4 +1,4 @@
-# Traffic-light bulbs: pair colours consistent + GPU upload size per frame (old build ~32 KB/frame, v32+ <1 KB).
+# Traffic-light bulbs: pair colours consistent (only the near slots 0..count, v100+) + GPU upload size per frame (old build ~32 KB/frame, v32+ <1 KB).
 import asyncio,os,sys
 from playwright.async_api import async_playwright
 async def main():
@@ -20,9 +20,9 @@ async def main():
       await pg.wait_for_timeout(1500)
       r=await pg.evaluate("""(()=>{const B=__BU,tl=B.userData.tl,a=B.instanceColor.array;let bad=0;
        // sample state at last rendered time is unknown; accept states matching either colour code of current or previous phase
-       for(let k=0;k<tl.length;k++){const g=a[k*6+1],r=a[k*6];const s=r<.2&&g>.9?'G':r>.9&&g>.7?'Y':'R';const g2=a[k*6+4],r2=a[k*6+3];const s2=r2<.2&&g2>.9?'G':r2>.9&&g2>.7?'Y':'R';
+       for(let k=0;k<B.count/2;k++){const g=a[k*6+1],r=a[k*6];const s=r<.2&&g>.9?'G':r>.9&&g>.7?'Y':'R';const g2=a[k*6+4],r2=a[k*6+3];const s2=r2<.2&&g2>.9?'G':r2>.9&&g2>.7?'Y':'R';
         const ok={'G':['R'],'Y':['Y'],'R':['G','R']};if(!(ok[s]||[]).includes(s2))bad++}
-       return [bad,tl.length,B.instanceColor.version]})()""")
+       return [bad,(B.count/2)+"/"+tl.length,B.instanceColor.version]})()""")
       mism_tot+=r[0]
     v1=await pg.evaluate("[__BU.instanceColor.version, performance.now()]")
     # pg.evaluate("__G.renderer?__G.renderer.info.render.frame:0")

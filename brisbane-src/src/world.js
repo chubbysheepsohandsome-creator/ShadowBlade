@@ -339,7 +339,9 @@ export function buildCity(scene) {
   for (const n of lights) { const sp = cornerSpot(n, n.ax + Math.PI / 4); if (!sp) continue; const [x, z] = sp; n.tlc = sp; tlG.box(x, 2.3, z, .16, 4.6, .16, C3(0x3a3d40)); for (const a2 of [n.ax, n.ax + Math.PI / 2]) tlG.box(x + Math.sin(a2) * .22, 4.6, z + Math.cos(a2) * .22, .42, 1.15, .3, C3(0x22262a), a2); addSolid(x, z, .4, .4, 5); n.tlx = x; n.tlz = z; tl.push(n) }
   scene.add(new THREE.Mesh(tlG.build(), lam));
   const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.14, 8, 6), new THREE.MeshBasicMaterial(), Math.max(1, tl.length * 2)); bulbs.userData.tl = tl; scene.add(bulbs);
-  const M2 = new THREE.Matrix4(); tl.forEach((n, k) => { const M = M2; M.makeTranslation(n.tlx + Math.sin(n.ax) * .4, 4.75, n.tlz + Math.cos(n.ax) * .4); bulbs.setMatrixAt(k * 2, M); M.makeTranslation(n.tlx + Math.sin(n.ax + Math.PI / 2) * .4, 4.75, n.tlz + Math.cos(n.ax + Math.PI / 2) * .4); bulbs.setMatrixAt(k * 2 + 1, M) });
+  // v100: 只画相机附近的灯泡 —— 以前全城 2,600+ 个 80 面小球每帧都画（白天也 ~21 万三角，占一帧三成），0.28 m 的灯泡 300 m 外已不到 1 px。
+  // bp = 每个红绿灯两颗灯泡的 x,z；main.js 相机每移动 25 m 把半径 TLB.R 内的灯泡压到实例槽前面并设 count（颜色只写这些）
+  const bp = new Float32Array(tl.length * 4); tl.forEach((n, k) => { bp[k * 4] = n.tlx + Math.sin(n.ax) * .4; bp[k * 4 + 1] = n.tlz + Math.cos(n.ax) * .4; bp[k * 4 + 2] = n.tlx + Math.sin(n.ax + Math.PI / 2) * .4; bp[k * 4 + 3] = n.tlz + Math.cos(n.ax + Math.PI / 2) * .4 }); bulbs.userData.bp = bp; bulbs.count = 0;
   // ===== 界线路障（红白条纹，车头刚好顶到时就是 20 m 墙）=====
   { const bg = new GB(), M = 2.4, X0 = PLAY.x0 - M, X1 = PLAY.x1 + M, Z0 = PLAY.z0 - M, Z1 = PLAY.z1 + M, RED = C3(0xc8262a), WHT = C3(0xf2f2ee), LEG = C3(0x3a3d40);
     for (const e of edges) { if (!e.car) continue; let A = nodes[e.a], B = nodes[e.b]; if (A.oob === B.oob) continue; if (A.oob) [A, B] = [B, A];
