@@ -55,6 +55,7 @@ const CHARMS=[
  {id:'lucky',n:'招财猫',icon:'coins',desc:'获得的魂玉 +35%。',price:900},
  {id:'thunder',n:'雷符',icon:'lightning-storm',desc:'每第 8 次命中自动召唤落雷。',price:1000},
  {id:'bell',n:'暮钟',icon:'ringing-bell',desc:'每弹刀 3 次，回复 1 枚灵符。',price:900},
+ {id:'wind',n:'听风',icon:'wind-slap',desc:'见切判定窗口 +40%（突刺可更早见切）。',price:1000},
  {id:'undying',n:'不屈之念',icon:'lotus-flower',desc:'每关一次：受到致命伤时以 1 点生命复活。',price:1500}];
 const PERMS=[
  {id:'hp',n:'体魄',icon:'muscle-up',desc:'生命上限 +1',max:3,cost:[300,700,1400]},

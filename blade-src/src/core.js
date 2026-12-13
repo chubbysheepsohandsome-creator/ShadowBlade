@@ -213,7 +213,7 @@ class Game{
  nearest(maxD=1e9){let b=null,m=maxD;for(const e of this.en){if(e.tele)continue;const d=Math.abs(e.x-this.p.x);if(d<m){m=d;b=e}}return b}
  busy(){const s=this.p.st;return s==='EXECUTE'||s==='MIKIRI'||s==='HEAL'||this.p.umb>0}
  deflect(){const p=this.p;if(p.st==='EXECUTE'||p.st==='HEAL')return;const n=this.nearest(260);if(n)p.face=n.x>=p.x?1:-1;
-  for(const e of this.en){const d=Math.abs(e.x-p.x);if(e.atk==='THRUST'&&(e.st==='WINDUP'||e.st==='STRIKE')&&!e.parried&&d<e.range+60&&e.wT>=e.wD-.45*this.eyeMul){this.mikiri(e);return}}
+  for(const e of this.en){const d=Math.abs(e.x-p.x);if(e.atk==='THRUST'&&(e.st==='WINDUP'||e.st==='STRIKE')&&!e.parried&&d<e.range+60&&e.wT>=e.wD-.45*this.eyeMul*(this.CH.has('wind')?1.4:1)){this.mikiri(e);return}}
   p.st='DEFLECT';p.stD=p.stT=.32;p.defW=(.2+(this.skills.has('parry_1')?.06:0))*this.eyeMul;let any=false;
   for(const e of this.en){const d=Math.abs(e.x-p.x);if((e.atk==='NORMAL')&&d<e.range+40&&e.st==='WINDUP'&&e.wT>=e.wD-.22*this.eyeMul&&!e.parried&&e.tgt!=='v'){this.parry(e);any=true}}
   for(const pr of this.proj){if(pr.own==='e'&&pr.parry&&Math.abs(pr.x-p.x)<80&&Math.abs(pr.y-(p.y-50))<70){this.reflect(pr);any=true}}
