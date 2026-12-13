@@ -4,7 +4,7 @@ import { KIT, instanceBuildings } from './assets.js';
 import { makeTextures } from './textures.js';
 import { makeBneTex, signAtlas, poolTex } from './bnetex.js';
 import { BNE } from './bnedata.js';
-import { ndWheel, ndStoryBridge, storyBridgeMat, ndCityHall, isHallFootprint, ndStreetFurniture, wetRoad, riverShade, wetLampStreaks } from './extras.js';
+import { ndWheel, ndStoryBridge, storyBridgeMat, archBridgeMat, ndCityHall, isHallFootprint, ndStreetFurniture, wetRoad, riverShade, wetLampStreaks } from './extras.js';
 export let TX = null;
 
 // ---------- 随机 ----------
@@ -452,8 +452,11 @@ function buildBridge(b, lam) { if (b.style === 'story') return ndStoryBridge(b);
   if (b.style === 'story') { for (const t of [.3, .7]) for (const sd of [-1, 1]) along(t, sd * hw, Y + 22, 1.8, 44, 1.8, 0x5a6a7a); for (const t of [.3, .7]) along(t, 0, Y + 43, hw * 2 + 2, 1.4, 1.4, 0x5a6a7a);
     for (let i = 0; i <= 60; i++) { const t = i / 60; let h; if (t < .3) h = 8 + 34 * (t / .3) ** 1.5; else if (t > .7) h = 8 + 34 * ((1 - t) / .3) ** 1.5; else h = 8 + 34 * (1 - Math.sin(Math.PI * (t - .3) / .4)) * .85 + 4; for (const sd of [-1, 1]) { along(t, sd * hw, Y + h / 2, .5, h, .5, 0x5a6a7a); along(t, sd * hw, Y + h, .7, .7, len / 60 + .4, 0x6a7a8a); if (i % 2 === 0) along(t + .5 / 60, sd * hw, Y + h * .55, .3, h * 1.05, .3, 0x51606e) } }
     for (const t of [.3, .7]) along(t, 0, Y / 2 - 2, hw * 2, Y + 4, 6, 0x8a8780) }
-  else if (b.style === 'arch') { for (let i = 0; i <= 30; i++) { const t = i / 30, y = Y - 1.5 - 5.5 * Math.sin(Math.PI * t); for (const sd of [-1, 1]) along(t, sd * (hw - 1), y, 1, 1.5, len / 30 + .4, 0xd8d0bc) } }
-  const m = new THREE.Mesh(gb.build(), lam); m.castShadow = true; return m }
+  else if (b.style === 'arch') { // 三跨混凝土拱（拱脚在水面、拱顶贴桥面底，原来是倒挂的）+ 桥面挑檐（夜里装灯珠）
+    const SP = [[0, .3], [.3, .7], [.7, 1]]; for (const [t0, t1] of SP) { const n = Math.max(8, Math.round((t1 - t0) * 72)); for (let i = 0; i <= n; i++) { const u = i / n, t = t0 + (t1 - t0) * u, y = .5 + (Y - 2.05 - .5) * 4 * u * (1 - u); for (const sd of [-1, 1]) along(t, sd * (hw - 1.6), y, 1, 1.5, len * (t1 - t0) / n + .4, 0xd8d0bc) } }
+    for (const sd of [-1, 1]) along(.5, sd * (hw - .5), Y - .55, .3, .7, len, 0xc9c2b0) }
+  let mt = lam; if (b.style === 'arch') { mt = archBridgeMat(b, hw - .65); NIGHT_MATS.push([mt, 1]) }
+  const m = new THREE.Mesh(gb.build(), mt); m.castShadow = true; return m }
 
 // ---------- 地标 ----------
 function buildLandmarks(scene, lam) { const out = {}; const g = new GB();

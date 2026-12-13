@@ -46,6 +46,22 @@ float run=pow(.5+.5*sin(rr*.55-uWt*2.2),6.);
 vec3 c=led*(outer*1.9+inner*.7)+spoke*mix(vec3(.75,.82,1.),led,.35)*(.28+1.1*run)*smoothstep(1.5,3.,rr);
 totalEmissiveRadiance*=c*alb;`}}`) };
   m.customProgramCacheKey = () => 'wheel' + foot; WHEEL_MATS.push(m); return m }
+// 威廉·乔利桥夜间灯光：混凝土拱底 = 彩色 LED 洗墙灯（两端青蓝 → 拱顶紫，每 8 m 一盏灯的光斑），桥面两侧挑檐 = 每 3 m 一颗暖白灯珠 + 一条淡冷白灯线。
+// 用世界坐标算沿桥距离/侧向偏移（网格就是世界坐标），乘以混凝土底色；白天 emissiveIntensity=0，不加网格不加 draw call
+export function archBridgeMat(b, hw) { const dx = b.bx - b.ax, dz = b.bz - b.az, L = Math.hypot(dx, dz);
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0 });
+  m.onBeforeCompile = sh => { sh.uniforms.uAb = { value: new THREE.Vector4(b.ax, b.az, dx / L, dz / L) }; sh.uniforms.uLb = { value: new THREE.Vector3(L, hw, b.y) };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAb;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAb=position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAb;uniform vec4 uAb;uniform vec3 uLb;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{vec2 q=vAb.xz-uAb.xy;float a=dot(q,uAb.zw),sd=abs(dot(q,vec2(-uAb.w,uAb.z))),t=a/uLb.x;vec3 alb=diffuseColor.rgb*.85+.05;
+float fas=step(uLb.y-.15,sd);
+float cr=1.-abs(t*2.-1.);vec3 led=mix(vec3(.12,.72,1.),vec3(.72,.22,1.),smoothstep(.25,.9,cr));
+float df=(fract(a/8.)-.5)*8.;float pool=.45+1.1*exp(-df*df/5.);float low=1.+.5*(1.-smoothstep(1.,4.,vAb.y));
+led=mix(led,vec3(.85,.88,1.),.22);vec3 arch=led*pool*low*.7;
+float dc=(fract(a/3.)-.5)*3.;float bead=exp(-dc*dc/.05)*smoothstep(.25,.05,abs(vAb.y-(uLb.z-.55)));
+vec3 fasc=vec3(1.,.82,.55)*bead*3.+vec3(.7,.8,1.)*.18;
+totalEmissiveRadiance*=mix(arch,fasc,fas)*alb;}`) };
+  m.customProgramCacheKey = () => 'archbr'; return m }
 export function ndStoryBridge(b) { const o = art().model('story-truss', art().storyBridge); const dx = b.bx - b.ax, dz = b.bz - b.az; o.position.set((b.ax + b.bx) * .5, b.y, (b.az + b.bz) * .5); o.rotation.y = Math.atan2(dx, dz); o.scale.set(Math.max(1, (b.w + 2) / 28), 1, Math.hypot(dx, dz) / 282); o.receiveShadow = true; o.material = bridgeMat(); return o }
 // 故事桥夜间泛光：桥面高度的 LED 投光灯沿两侧桁架每个节间往上打（冷白，顶部略偏蓝紫），乘以钢材底色，白天 emissiveIntensity=0
 let BRIDGE_MAT = null;
