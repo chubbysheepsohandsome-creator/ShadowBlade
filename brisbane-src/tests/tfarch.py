@@ -1,5 +1,5 @@
 # v88 gate: far-chunk merge (world.js FARCH); v94 adds the 4x4 level (mode 'g2' = 2x2 only, for comparison). Same frame rendered with the merge off and on (traffic hidden):
-# PASS when the merge saves draw calls, triangles rise < 5%, and the two images are (near) pixel-identical.
+# PASS when the merge saves draw calls, triangles rise < max(5%, 20k) (v108: absolute floor, FARCH.xb is an absolute 15k budget and v108 cut ~75k lamp tris from the base), and the two images are (near) pixel-identical.
 import asyncio,os,base64
 from playwright.async_api import async_playwright
 URL=os.environ.get('B3D','file://'+os.path.abspath('dist/index.html'))
@@ -28,7 +28,7 @@ async def main():
       r=await pg.evaluate(AB); shot=r.pop('shot')
       if os.environ.get('SHOTS'): open(f"{os.environ['SHOTS']}/farch_{hr}_{name}.png",'wb').write(base64.b64decode(shot.split(',')[1]))
       print(hr,name,r)
-      if r['on']['calls']>r['off']['calls'] or r['on']['tris']>r['off']['tris']*1.05 or r['diff']>0.5: ok=False
+      if r['on']['calls']>r['off']['calls'] or r['on']['tris']-r['off']['tris']>max(r['off']['tris']*.05,20000) or r['diff']>0.5: ok=False
       saved+=r['off']['calls']-r['on']['calls']
     print('ERR',errs[:5])
     print('RESULT','PASS' if ok and saved>0 and not errs else 'FAIL','saved calls total',saved)

@@ -124,6 +124,17 @@ const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sp = new THREE.Sphe
 const _bd = (b, cp) => Math.hypot(Math.max(b.min.x - cp.x, 0, cp.x - b.max.x), Math.max(b.min.z - cp.z, 0, cp.z - b.max.z));
 // v94: 再上一级 —— 4×4 组整体离相机超过 D 时，同材质可以一次画完整组（省下 2×2 方案剩下的那几次 call），代价是顺带画出视锥外/雾外的子块。
 // 每帧多画的三角形总共不超过 xb：候选按「多画三角形 / 省下的 call」从小到大挑，超预算的照旧走 2×2/单块。
+// v110 Kenney 路灯杆(InstancedMesh, 817 根 × 92 面)以前每帧全图画出(主画面+阴影各一次, ~15 万面)。
+// 现在只把相机 NEARKIT.R(420 m, 雨天 fog.far+30)内的实例按距离打包进前 count 个槽位；相机移动 > 25 m 才重排。
+// 0.25 m 粗的灯杆过了 ~100 m 就不到 1 像素，420 m 外又被雾吞掉 40% 以上；灯头/光池是另外的网格，不受影响。
+export const NEARKIT = { on: true, R: 420, m: 30, list: [] };
+function nearPack(im) { const a = im.instanceMatrix.array, n = im.count, xz = new Float32Array(n * 2); for (let i = 0; i < n; i++) { xz[i * 2] = a[i * 16 + 12]; xz[i * 2 + 1] = a[i * 16 + 14] } im.userData.nk = { all: a.slice(), xz, n, R: -1, x: 0, z: 0 }; NEARKIT.list.push(im) }
+export function nearKit(cam, fogFar) {
+  const cx = cam.position.x, cz = cam.position.z, R = NEARKIT.on ? Math.min(NEARKIT.R, fogFar + NEARKIT.m) : 1e9, R2 = R * R;
+  for (const im of NEARKIT.list) { const k = im.userData.nk; if (k.R === R && Math.abs(cx - k.x) + Math.abs(cz - k.z) <= 25) continue; k.R = R; k.x = cx; k.z = cz;
+    const a = im.instanceMatrix.array; let c = 0; for (let i = 0; i < k.n; i++) { const dx = k.xz[i * 2] - cx, dz = k.xz[i * 2 + 1] - cz; if (dx * dx + dz * dz < R2) { if (c !== i) a.set(k.all.subarray(i * 16, i * 16 + 16), c * 16); c++ } }
+    im.count = c; im.visible = c > 0; const am = im.instanceMatrix; am.clearUpdateRanges(); am.addUpdateRange(0, Math.max(16, c * 16)); am.needsUpdate = true; if (c) im.computeBoundingSphere() }
+}
 export function farChunks(camera, fogFar = 1e9) { let n = 0, sv = 0, nb = 0, xs = 0; const cp = camera.position; camera.updateMatrixWorld(); _fr.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   const seen = k => { _sp.copy(k.geometry.boundingSphere); return _fr.intersectsSphere(_sp) && cp.distanceTo(_sp.center) - _sp.radius < fogFar };
   _cand.length = 0;
@@ -328,7 +339,7 @@ export function buildCity(scene) {
   let carry = 0; for (const e of edges) { if (e.c > 3 || e.c === 10 || e.L < 20) continue; const A = nodes[e.a], B = nodes[e.b]; const nx = -(B.z - A.z) / e.L, nz = (B.x - A.x) / e.L; for (let s = 14 + (carry++ % 3) * 9; s < e.L - 12; s += 64) { const sd = (li++ % 2) ? 1 : -1; const t = s / e.L; const o = sd * (e.w / 2 + .9); const x = A.x + (B.x - A.x) * t + nx * o, z = A.z + (B.z - A.z) * t + nz * o, y = A.y + (B.y - A.y) * t; if (y < .5 && (inBuilding(x, z) || W_onRoadOther(x, z, e))) continue; if (lampNear(x, z)) continue; { const k = Math.floor(x / 30) * 4096 + Math.floor(z / 30); let l = LH.get(k); if (!l) LH.set(k, l = []); l.push([x, z]) } const ry = Math.atan2(-nx * sd, -nz * sd);
       if (KIT.ok && y < .5) LP.push({ name: 'road_light-curved', x, z, sx: 12, sy: 12, sz: 12, ry: ry - Math.PI / 2 }); else lampPole.box(x, y + 3.5, z, .25, 7, .25, C3(0x555a60));
       lampHead.box(x - nx * sd * 1.7, y + 7.55, z - nz * sd * 1.7, .8, .18, .8, C3(0xfff2c0)); LAMPS.push([x - nx * sd * 1.7, y, z - nz * sd * 1.7]); if (y < .5) addSolid(x, z, .4, .4, 7) } }
-  if (!lampPole.empty) scene.add(new THREE.Mesh(lampPole.build(), lam)); if (LP.length) instanceBuildings(scene, LP); const lh = new THREE.Mesh(lampHead.build(), new THREE.MeshBasicMaterial({ vertexColors: true })); lh.userData.lamp = 1; scene.add(lh);
+  if (!lampPole.empty) scene.add(new THREE.Mesh(lampPole.build(), lam)); const lampKit = LP.length ? instanceBuildings(scene, LP) : []; lampKit.forEach(nearPack); const lh = new THREE.Mesh(lampHead.build(), new THREE.MeshBasicMaterial({ vertexColors: true })); lh.userData.lamp = 1; scene.add(lh);
   // ===== 夜间路灯光池（加色贴花，按块合并）=====
   { const ptx = poolTex(); const pm = new THREE.MeshBasicMaterial({ map: ptx, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); NIGHT_POOL.mat = pm; const PC = new Map();
     for (const [x, y, z] of LAMPS) { const k = Math.floor(x / 400) * 4096 + Math.floor(z / 400); let g = PC.get(k); if (!g) PC.set(k, g = new GB(false)); const r = 9; g.quad([x - r, y + .1, z - r], [x + r, y + .1, z - r], [x + r, y + .1, z + r], [x - r, y + .1, z + r], up, [0, 0], [1, 0], [1, 1], [0, 1]) }
@@ -368,7 +379,7 @@ export function buildCity(scene) {
     x.fillStyle = '#2f6b8f'; x.beginPath(); for (let i = 0; i < WT.length; i += 6) { x.moveTo(WT[i] / 10, WT[i + 1] / 10); x.lineTo(WT[i + 2] / 10, WT[i + 3] / 10); x.lineTo(WT[i + 4] / 10, WT[i + 5] / 10); x.closePath() } x.fill();
     x.fillStyle = '#4b505a'; x.beginPath(); eachPoly(BL, 3, p => { p.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath() }); x.fill();
     x.lineCap = 'round'; for (const pass of [0, 1]) for (const e of edges) { const A = nodes[e.a], B = nodes[e.b]; if (pass === 0) { x.strokeStyle = '#1b1f24'; x.lineWidth = e.w + 3 } else { x.strokeStyle = e.c <= 1 || e.c === 10 ? '#f0b84a' : e.c <= 3 ? '#f2e2a0' : e.c === 8 ? '#b8b0a0' : '#dcdcdc'; x.lineWidth = Math.max(e.w, 4) } x.beginPath(); x.moveTo(A.x, A.z); x.lineTo(B.x, B.z); x.stroke() } }
-  return { water, bulbs, towerTops: [], ...lm }
+  return { water, bulbs, lampKit, towerTops: [], ...lm }
 }
 export let SKIPPED = 0;
 function coversRoad(p) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z) } const seen = new Set();

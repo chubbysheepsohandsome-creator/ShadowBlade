@@ -47,7 +47,8 @@ export async function loadKit(b64) {
 export function instanceBuildings(scene, placements) {
   const by = new Map(); for (const p of placements) { if (!KIT.geo[p.name]) continue; if (!by.has(p.name)) by.set(p.name, []); by.get(p.name).push(p) }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), t = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  for (const [name, list] of by) { const im = new THREE.InstancedMesh(KIT.geo[name], KIT.mats[name], list.length); list.forEach((p, i) => { q.setFromAxisAngle(up, p.ry || 0); s.set(p.sx, p.sy, p.sz); t.set(p.x, p.y || 0, p.z); m4.compose(t, q, s); im.setMatrixAt(i, m4) }); im.computeBoundingSphere(); im.castShadow = true; im.receiveShadow = true; scene.add(im) }
+  const out = []; for (const [name, list] of by) { const im = new THREE.InstancedMesh(KIT.geo[name], KIT.mats[name], list.length); list.forEach((p, i) => { q.setFromAxisAngle(up, p.ry || 0); s.set(p.sx, p.sy, p.sz); t.set(p.x, p.y || 0, p.z); m4.compose(t, q, s); im.setMatrixAt(i, m4) }); im.computeBoundingSphere(); im.castShadow = true; im.receiveShadow = true; im.userData.kitList = list; scene.add(im); out.push(im) }
+  return out
 }
 export function footprint(name) { const b = KIT.geo[name] && KIT.geo[name].boundingBox; if (!b) return null; return { w: b.max.x - b.min.x, h: b.max.y - b.min.y, d: b.max.z - b.min.z, cx: (b.max.x + b.min.x) / 2, cz: (b.max.z + b.min.z) / 2 } }
 
