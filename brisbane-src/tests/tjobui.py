@@ -1,5 +1,5 @@
 # Phone HUD check DURING jobs: with each job running (+ wanted stars + a toast) no fixed HUD element may overlap another.
-# 2026-12-07: tui only checks the idle HUD; mission text / quit button / timers / toasts were never checked on phones.
+# 2026-12-07 (+ v109 job cards): tui only checks the idle HUD; mission text / quit button / timers / toasts were never checked on phones.
 import os,json,sys
 from playwright.sync_api import sync_playwright
 url=os.environ.get('B3D','file://'+os.path.abspath('dist/index.html'))
@@ -34,6 +34,19 @@ with sync_playwright() as p:
       pg.screenshot(path=f'/tmp/ui/{name}_{jid}.png')
       pg.evaluate("document.getElementById('mQuit')&&document.getElementById('mQuit').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));document.getElementById('mQuit')&&document.getElementById('mQuit').click()");pg.wait_for_timeout(900)
       pg.evaluate("(()=>{try{__G.addHeat(-999)}catch(e){}})()")
+    # v109: the job card itself (stopped at a job zone in a car / on foot, and the 🚓 duty card in a stopped police car)
+    # covered 🔫 📯 手刹 (and 🗺🎥📻⏸ on short screens) and swallowed their taps.
+    J="__G.JOBS.find(j=>j.id==='taxi')"
+    cards=[('card_car',f"(()=>{{const j={J},c=__G.P.car;c.x=j.x;c.z=j.z;c.vx=c.vz=0;c.speed=0;c.place&&c.place()}})()"),
+           ('card_foot',f"(()=>{{__G.toggleCar();const j={J};__G.P.x=j.x+1;__G.P.z=j.z}})()"),
+           ('card_cop',"(()=>{__G.toggleCar();__G.SV.car='police';__G.swapCar()})()")]
+    for cn,js in cards:
+      pg.evaluate(js);pg.wait_for_timeout(1500)
+      shown=pg.evaluate("!document.getElementById('job').classList.contains('hide')")
+      o=pg.evaluate(OV)
+      if not shown: o=o+['job@notshown']
+      if o: res[cn]=o
+      pg.screenshot(path=f'/tmp/ui/{name}_{cn}.png')
     ok=not res and not errs
     fail|=not ok
     print(name,'OK' if ok else 'FAIL',json.dumps(res,ensure_ascii=False),errs[:3])
