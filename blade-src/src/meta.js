@@ -4,7 +4,8 @@ function seeded(n){let s=n%2147483647;return()=>(s=s*16807%2147483647)/214748364
 function dailyCfg(){const r=seeded(todayKey());const m=MODS[Math.floor(r()*MODS.length)];const w=WEAPONS[Math.floor(r()*WEAPONS.length)];const tl=TOOLS.slice().sort(()=>r()-.5).slice(0,3).map(t=>t.id);return{mod:m,weapon:w,tools:tl}}
 // toast：大厅放底部；结算/暂停/升级等覆盖层上自动避开标题与按钮；战斗中放在顶栏下方（暂时让出挑战行），不压目标与 HUD。
 // 短时间内的上一条仍在时并排成两行（新的在上），不再互相顶掉。
-const TOASTOV=['over','lvl','pause','wmap','panel','story'];
+// #talk（对话 / 选项框，z-index 60，最上层）放最前：对话中提示条避开人名、台词、立绘与选项。
+const TOASTOV=['talk','over','lvl','pause','wmap','panel','story'];
 function toastVis(e){return !!(e&&e.offsetWidth&&e.offsetHeight&&!e.classList.contains('hide'))}
 function toastCx(){return toastVis($('hub'))?'hub':(TOASTOV.find(i=>toastVis($(i)))||'game')}
 // 覆盖层上：逐 4px 扫描纵向位置 × 居中/靠左/靠右三列，按「按钮 ×6、标题 ×4、其他文字 ×1」加权求重叠，取最小；
