@@ -238,12 +238,35 @@ export class Traffic {
 // ---------- 行人 ----------
 // 返回 [x,z,h,side]：先本侧人行道，再对侧人行道，最后才退到路面（极少见：路口附近楼轮廓压线）
 export function pedSpot(A, B, t, side) { const e = edgeOf(A.id, B.id), O = pedWalkOffs(e); for (const chk of [pedGood, pedFree]) for (const sd of [side, -side]) for (const o of O) { const r = lanePos(A, B, t, sd * o); if (chk(r[0], r[1], e)) { r.push(sd); return r } } for (const o of pedRoadOffs(e)) { const r = lanePos(A, B, t, side * o); if (pedFree(r[0], r[1])) { r.push(side); return r } } const r = lanePos(A, B, t, 0); r.push(side); return r }
-const pedBody = (shirt, skin, pants) => { const g = []; g.push(box(.5, .8, .3, 0, 1.15, 0, shirt), box(.32, .32, .32, 0, 1.75, 0, skin), box(.2, .75, .22, -.13, .38, 0, pants), box(.2, .75, .22, .13, .38, 0, pants), box(.14, .7, .16, -.34, 1.15, 0, shirt), box(.14, .7, .16, .34, 1.15, 0, shirt)); if (rnd() < .4) g.push(box(.36, .12, .36, 0, 1.95, 0, pick([0x222222, 0xc0392b, 0xf1c40f, 0xffffff]))); return merge(g) };
-export function makePerson(shirt = pick([0xe74c3c, 0x3498db, 0x2ecc71, 0xf39c12, 0x9b59b6, 0xecf0f1, 0x1abc9c, 0xe84393]), skin = pick([0xf1c27d, 0xe0ac69, 0x8d5524, 0xc68642, 0xffdbac]), pants = pick([0x2c3e50, 0x34495e, 0x7f8c8d, 0x1e3a5f, 0xd2b48c])) { const m = new THREE.Mesh(pedBody(shirt, skin, pants), bodyMat); const g = new THREE.Group(); g.add(m); return g }
+const pedParts = (shirt, skin, pants, hat) => { const g = [box(.5, .8, .3, 0, 1.15, 0, shirt), box(.32, .32, .32, 0, 1.75, 0, skin), box(.2, .75, .22, -.13, .38, 0, pants), box(.2, .75, .22, .13, .38, 0, pants), box(.14, .7, .16, -.34, 1.15, 0, shirt), box(.14, .7, .16, .34, 1.15, 0, shirt)]; if (hat != null) g.push(box(.36, .12, .36, 0, 1.95, 0, hat)); return merge(g) };
+export function makePerson(shirt = pick([0xe74c3c, 0x3498db, 0x2ecc71, 0xf39c12, 0x9b59b6, 0xecf0f1, 0x1abc9c, 0xe84393]), skin = pick([0xf1c27d, 0xe0ac69, 0x8d5524, 0xc68642, 0xffdbac]), pants = pick([0x2c3e50, 0x34495e, 0x7f8c8d, 0x1e3a5f, 0xd2b48c])) { const hat = rnd() < .4 ? pick([0x222222, 0xc0392b, 0xf1c40f, 0xffffff]) : null; const m = new THREE.Mesh(pedParts(shirt, skin, pants, hat), bodyMat); const g = new THREE.Group(); g.add(m); g.userData.pc = [shirt, skin, pants, hat]; return g }
+// 行人合批 (v115): street peds (Peds.list) were one draw call each (~25 visible at spawn, 72–84 tris apiece). Now one InstancedMesh draws them all:
+// a shared body whose vertex colour codes the part (shirt r / skin g / pants b / hat black) and per-instance colours ic0..ic3 (ic3.a = has hat, else the
+// hat box collapses to a point). Instance matrix = the ped body's own matrixWorld, so walking bob / falling / dodging rotations stay exactly as before.
+// The per-ped Group stays in the scene for all existing code; only its body mesh is set invisible while it belongs to Peds.list. PEDBATCH.on=false → old path.
+export const PEDBATCH = { on: true, n: 0 };
+const pedMat = (() => { const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = sh => {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 ic0; attribute vec3 ic1; attribute vec3 ic2; attribute vec4 ic3;')
+    .replace('#include <color_vertex>', 'vColor = color.r * ic0 + color.g * ic1 + color.b * ic2 + max(0., 1. - color.r - color.g - color.b) * ic3.rgb;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nif (color.r + color.g + color.b < .5 && ic3.a < .5) transformed = vec3(0., 1.9, 0.);') };
+  m.customProgramCacheKey = () => 'pedbatch1'; return m })();
+const pedCode = pedParts(0xff0000, 0x00ff00, 0x0000ff, 0x000000);
+const _pc = new THREE.Color();
+function pedInst(cap) { const im = new THREE.InstancedMesh(pedCode, pedMat, cap); im.name = 'ped-batch'; im.frustumCulled = false; im.count = 0; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  for (const [k, n] of [['ic0', 3], ['ic1', 3], ['ic2', 3], ['ic3', 4]]) { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * n), n); a.setUsage(THREE.DynamicDrawUsage); im.geometry.setAttribute(k, a) }
+  return im }
 // Each person owns its own merged body geometry: free it when the person leaves the scene (recycled peds, taxi fares, EMS patients), or the GPU buffers pile up the longer you drive.
 export function dropPerson(g) { if (!g) return; if (g.parent) g.parent.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose() }) }
 export class Peds {
   constructor(scene, n) { this.scene = scene; this.list = []; for (let i = 0; i < n; i++)this.spawn() }
+  // draw every visible street ped with one call (see PEDBATCH). Call right before rendering; far = fog.far (fully fogged peds are skipped).
+  sync(camera, far = 1e9) { const on = PEDBATCH.on; let im = this.batch; if (on && (!im || im.userData.cap < this.list.length)) { if (im) this.scene.remove(im); const cap = Math.max(64, this.list.length + 16); im = this.batch = pedInst(cap); im.userData.cap = cap; this.scene.add(im); }
+    if (!im) return; im.visible = on; let n = 0; const cp = camera.position, f2 = (far + 3) * (far + 3), G = im.geometry, A = [G.attributes.ic0, G.attributes.ic1, G.attributes.ic2], H = G.attributes.ic3;
+    for (const p of this.list) { const g = p.mesh, b = g && g.children[0]; if (!b) continue; b.visible = !on; if (!on || !g.visible || g.parent !== this.scene) continue; const dx = g.position.x - cp.x, dz = g.position.z - cp.z; if (dx * dx + dz * dz > f2) continue;
+      g.updateMatrixWorld(true); im.setMatrixAt(n, b.matrixWorld); const pc = g.userData.pc || [0x888888, 0xf1c27d, 0x2c3e50, null];
+      const own = im.userData.own || (im.userData.own = []); if (own[n] !== b) { for (let k = 0; k < 3; k++) { _pc.set(pc[k]); A[k].setXYZ(n, _pc.r, _pc.g, _pc.b) } if (pc[3] != null) { _pc.set(pc[3]); H.setXYZW(n, _pc.r, _pc.g, _pc.b, 1) } else H.setXYZW(n, 0, 0, 0, 0); own[n] = b; im.userData.dirty = 1 }
+      n++ }
+    im.count = n; PEDBATCH.n = n; if (n) { im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, n * 16); im.instanceMatrix.needsUpdate = true; if (im.userData.dirty) { for (const a of [...A, H]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true } im.userData.dirty = 0 } } }
   spawn(near) { const PE = pedEdges(); const ok = PE.filter(e => (!near || Math.hypot(nodes[e.a].x - near.x, nodes[e.a].z - near.z) < 350)); const e = pick(ok.length ? ok : PE); const A = nodes[e.a], B = nodes[e.b]; const p = { mesh: makePerson(), A, B, t: rnd(), side: rnd() < .5 ? 1 : -1, sp: rr(1.2, 1.9), st: 'walk', tt: 0, x: 0, z: 0, h: 0, ph: rnd() * 6 }; this.scene.add(p.mesh); this.list.push(p); this.pos(p); return p }
   // dt given (walking / getting back up): never pop. Small moves (footpath offset change, corner at an edge change, back to the footpath after a dodge,
   // ≤4.5 m, path clear of buildings/river) are walked at ≥3.2 m/s facing the way you go. Big jumps (footpath blocked → other side of the road) return
