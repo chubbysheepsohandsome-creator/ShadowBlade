@@ -344,7 +344,7 @@ export function buildCity(scene) {
   { const ptx = poolTex(); const pm = new THREE.MeshBasicMaterial({ map: ptx, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); NIGHT_POOL.mat = pm; const PC = new Map();
     for (const [x, y, z] of LAMPS) { const k = Math.floor(x / 400) * 4096 + Math.floor(z / 400); let g = PC.get(k); if (!g) PC.set(k, g = new GB(false)); const r = 9; g.quad([x - r, y + .1, z - r], [x + r, y + .1, z - r], [x + r, y + .1, z + r], [x - r, y + .1, z + r], up, [0, 0], [1, 0], [1, 1], [0, 1]) }
     for (const g of PC.values()) { const m = new THREE.Mesh(g.build(), pm); m.renderOrder = 2; scene.add(m) } }
-  wetLampStreaks(scene, LAMPS);
+  wetLampStreaks(scene, LAMPS); buildLampLit(LAMPS);
   // ===== 红绿灯 =====
   const tlG = new GB(); const tl = [];
   for (const n of lights) { const sp = cornerSpot(n, n.ax + Math.PI / 4); if (!sp) continue; const [x, z] = sp; n.tlc = sp; tlG.box(x, 2.3, z, .16, 4.6, .16, C3(0x3a3d40)); for (const a2 of [n.ax, n.ax + Math.PI / 2]) tlG.box(x + Math.sin(a2) * .22, 4.6, z + Math.cos(a2) * .22, .42, 1.15, .3, C3(0x22262a), a2); addSolid(x, z, .4, .4, 5); n.tlx = x; n.tlz = z; tl.push(n) }
@@ -426,11 +426,20 @@ function crownGeo(det = 2) { const g = new THREE.IcosahedronGeometry(1, det); g.
 // 树冠材质：物体空间三向投影叶片纹理（不再用球面 UV 拉伸），每棵树按实例位置错开的低频"叶团"明暗，
 // 叶团处法线外凸接光；包裹光照 + 逆光透射，让背光面不再是一团黑（白天/黄昏），夜间仍随直射光变暗。1 个材质，不加 draw call。
 export const FOLIAGE_DAY = { value: 1 };
+// 夜间路灯照明图：全城 5 m/格 R8 贴图，记录每格离最近路灯的光照（多盏叠加），树冠夜里据此从下方被暖色钠灯照亮（不加光源、不加 draw call）
+const LT_RES = 5; export const LAMP_LIT = { tex: { value: new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat) }, box: { value: new THREE.Vector4(BX0, BZ0, 1 / (BX1 - BX0), 1 / (BZ1 - BZ0)) }, on: { value: 1 } };
+LAMP_LIT.tex.value.needsUpdate = true;
+function buildLampLit(L) { const w = Math.ceil((BX1 - BX0) / LT_RES), h = Math.ceil((BZ1 - BZ0) / LT_RES), F = new Float32Array(w * h), R = 15, n = Math.ceil(R / LT_RES);
+  for (const [x, , z] of L) { const gx = (x - BX0) / LT_RES - .5, gz = (z - BZ0) / LT_RES - .5, ix = Math.round(gx), iz = Math.round(gz);
+    for (let j = iz - n; j <= iz + n; j++) { if (j < 0 || j >= h) continue; for (let i = ix - n; i <= ix + n; i++) { if (i < 0 || i >= w) continue; const d = Math.hypot(i - gx, j - gz) * LT_RES; if (d < R) { const f = 1 - d / R; F[j * w + i] += f * f } } } }
+  const A = new Uint8Array(w * h); for (let i = 0; i < A.length; i++) A[i] = Math.min(255, F[i] * 255) | 0;
+  const t = new THREE.DataTexture(A, w, h, THREE.RedFormat, THREE.UnsignedByteType); t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true;
+  LAMP_LIT.tex.value = t; LAMP_LIT.box.value.set(BX0, BZ0, 1 / (w * LT_RES), 1 / (h * LT_RES)); return t }
 function foliageMat(tex) { const m = new THREE.MeshLambertMaterial({ color: 0xffffff, map: tex, vertexColors: true });
-  m.onBeforeCompile = sh => { sh.uniforms.fDay = FOLIAGE_DAY;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFo;varying vec3 vFn;varying float vFs;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFo=position;vFn=normal;vFs=0.;\n#ifdef USE_INSTANCING\nvFs=instanceMatrix[3].x*.137+instanceMatrix[3].z*.291;\n#endif');
+  m.onBeforeCompile = sh => { sh.uniforms.fDay = FOLIAGE_DAY; sh.uniforms.fNight = U.night; sh.uniforms.fLamp = LAMP_LIT.tex; sh.uniforms.fLampB = LAMP_LIT.box; sh.uniforms.fLampOn = LAMP_LIT.on;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFo;varying vec3 vFn;varying float vFs;varying vec3 vFw;').replace('#include <project_vertex>', '#include <project_vertex>\n{vec4 fw=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nfw=instanceMatrix*fw;\n#endif\nvFw=(modelMatrix*fw).xyz;}').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFo=position;vFn=normal;vFs=0.;\n#ifdef USE_INSTANCING\nvFs=instanceMatrix[3].x*.137+instanceMatrix[3].z*.291;\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vFo;varying vec3 vFn;varying float vFs;uniform float fDay;
+varying vec3 vFo;varying vec3 vFn;varying float vFs;uniform float fDay;varying vec3 vFw;uniform float fNight;uniform float fLampOn;uniform sampler2D fLamp;uniform vec4 fLampB;
 float fh(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float fn3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(fh(i),fh(i+vec3(1,0,0)),f.x),mix(fh(i+vec3(0,1,0)),fh(i+vec3(1,1,0)),f.x),f.y),mix(mix(fh(i+vec3(0,0,1)),fh(i+vec3(1,0,1)),f.x),mix(fh(i+vec3(0,1,1)),fh(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
       .replace('#include <map_fragment>', `vec3 fbw=abs(normalize(vFn));fbw=pow(fbw,vec3(4.));fbw/=fbw.x+fbw.y+fbw.z;
@@ -442,7 +451,10 @@ diffuseColor.rgb+=vec3(.025,.035,-.01)*fclump;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {vec3 fd=vec3(fn3(vFo*3.1+vFs+7.)-.5,fn3(vFo*3.1+vFs+13.)-.5,fn3(vFo*3.1+vFs+19.)-.5);normal=normalize(normal+(mat3(viewMatrix)*(fd*.9+vec3(0.,1.1*fDay,0.))));}`)
       .replace('#include <lights_lambert_pars_fragment>', THREE.ShaderChunk.lights_lambert_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float dotNL = saturate( ( dot( geometryNormal, directLight.direction ) + .6 * fDay ) / ( 1. + .6 * fDay ) ) + pow( saturate( dot( -geometryViewDir, directLight.direction ) ), 4. ) * .3;').replace('reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', 'reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor ) * ( 1. + .55 * fDay );'))
-  }; m.customProgramCacheKey = () => 'foliage1'; return m }
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+{float fl=texture2D(fLamp,(vFw.xz-fLampB.xy)*fLampB.zw).r*fNight*fLampOn;if(fl>.003){float fu=.42+.58*saturate(.35-normalize(vFn).y*.75);float fhh=smoothstep(13.,5.5,vFw.y);reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.74,.46)*(fl*fu*fhh*2.4);}
+reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.05,.06,.085)*fNight;}`)
+  }; m.customProgramCacheKey = () => 'foliage2'; return m }
 function mergeVerts(g) { return mergeVertices(g, 1e-3) }
 // glass=true（玻璃写字楼）：按世界坐标的大尺度天空反射/斜向反光带（跨楼连续，不随 12m 贴图重复），远处把逐格细节淡化为整面平均色，消除远景马赛克/摩尔纹
 const GLASS_FS = `
