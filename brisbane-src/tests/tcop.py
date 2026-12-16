@@ -1,5 +1,5 @@
 # 🚓 治安出勤 (v108): card in a stopped police car, suspects flee at their flee speed across junctions (red lights ignored),
-# ramming the suspect adds no wanted heat, pay per suspect, 5 -> done; losing it (>560 m) fails and clears flee;
+# ramming the suspect adds no wanted heat (since v114 max 40% per hit, 0.7 s cooldown, so it takes 3+ rams), pay per suspect, 5 -> done; losing it (>560 m) fails and clears flee;
 # random 劫匪车 event keeps its flee speed after the first edge (was reset to normal at the next junction before v108).
 import asyncio,os,json
 from playwright.async_api import async_playwright
@@ -40,7 +40,11 @@ async def main():
     await pg.wait_for_timeout(500); await pg.screenshot(path='/tmp/cop_behind.png')
     # ram: player car right behind suspect at 18 m/s more than the suspect
     w0=await pg.evaluate("__G.wanted")
-    for k in range(6):
+    for k in range(12):
+      # (27) the same car takes ram damage at most once per 0.7 s of game time: wait for the cooldown (slow swiftshader frames)
+      for _ in range(40):
+        if await pg.evaluate("(()=>{const v=__G.ev&&__G.ev.v;return !v||__G.gt-(v._ramT??-9)>.75})()"): break
+        await pg.wait_for_timeout(150)
       r=await pg.evaluate("(()=>{const v=__G.ev&&__G.ev.v;if(!v)return 'none';const c=__G.P.car,[fx,fz]=v.fwd;c.x=v.x-fx*4.2;c.z=v.z-fz*4.2;c.h=v.h;const s=(v.ai?v.ai.sp:0)+18;c.speed=s;c.vx=fx*s;c.vz=fz*s;c.place();return [Math.round((v.dmg||0)*100),!!v.broken]})()")
       await pg.wait_for_timeout(700)
       r2=await pg.evaluate("__G.ev&&__G.ev.k==='cop'?[Math.round((__G.ev.v.dmg||0)*100),!!__G.ev.v.broken]:'caught'"); print('ram',k,r,'->',r2)
