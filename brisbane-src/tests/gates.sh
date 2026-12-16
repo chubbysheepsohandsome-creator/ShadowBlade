@@ -3,6 +3,9 @@
 # Usage (from brisbane-src, after python3 build.py): bash tests/gates.sh   -> logs in /tmp/gates/
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p /tmp/gates
+# Serve the live radio folder next to dist/index.html (as on GitHub Pages), so the radio finds radio/wm/index.json
+# instead of falling back to commons.wikimedia.org (blocked here; that fallback is never used on the live site).
+[ -e dist/radio ] || ln -s ../../brisbane/radio dist/radio
 (cd dist && python3 -m http.server 8766 >/dev/null 2>&1 &) ; sleep 1
 export B3D=${B3D:-http://localhost:8766/index.html}
 run(){ timeout 480 python3 "tests/$1.py" > "/tmp/gates/$1.txt" 2>&1; echo "$1 exit=$? :: $(grep -v 'agent-proxy\|accounts.google\|Allowed domains\|Use the Read' /tmp/gates/$1.txt | tail -n 2 | tr '\n' ' ' | cut -c1-220)"; }
