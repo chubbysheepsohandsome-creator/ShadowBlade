@@ -54,14 +54,20 @@ const COL = { paint: [1, 1, 1], glass: [.045, .06, .075], black: [.018, .018, .0
 class Mesh { constructor() { this.p = []; this.n = []; this.c = []; this.i = [] }
   v(p, n, c) { this.p.push(...p); this.n.push(...n); this.c.push(...c); return this.p.length / 3 - 1 }
   tris() { return this.i.length / 3 } }
-const M = { paint: new Mesh(), glass: new Mesh(), wheel: new Mesh(), matte: new Mesh() }; // matte: ute tray liner (own fully rough 'liner' material)
+const M = { paint: new Mesh(), glass: new Mesh(), wheel: new Mesh(), matte: new Mesh(), win: new Mesh() };
+// CABIN (v113, sedan only for now): the greenhouse window panes go into their own see-through tinted 'window' primitive
+// (alpha blend), the pillars/roof get a dark inner liner (so you cannot see out through them from the far side), and a
+// simple low-poly cabin sits under the glass (dark deck over the belt, dashboard, right-hand-drive steering wheel,
+// front seat backs + headrests, rear bench + headrests). Other variants keep the old opaque black glass.
+const CABIN = VAR === 'sedan';
+Object.assign(COL, { cab: [.028, .028, .032], seat: [.05, .048, .05], lin: [.09, .088, .085], dash: [.02, .02, .022] }); // matte: ute tray liner (own fully rough 'liner' material)
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], norm = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] };
 const add3 = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
 
 // A loft = grid of points G[i][k]. faceMat(i,k) -> material key / colour key (or null to skip). interior(p) -> point inside.
 const RAY = []; // lower-body triangles for ray projection: {a,b,c,na,nb,nc}
-function loft(G, faceMat, interior, ray, towards = false) {
+function loft(G, faceMat, interior, ray, towards = false, liner = null) {
   const I = G.length, K = G[0].length, N = G.map(r => r.map(() => [0, 0, 0])); const quads = [];
   for (let i = 0; i < I - 1; i++) for (let k = 0; k < K - 1; k++) {
     const q = [[i, k], [i + 1, k], [i + 1, k + 1], [i, k + 1]]; const P = q.map(([a, b]) => G[a][b]);
@@ -70,9 +76,10 @@ function loft(G, faceMat, interior, ray, towards = false) {
     if (flip) { q.reverse(); fn = fn.map(v => -v) } if (Math.hypot(...fn) < 1e-10) continue;
     for (const [a, b] of q) N[a][b] = add3(N[a][b], fn); quads.push({ q, i, k });
   }
-  for (const { q, i, k } of quads) { const mk = faceMat(i, k); if (!mk) continue; const [mat, ck] = mk; const m = M[mat];
+  for (const { q, i, k } of quads) { const mk = faceMat(i, k); if (!mk) continue; const [mat, ck] = mk; const pane = liner && mat === 'glass' && ck === 'glass'; const m = pane ? M.win : M[mat];
     const ids = q.map(([a, b]) => m.v(G[a][b], norm(N[a][b]), COL[ck]));
     m.i.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]);
+    if (liner && !pane && liner(i, k)) { const L = M.glass, li = q.map(([a, b]) => { const n = norm(N[a][b]); return L.v(add3(G[a][b], n, -.012), n.map(v => -v), COL.lin) }); L.i.push(li[0], li[2], li[1], li[0], li[3], li[2]) }
     if (ray) for (const t of [[0, 1, 2], [0, 2, 3]]) RAY.push({ p: t.map(j => G[q[j][0]][q[j][1]]), n: t.map(j => norm(N[q[j][0]][q[j][1]])) }) }
 }
 function cap(ring, mat, ck, nrm, ray) { const m = M[mat]; const c = ring.reduce((s, p) => add3(s, p, 1 / ring.length), [0, 0, 0]);
@@ -128,7 +135,33 @@ function greenMat(i, k) { const z = (gz[i] + gz[i + 1]) / 2, j = k < KH ? k : 2 
   if (side) return bp ? ['glass', 'black'] : ['glass', 'glass'];
   return z > .3 || LUX ? ['glass', 'black'] : ['paint', 'paint'];
 }
-loft(GG, greenMat, p => UTE ? [0, 1.25, clamp(p[2], -.4, .5)] : SPORT ? [0, .85, clamp(p[2], -1.1, .2)] : [0, SUV ? 1.0 : .7, clamp(p[2], SUV ? -1.8 : HATCH ? -1.45 : -1, SUV ? .4 : HATCH ? .35 : .5)], false);
+loft(GG, greenMat, p => UTE ? [0, 1.25, clamp(p[2], -.4, .5)] : SPORT ? [0, .85, clamp(p[2], -1.1, .2)] : [0, SUV ? 1.0 : .7, clamp(p[2], SUV ? -1.8 : HATCH ? -1.45 : -1, SUV ? .4 : HATCH ? .35 : .5)], false, false, CABIN ? (i, k) => { const j = k < KH ? k : 2 * KH - 1 - k; return j >= 1 && j <= 3 } : null);
+// ---------- cabin (CABIN only) ----------
+// oriented box: centre c, unit axes e[0..2], half sizes h; faces wound outward; skip = list of face indices to drop (5 = -ey bottom)
+function obox(c, e, h, ck, skip = [5]) { const m = M.glass; const F = [[0, 1], [0, -1], [2, 1], [2, -1], [1, 1], [1, -1]];
+  F.forEach(([ax, sg], fi) => { if (skip.includes(fi)) return; const n = e[ax].map(v => v * sg), [u, w] = [0, 1, 2].filter(a => a !== ax);
+    const P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => add3(add3(add3(c, e[ax], sg * h[ax]), e[u], a * h[u]), e[w], b * h[w]));
+    const ids = P.map(p => m.v(p, n, COL[ck])); const fn = cross(sub(P[1], P[0]), sub(P[2], P[0]));
+    if (dot(fn, n) > 0) m.i.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]); else m.i.push(ids[0], ids[2], ids[1], ids[0], ids[3], ids[2]) }) }
+const tiltX = a => [[1, 0, 0], [0, Math.cos(a), Math.sin(a)], [0, -Math.sin(a), Math.cos(a)]]; // a > 0 leans the top toward +Z
+if (CABIN) {
+  // dark deck over the painted top of the lower body, inside the greenhouse (y follows the belt)
+  const dz = [1.0, .8, .6, .35, .1, -.2, -.5, -.8, -1.1, -1.35, -1.5], m = M.glass, ids = dz.map(z => { const x = hw(z) - .085, y = top(z) + .026; return [m.v([x, y, z], [0, 1, 0], COL.cab), m.v([-x, y, z], [0, 1, 0], COL.cab)] });
+  for (let i = 0; i < dz.length - 1; i++) { const [a, b] = ids[i], [c, d] = ids[i + 1]; m.i.push(a, c, b, b, c, d) }
+  // dashboard: two stepped slabs under the windscreen + instrument hood on the driver's (right, -X) side
+  obox([0, top(.72) + .045, .72], tiltX(0), [.72, .05, .09], 'dash'); obox([0, top(.55) + .075, .54], tiltX(.25), [.74, .055, .1], 'dash');
+  obox([-.37, top(.5) + .135, .5], tiltX(.35), [.17, .03, .06], 'dash');
+  // steering wheel (RHD): 6-segment rim tilted toward the driver + column
+  { const cz = .36, cy = top(.36) + .16, cx = -.37, R = .17, tl = .5, ex = [1, 0, 0], ey = [0, Math.cos(tl), Math.sin(tl)], ez = [0, -Math.sin(tl), Math.cos(tl)];
+    for (let k = 0; k < 6; k++) { const t = k / 6 * Math.PI * 2 + Math.PI / 6, r = [Math.cos(t), Math.sin(t)], tg = [-Math.sin(t), Math.cos(t)];
+      const c = add3(add3([cx, cy, cz], ex, r[0] * R), ey, r[1] * R), a1 = add3(ex.map(v => v * tg[0]), ey, tg[1]), a2 = add3(ex.map(v => v * r[0]), ey, r[1]);
+      obox(c, [norm(a1), norm(a2), ez], [R * .53, .016, .018], 'dash', [4, 5]) }
+    obox([cx, cy - .02, cz + .12], [ex, ey, ez], [.03, .03, .1], 'dash', [4, 5]) }
+  // front seats: backs leaning back + headrests
+  for (const sx of [-.37, .37]) { obox([sx, top(-.2) + .12, -.2], tiltX(-.2), [.24, .15, .055], 'seat'); obox([sx, top(-.25) + .33, -.255], tiltX(-.15), [.125, .07, .045], 'seat', [5]) }
+  // rear bench back + two headrests
+  obox([0, top(-1.02) + .07, -1.02], tiltX(-.25), [.66, .1, .06], 'seat'); for (const sx of [-.4, .4]) obox([sx, top(-1.06) + .225, -1.06], tiltX(-.2), [.12, .06, .045], 'seat');
+}
 
 // ---------- ray-projected details ----------
 function hit(o, d) { let best = null;
@@ -445,6 +478,7 @@ function wheel(sg) { const m = new Mesh(), S = 18, f = TR / .33;
 const doc = new Document(); const buf = doc.createBuffer();
 const mat = { paint: doc.createMaterial('paint').setBaseColorFactor(VAR === 'taxi' ? [.91, .58, .01, 1] : VAR === 'police' ? [.93, .94, .95, 1] : [.5, .5, .52, 1]).setMetallicFactor(.55).setRoughnessFactor(.3),
   glass: doc.createMaterial('glass').setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(.9).setRoughnessFactor(.1),
+  ...(M.win.tris() ? { window: doc.createMaterial('window').setBaseColorFactor([.05, .065, .075, .68]).setAlphaMode('BLEND').setMetallicFactor(0).setRoughnessFactor(.04) } : {}),
   ...(M.matte.tris() ? { liner: doc.createMaterial('liner').setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(0).setRoughnessFactor(.95) } : {}),
   wheel: doc.createMaterial('wheel').setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(.3).setRoughnessFactor(.55) };
 const prim = (m, mk, colours) => { const p = doc.createPrimitive().setMaterial(mat[mk])
@@ -455,11 +489,12 @@ const prim = (m, mk, colours) => { const p = doc.createPrimitive().setMaterial(m
 const top_ = doc.createNode('car_' + VAR);
 const bodyMesh = doc.createMesh('body').addPrimitive(prim(M.paint, 'paint', false)).addPrimitive(prim(M.glass, 'glass', true));
 if (M.matte.tris()) bodyMesh.addPrimitive(prim(M.matte, 'liner', true));
+if (M.win.tris()) bodyMesh.addPrimitive(prim(M.win, 'window', false));
 top_.addChild(doc.createNode('body').setMesh(bodyMesh));
-let tris = M.paint.tris() + M.glass.tris() + M.matte.tris();
+let tris = M.paint.tris() + M.glass.tris() + M.matte.tris() + M.win.tris();
 for (const [nm, x, z] of [['wheel-front-left', TRACK, WF], ['wheel-front-right', -TRACK, WF], ['wheel-back-left', TRACK, WR], ['wheel-back-right', -TRACK, WR]]) {
   const w = wheel(x > 0 ? 1 : -1); tris += w.tris(); top_.addChild(doc.createNode(nm).setTranslation([x, HUB, z]).setMesh(doc.createMesh(nm).addPrimitive(prim(w, 'wheel', true)))) }
 doc.createScene('s').addChild(top_);
 await doc.transform(prune(), dedup(), quantize(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
 await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder }).write(out, doc);
-console.log('paint', M.paint.tris(), 'glass/trim', M.glass.tris(), 'total tris', tris, 'size', fs.statSync(out).size);
+console.log('paint', M.paint.tris(), 'glass/trim', M.glass.tris(), 'window', M.win.tris(), 'total tris', tris, 'size', fs.statSync(out).size);

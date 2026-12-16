@@ -63,7 +63,7 @@ export async function loadHQ(map) {
       const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;
       const gltf = await new Promise((ok, err) => loader.parse(bin, '', ok, err));
       const node = gltf.scene.getObjectByName('car_' + type) || gltf.scene; const names = [];
-      node.traverse(o => { names.push(o.name); if (o.isMesh) { const m = o.material; m.envMapIntensity = m.name === 'glass' ? 1.6 : m.name === 'paint' ? 1.3 : 1; if (m.name === 'head' || m.name === 'tail') m.emissiveIntensity = 1.4 } });
+      node.traverse(o => { names.push(o.name); if (o.isMesh) { const m = o.material; m.envMapIntensity = m.name === 'glass' ? 1.6 : m.name === 'window' ? 1.8 : m.name === 'paint' ? 1.3 : 1; if (m.name === 'head' || m.name === 'tail') m.emissiveIntensity = 1.4 } });
       if (['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right', 'body'].every(n => names.includes(n))) HQ[type] = node;
     } catch (e) { console.warn('hq car', type, e) }
   }
