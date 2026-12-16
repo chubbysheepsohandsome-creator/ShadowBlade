@@ -122,9 +122,18 @@ export function wetRoad(material, U) { const prev = material.onBeforeCompile.bin
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float ndWet;uniform float ndDusk;').replace('#include <opaque_fragment>', `float grazing=1.-abs(normalize(cameraPosition-vWP4).y);float track=smoothstep(.24,.72,vn4(vWP4.xz*.14));float film=ndWet*(.32+.68*track);outgoingLight=mix(outgoingLight,outgoingLight*.68,film)+vec3(.105,.133,.14)*grazing*grazing*film*(1.-ndDusk*.62);\n#include <opaque_fragment>`) };
   material.customProgramCacheKey = () => 'road-sheen-v1'; return material }
 // 河面天空反射 + 波光
+// 河水：菲涅尔天空反射（掠射角取地平线/雾色，黄昏自动带橘粉）+ 大尺度泥沙色斑（布里斯班河是浑浊的橄榄绿褐色）+ 近处随机碎光（替代旧的规则 sin 光斑网格）
 export function riverShade(material, U) { const prev = material.onBeforeCompile.bind(material); material.onBeforeCompile = sh => { prev(sh); sh.uniforms.ndDusk = U.night;
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float ndDusk;').replace('#include <opaque_fragment>', `vec3 lookDir=normalize(cameraPosition-vWPw);float horizon=1.-clamp(lookDir.y,0.,1.);vec2 wc=vWPw.xz*.051;float ripple=sin(wc.x*3.15+wc.y*1.7+uT*1.04)+.48*sin(wc.y*4.3-uT*.83);float glint=smoothstep(1.20,1.46,ripple)*horizon*horizon;vec3 skyTone=mix(vec3(.25,.39,.42),vec3(.06,.10,.18),ndDusk);outgoingLight=mix(outgoingLight,skyTone,.29*horizon*horizon)+glint*mix(vec3(.10,.105,.075),vec3(.047,.045,.029),ndDusk);\n#include <opaque_fragment>`) };
-  material.customProgramCacheKey = () => 'river-v1'; return material }
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float ndDusk;float rvH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float rvN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rvH(i),rvH(i+vec2(1,0)),f.x),mix(rvH(i+vec2(0,1)),rvH(i+vec2(1,1)),f.x),f.y);}').replace('#include <opaque_fragment>', `vec3 lookDir=normalize(cameraPosition-vWPw);float cosT=clamp(lookDir.y,0.,1.);float fres=.03+.97*pow(1.-cosT,5.);vec2 wr=vWPw.xz;float rD=length(cameraPosition.xz-wr);
+float sd=rvN(wr*.0045+vec2(uT*.003,0.))*.6+rvN(wr*.017-vec2(0.,uT*.005))*.4;outgoingLight*=mix(vec3(.84,.93,.92),vec3(1.1,1.03,.86),smoothstep(.25,.8,sd));
+vec3 skyTone=mix(vec3(.36,.47,.52),vec3(.04,.07,.12),ndDusk);
+#ifdef USE_FOG
+skyTone=mix(skyTone,fogColor*vec3(.74,.8,.84),.6);
+#endif
+float sl=clamp(fres*.55+.02,0.,.44)*(.8+sd*.4);outgoingLight=mix(outgoingLight,skyTone,sl);
+vec2 sp=wr*1.7+vec2(uT*.45,uT*.27);float sn=rvN(sp)*rvN(sp*1.63+vec2(3.3,7.1));float glint=smoothstep(.6,.74,sn)*(1.-smoothstep(10.,45.,rD))*(.25+.75*(1.-cosT));outgoingLight+=glint*mix(vec3(.09,.09,.07),vec3(.02,.02,.015),ndDusk);
+\n#include <opaque_fragment>`) };
+  material.customProgramCacheKey = () => 'river-v2'; return material }
 // 雨夜湿路面倒影：路灯在湿沥青上拉出的竖向光带（朝向镜头、位于镜面反射点附近），只在 ndWet>0 且夜里画。
 // 每个 400 m 块一个合并网格；不下雨或白天 material.visible=false → 0 draw call。
 export const WET_STREAK = { mat: null };
