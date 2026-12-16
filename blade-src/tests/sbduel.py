@@ -68,7 +68,7 @@ async def run(b,n,w,h,school,sig):
   r=await pg.evaluate("({s7:WS().q.s7,lock:G.lock,duel:W_.duel,st:G.state,sk:[...G.skills].filter(s=>SKILLS.find(x=>x.id===s).path==='%s').length,saved:(WS().skills||[]).length,mark:questMark('mumei'),toast:$('toast').textContent})"%school)
   if not(r['s7']==2 and r['lock'] is None and not r['duel'] and r['st']=='PLAY' and r['sk']==sk0+1 and r['saved']>=sk0+1 and r['mark']=='' and '剑冢问刀' in r['toast']):bad.append('win %s'%json.dumps(r,ensure_ascii=False))
   await pg.wait_for_timeout(600);await pg.screenshot(path=f'{OUT}/duel_{n}_after.png')
-  af=await pg.evaluate("({who:G.en.filter(o=>o.aggro).map(o=>o.name+Math.round(o.x)+'|'+(o.camp||'')+'|'+o.hc+'|'+Math.round(o.post)).join(),px:Math.round(G.p.x),agg:G.en.filter(o=>o.aggro).length,corpse:G.corpses.filter(c=>c.v==='#cbd5e1').length,hold:W_.hold.length})")
+  af=await pg.evaluate("({who:G.en.filter(o=>o.aggro).map(o=>o.name+Math.round(o.x)+'|'+(o.camp||'')+'|'+o.hc+'|'+Math.round(o.post)).join(),px:Math.round(G.p.x),agg:G.en.filter(o=>o.aggro).length,corpse:G.corpses.filter(c=>c.v==='n_mumei').length,hold:W_.hold.length})")
   if af['agg'] or af['corpse'] or af['hold']:bad.append('after %s'%af)
   # held camp/named respawn normally after the duel (no stuck W_.active)
   await pg.evaluate("G.p.x=16700");await pg.wait_for_timeout(600)

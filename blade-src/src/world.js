@@ -47,12 +47,12 @@ function duelPath(g){if(g.school)return g.school;let b=null,m=0;for(const k in P
 function duelStart(g,n,spar){const w=WS(),p=g.p,K=DUELK[g.school]||DUELK.none;w.q.s7=w.q.s7||1;W_.spar=spar?1:0;const x0=clamp(n.x-g.W*.34,0,WORLD.R-g.W);g.lock=[x0,x0+g.W];W_.duel=1;W_.hold=[];
  for(const e of g.en.slice()){if(e.boss||Math.abs(e.x-n.x)>g.W*1.6)continue;const id=e.camp||e.named;if(id&&!W_.hold.includes(id))W_.hold.push(id);g.en.splice(g.en.indexOf(e),1)}
  p.x=n.x-110;p.face=1;p.vx=0;p.inv=1;g.camX=x0;W_.fade=.6;
- const e=g.spawn('RONIN',{x:n.x+100,elite:1});e.named='mumei';e.duel=1;e.name='剑冢守·无名';e.v='#cbd5e1';e.moves=K.mv;e.mvn=DUELN;e.ntip=K.tip;e.ranged=null;e.face=-1;
+ const e=g.spawn('RONIN',{x:n.x+100,elite:1});e.named='mumei';e.duel=1;e.name='剑冢守·无名';e.v='n_mumei';e.moves=K.mv;e.mvn=DUELN;e.ntip=K.tip;e.ranged=null;e.face=-1;
  e.hp*=2.4;e.maxHp=e.hp;e.maxPost*=1.4;e.lives=e.maxLives=2;e.sp*=1.08;e.home=e.x;e.aggro=false;e.in=1;e.sc*=1.06;g.stamp(spar?'切磋':'問刀',g.cx(),LH*.3,'#cbd5e1',56);AU.play('draw',.9);saveSV();g.hud()}
 // 二之型：第一次被处决后起身，招更快、一之太刀更常出
 function duelP2(g,e){e.wd*=.85;e.sp*=1.12;e.moves=Object.assign({},e.moves,{mu_iai:1.4,mu_tsubame:1.2});g.stamp('二之型',g.cx(),LH*.4,'#cbd5e1',56);g.text(e.x,GY-e.h-60,'……再来。','#e2e8f0',1.6);AU.danger();g.flash=.25;g.flashC='#cbd5e1';g.ring(e.x,GY-e.h*.5,'#e2e8f0',180,5)}
 function duelEnd(){if(W_.calm)W_.spawnT=Math.max(W_.spawnT,8);W_.calm=0;W_.duel=0;for(const id of W_.hold||[])delete W_.active[id];W_.hold=[]}
-function duelWin(g,e){const w=WS();W_.duel=0;W_.calm=1;g.lock=null;if(W_.spar){sparWin(g);return}w.q.s7=2;setTimeout(()=>{g.corpses=g.corpses.filter(c=>c.v!=='#cbd5e1')},0);g.soulRun+=600;g.stamp('一本',g.cx(),LH*.36,'#e2e8f0',60);worldSave(g);
+function duelWin(g,e){const w=WS();W_.duel=0;W_.calm=1;g.lock=null;if(W_.spar){sparWin(g);return}w.q.s7=2;setTimeout(()=>{g.corpses=g.corpses.filter(c=>c.v!=='n_mumei')},0);g.soulRun+=600;g.stamp('一本',g.cx(),LH*.36,'#e2e8f0',60);worldSave(g);
  const path=duelPath(g),P=path&&PATHS[path],sk=path&&SKILLS.find(s=>s.path===path&&!g.skills.has(s.id));
  const lines=[['mumei','……好刀。'],['mumei','我和白鬓同门学剑。他成了剑圣，我守着这座刀冢，替输给我的人看着他们的刀。'],
   sk?['mumei',`这一式是${P.name}的真传「${sk.name}」，我替死人保管了很多年。拿去吧。`]:['mumei','我能教你的，你已经全会了。这些魂玉，算是刀冢的供奉。'],
@@ -69,7 +69,7 @@ function s8Lines(late){const w=WS();return [...(late?[['mumei','……你身上�
  ['mumei','当年师父让我们比一场。赢的下山做剑圣，输的留下守冢。'],['mumei','我一直以为，是我输了。'],['mumei','刀冢我还会守下去。往后想练刀就来——不收你的命，只陪你过招。']]}
 function s8Done(g){const w=WS();if(w.q.s8===2)return;w.q.s8=2;g.soulRun+=2000;worldSave(g);g.hud();AU.play('sheath',.8,1,0,.4);g.stamp('半寸',g.cx(),LH*.36,'#e2e8f0',54);toast('支线完成：半寸 · +2000 魂玉 · 可随时与无名切磋')}
 const SPARL=['……好。今天的刀比昨天稳。','刀慢了半拍。不过，赢了就是赢了。','白鬓要是看见，也会点头的。','再来。刀要磨，人也要磨。'];
-function sparWin(g){setTimeout(()=>{g.corpses=g.corpses.filter(c=>c.v!=='#cbd5e1')},0);g.soulRun+=400;g.stamp('一本',g.cx(),LH*.36,'#e2e8f0',60);worldSave(g);
+function sparWin(g){setTimeout(()=>{g.corpses=g.corpses.filter(c=>c.v!=='n_mumei')},0);g.soulRun+=400;g.stamp('一本',g.cx(),LH*.36,'#e2e8f0',60);worldSave(g);
  const go=()=>{if(g.mode!=='world')return;if(g.state==='LVL'||g.state==='TALK'||g.state==='PAUSE'){setTimeout(go,400);return}g.state='TALK';$('ctl').classList.add('hide');const n=WORLD.npcs.find(o=>o.id==='mumei');g.p.x=n.x-70;g.p.face=1;g.p.vx=0;g.camX=clamp(g.p.x-g.W*.45,0,WORLD.R-g.W);W_.fade=.5;
   talk([['mumei',SPARL[Math.floor(Math.random()*SPARL.length)]]],()=>{g.state='PLAY';$('ctl').classList.remove('hide');W_.spar=0;g.hud();toast('切磋获胜 · +400 魂玉');duelEnd()})};setTimeout(go,1300)}
 // 每境的场景物件（确定性随机）
@@ -89,7 +89,9 @@ const SIDEQ={
  s11:{n:'弹钟：为废寺弹响八声晚钟',giver:'kane',rw:'900 魂玉 + 护符「暮钟」· 之后每日首通 +250'},
  s12:{n:'听枪：接住十藏的八记稽古枪',giver:'jubei',rw:'1000 魂玉 + 护符「听风」· 之后每日首通 +250'}};
 CAST.board={n:'悬赏告示',c:'#fde68a'};CAST.smith={n:'铁匠 · 源五郎',c:'#fdba74'};CAST.merchant={n:'行商 · 阿竹',c:'#86efac'};CAST.hermit={n:'隐僧 · 空也',c:'#fde68a'};CAST.fox={n:'妖狐祠',c:'#fca5a5'};CAST.jubei={n:'逃兵 · 十藏',c:'#fca5a5'};CAST.mumei={n:'剑冢守 · 无名',c:'#cbd5e1'};CAST.okiku={n:'灯守 · 阿菊',c:'#fdba74'};CAST.take={n:'竹取翁 · 伊作',c:'#bef264'};CAST.kane={n:'小沙弥 · 了然',c:'#fcd34d'};
-const WV={mumei:'#cbd5e1',jubei:'#64748b',smith:'#8a6d4f~',merchant:'villager~',hermit:'monk~',elder:'villager~',sayo:'villager~',okiku:'#78716c~',take:'#857456',kane:'monk~'};
+/* v41 五位 NPC 原本用纯色剪影（'#rrggbb' 整块填色：没有面罩、头巾、腰带与明暗），在大世界和对话立绘里都像一团色块。改为各自的衣色/布带配色（同敌人的 VARS 规则：深色→衣色带明暗，红布→布带色，脸与眼保留） */
+VARS.n_smith={body:[150,98,62],band:[222,128,54]};VARS.n_jubei={body:[98,112,134],band:[186,66,50]};VARS.n_mumei={body:[188,194,208],band:[236,240,246]};VARS.n_okiku={body:[160,136,130],band:[232,150,112]};VARS.n_take={body:[146,130,84],band:[132,184,74]};
+const WV={mumei:'n_mumei',jubei:'n_jubei',smith:'n_smith~',merchant:'villager~',hermit:'monk~',elder:'villager~',sayo:'villager~',okiku:'n_okiku~',take:'n_take',kane:'monk~'};
 /* v38 平民 NPC 手中之物（画在人物之前，手压在柄上）：了然 竹扫帚、空也 锡杖、村长 手杖、源五郎 锻锤、阿竹 背上包袱。坐标为 '_1' 帧像素（锚点 40.2,188） */
 function npcProp(c,id,x,y,face,sc,t){const P=NPCP[id];if(!P)return;c.save();c.translate(x,y);c.scale(face*sc*SPR,sc*SPR);c.translate(-40.2,-188);c.lineCap='round';c.lineJoin='round';P(c,t||0);c.restore()}
 const NPCP={
@@ -657,7 +659,7 @@ function jbDraw(c,g,t){const T=W_.trial&&W_.trial.kind==='spear'?W_.trial:null,n
  c.save();c.translate(x,GY);c.scale(face*s,s);c.translate(-40.2,-188);c.translate(JBH.x,JBH.y);c.rotate(P.ang);c.lineCap='round';
  const a=-80+P.sh,b=JB.L+P.sh;c.strokeStyle='#4a3826';c.lineWidth=6;c.beginPath();c.moveTo(a,0);c.lineTo(b-8,0);c.stroke();c.strokeStyle='rgba(190,160,120,.35)';c.lineWidth=1.6;c.beginPath();c.moveTo(a+4,-1.6);c.lineTo(b-10,-1.6);c.stroke();
  c.fillStyle='#2a2018';c.fillRect(a-4,-4,8,8);c.fillStyle='#d8d2c4';c.beginPath();c.arc(b,0,11,0,7);c.fill();c.strokeStyle='#8a7f6a';c.lineWidth=2.4;c.beginPath();c.moveTo(b-9,-6);c.lineTo(b-9,6);c.stroke();c.strokeStyle='rgba(120,110,90,.6)';c.lineWidth=1.4;c.beginPath();c.arc(b,0,11,0,7);c.stroke();c.restore();
- drawFrame(c,'_1','#64748b~',x,GY,face,.95);
+ drawFrame(c,'_1','n_jubei~',x,GY,face,.95);
  if(!T||T.end||T.go<0)return;const S=T.cur,tip=jbTip(x,face,P);
  if(T.ph==='wind'&&S.k==='N'&&S.D-T.pt<=jbWinN(g)){c.save();c.globalCompositeOperation='lighter';const sz=20+Math.sin(t*40)*4;c.strokeStyle='#fde68a';c.lineWidth=3;c.beginPath();c.moveTo(tip.x-sz,tip.y);c.lineTo(tip.x+sz,tip.y);c.moveTo(tip.x,tip.y-sz);c.lineTo(tip.x,tip.y+sz);c.stroke();c.restore()}
  if(T.ph==='wind'&&S.k!=='N'){const sc=1+Math.sin(t*30)*.06,y=GY-128,lab=S.k==='S'?'下段 · 跳起':'突刺 · 弹刀见切';c.save();c.translate(n.x,y);c.scale(sc,sc);c.font='900 30px SBSerif,serif';c.textAlign='center';c.lineWidth=5;c.strokeStyle='#1a0003';c.strokeText('危',0,0);c.fillStyle='#ff2a2a';c.fillText('危',0,0);

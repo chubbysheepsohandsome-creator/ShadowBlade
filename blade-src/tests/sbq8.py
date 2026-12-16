@@ -103,7 +103,7 @@ async def run(b,n,w,h,mode):
   for k in range(8):
     await pg.evaluate(LVL);await pg.wait_for_timeout(300)
   await pg.evaluate("TALK&&TALK.finish()");await pg.wait_for_timeout(600)
-  r=await pg.evaluate("({s7:WS().q.s7,s8:WS().q.s8,spar:W_.spar,duel:W_.duel,lock:G.lock,st:G.state,d:G.soulRun-%s,toast:$('toast').textContent,corpse:G.corpses.filter(c=>c.v==='#cbd5e1').length})"%s1)
+  r=await pg.evaluate("({s7:WS().q.s7,s8:WS().q.s8,spar:W_.spar,duel:W_.duel,lock:G.lock,st:G.state,d:G.soulRun-%s,toast:$('toast').textContent,corpse:G.corpses.filter(c=>c.v==='n_mumei').length})"%s1)
   if not(r['s7']==2 and r['s8']==2 and not r['spar'] and not r['duel'] and r['lock'] is None and r['st']=='PLAY' and r['d']>=400 and '切磋获胜' in r['toast'] and r['corpse']==0):bad.append('spar win %s'%json.dumps(r,ensure_ascii=False))
   # spar: lose -> no soul lost, wake next to the mound
   await pg.evaluate("for(const e of G.en.slice())G.en.splice(G.en.indexOf(e),1);G.p.x=16420");await pg.wait_for_timeout(400)

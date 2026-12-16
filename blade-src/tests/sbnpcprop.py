@@ -12,7 +12,7 @@ async def run(b,name,w,h):
   pg=await ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));pg.on('console',lambda m:m.type=='error' and errs.append(m.text))
   await pg.goto(URL);await pg.wait_for_timeout(2500)
   r={};bad=[]
-  for v in ['villager','monk','#8a6d4f','#78716c']:
+  for v in ['villager','monk','n_smith','n_okiku']:
     a=await pg.evaluate(f"{CNT}('{v}')");s=await pg.evaluate(f"{CNT}('{v}~')")
     r[v]=[a,s]
     if not(a-s>=800 and s>a*.5):bad.append('strip '+v)
