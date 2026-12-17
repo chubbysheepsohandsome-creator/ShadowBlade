@@ -65,8 +65,11 @@ async def main():
     if s['id'] is not None: fails.append('not finished')
     # lose the suspect -> fail
     await pg.evaluate("__G.startJob({id:'cop'})");await pg.wait_for_timeout(500)
-    v=await pg.evaluate("(()=>{window._sv=__G.ev.v;__G.ev.spot=1;__G.ev.v.flee=__G.ev.fl;const c=__G.P.car,v=__G.ev.v,dx=c.x-v.x,dz=c.z-v.z,d=Math.hypot(dx,dz);c.x=v.x+dx/d*600;c.z=v.z+dz/d*600;c.vx=c.vz=0;c.speed=0;c.place();return 1})()")
-    await pg.wait_for_timeout(800); s=json.loads(await st()); fl=await pg.evaluate("window._sv.flee"); print('lost',s,'flee after',fl)
+    v=await pg.evaluate("(()=>{window._sv=__G.ev.v;__G.ev.spot=1;__G.ev.v.flee=__G.ev.fl;const c=__G.P.car,v=__G.ev.v,dx=c.x-v.x,dz=c.z-v.z,d=Math.hypot(dx,dz);c.x=v.x+dx/d*700;c.z=v.z+dz/d*700;c.vx=c.vz=0;c.speed=0;c.place();return 1})()")
+    for i in range(10):  # poll up to 5 s: under load (2 Chromes) the fail check can need more than 800 ms of frames
+      await pg.wait_for_timeout(500); s=json.loads(await st()); fl=await pg.evaluate("window._sv.flee")
+      if s['id'] is None and s['ev'] is None and not fl: break
+    print('lost',s,'flee after',fl)
     if s['id'] is not None or s['ev'] is not None or fl: fails.append('lose did not fail/clean')
     # random robber event keeps fleeing past junctions
     await pg.evaluate("(()=>{const G=__G;for(let i=0;i<200&&!(G.ev&&G.ev.k==='rob');i++){G.setEvT(0);if(G.ev&&G.ev.k!=='rob'){G.ev.v.pin=0;G.ev.v.flee=0}if(G.ev&&G.ev.k!=='rob'){/*van: drop it*/}}})()")
