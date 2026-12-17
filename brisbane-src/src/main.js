@@ -8,7 +8,7 @@ import { makeMoon, moonHour } from './moon.js';
 import { makeBroadcast } from './broadcast.js';
 import { ndWet, WET_STREAK } from './extras.js';
 import { IN_DT } from './vehicles.js';
-import { PEDBATCH, LAMP, Vehicle, Traffic, Peds, makePerson, dropPerson, CARS, PAINTS, lightState, lanePos, laneOff, sideOff, pedEdges, carEdges, carLOD, pedSpot, parkSlot, BLOBS, blobBatch } from './vehicles.js'
+import { PEDBATCH, LAMP, Vehicle, Traffic, Peds, makePerson, dropPerson, CARS, PAINTS, lightState, lanePos, laneOff, sideOff, pedEdges, carEdges, carLOD, pedSpot, parkSlot, BLOBS, blobBatch, FARCAR, farCarSync } from './vehicles.js'
 import { BNE } from './bnedata.js';
 import { loadKit, loadHQ } from './assets.js';
 import { FOGCULL, fogCullBegin, fogCullEnd } from './fogcull.js';
@@ -342,6 +342,8 @@ const SUN_R = 5.2, SUN_S = 18.6, SUN_D = SUN_S - SUN_R;
 const sunA = h => h >= SUN_R && h <= SUN_S ? (h - SUN_R) / SUN_D * Math.PI : Math.PI + ((h - SUN_S + 24) % 24) / (24 - SUN_D) * Math.PI;
 // 阴影门：方向光弱到投不出看得见的影子（无月/弱月之夜、夜雨）时，影子淡出并整个跳过阴影深度 pass（夜里约 1/3 的 draw call）；不改 castShadow，所以不会重编译着色器
 const SHADOW_W = { lo: .09, hi: .16, w: 1 };
+// v122: is a car (pos, radius) inside the sun's shadow box? (last frame's shadow camera + margin). Far-car batches cast no shadow, so those stay on the per-car path.
+const SHV = new THREE.Vector3(); function inShadowBox(p, r) { if (!sun.castShadow || !renderer.shadowMap.enabled || !(sun.shadow.intensity > 0)) return false; const c = sun.shadow.camera; SHV.copy(p).applyMatrix4(c.matrixWorldInverse); const m = r + 4; return Math.abs(SHV.x) < c.right + m && Math.abs(SHV.y) < c.top + m }
 function shadowGate() { const w = clamp((sun.intensity - SHADOW_W.lo) / (SHADOW_W.hi - SHADOW_W.lo), 0, 1); SHADOW_W.w = w; sun.shadow.intensity = w; if (SV.set.q) renderer.shadowMap.autoUpdate = w > 0 }
 // 晴天云量：每个天气段随机（晴 / 少云 / 多云 / 阴），雨天 = 1
 const rollCloud = () => { const r = rnd(); return r < .3 ? .08 : r < .65 ? .25 : r < .88 ? .45 : .65 };
@@ -491,7 +493,7 @@ function frame(now) { requestAnimationFrame(frame); const cap = fpsCap(); if (ca
   W.treeLOD(camera.position.x, camera.position.z); W.farChunks(camera, scene.fog && scene.fog.isFog ? scene.fog.far : 1e9); W.nearKit(camera, scene.fog && scene.fog.isFog ? scene.fog.far : 1e9);
   // 动态分辨率：必须在 render 之前改像素比。setPixelRatio 会改 canvas 尺寸并清空画布，放在 render 之后这一帧就会以全黑呈现（掉帧时闪黑）
   { const pr = dynRes.tick(rawDt, cap); if (pr) renderer.setPixelRatio(pr) }
-  peds.sync(camera, scene.fog ? scene.fog.far : 1e9); fogCullBegin(scene, camera, skyMesh.visible); renderer.render(scene, camera); fogCullEnd();
+  farCarSync(scene, camera, inShadowBox); peds.sync(camera, scene.fog ? scene.fog.far : 1e9); fogCullBegin(scene, camera, skyMesh.visible); renderer.render(scene, camera); fogCullEnd();
   // HUD
   hudT -= dt; if (hudT <= 0) { hudT = .1; const h = tod(); hudSet('clock', 't', `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`); hudSet('cash', 't', '$' + SV.money); hudSet('stars', 'h', [1, 2, 3, 4, 5].map(i => `<i class="${i <= wanted ? 'on' : ''}">★</i>`).join('')); $('stars').classList.toggle('srch', searching());
     hudSet('spd', 'h', P.mode === 'car' ? `${Math.round(Math.abs(P.car.speed) * 3.6)}<small>km/h</small>` : '<small>步行</small>'); hudSet('dmg', 'width', (P.mode === 'car' ? (1 - P.car.dmg) * 100 : 100) + '%');
@@ -694,5 +696,5 @@ addEventListener('pagehide', () => { storeOnExit(); autoPause() }); addEventList
 restoreParking();
 
 window.__TOP = (x, z, size = 160, px = 1000) => { const cam = new THREE.OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, 1, 2000); cam.position.set(x, 600, z); cam.up.set(0, 0, -1); cam.lookAt(x, 0, z); const rt = new THREE.WebGLRenderTarget(px, px); const f = scene.fog; scene.fog = null; const sv = skyMesh.visible; skyMesh.visible = false; renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); scene.fog = f; skyMesh.visible = sv; const buf = new Uint8Array(px * px * 4); renderer.readRenderTargetPixels(rt, 0, 0, px, px, buf); rt.dispose(); const c = document.createElement('canvas'); c.width = c.height = px; const id = c.getContext('2d').createImageData(px, px); for (let y = 0; y < px; y++) id.data.set(buf.subarray((px - 1 - y) * px * 4, (px - y) * px * 4), y * px * 4); c.getContext('2d').putImageData(id, 0, 0); return c.toDataURL('image/jpeg', .85) };
-window.__G = { get ev() { return ev }, get gt() { return clock.t }, TLB, PEDBATCH, NEARKIT: W.NEARKIT, get burn() { return burn }, get myCar() { return myCar }, toggleCar, BLOBS, blobBatch, setEvT(t) { evT = t }, evMark, MOON, SHADOW_W, FOGCULL, respawnCar, snapCam, hurt, dynRes, laneOff, nearMiss: updNearMiss, taxiHit, emsHit, delivHit, foodShops, HOSP, CAMS, speedCams: updSpeedCams, AU, W, renderer, camera, scene, BRIDGES, nodes, edges, parked, police, story, npcs, P, SV, traffic, peds, startJob, JOBS, PROPS, get search() { return { seenT, seenX, seenZ, on: searching(), R: sightR() } }, canSee, get wanted() { return wanted }, addHeat, get mission() { return mission }, setTime: h => time = h * 60, setRain: r => { raining = r ? 1 : 0; rainT = rr(60, 160); if (!r) cloudCov = .25; cloudMat.uniforms.cov.value = r ? 1 : cloudCov }, setCloud: c => { cloudCov = c; cloudMat.uniforms.cov.value = c }, STORM, swapCar, openGarage, openGunShop, openStory };
+window.__G = { get ev() { return ev }, get gt() { return clock.t }, TLB, PEDBATCH, FARCAR, farCarSync, inShadowBox, NEARKIT: W.NEARKIT, get burn() { return burn }, get myCar() { return myCar }, toggleCar, BLOBS, blobBatch, setEvT(t) { evT = t }, evMark, MOON, SHADOW_W, FOGCULL, respawnCar, snapCam, hurt, dynRes, laneOff, nearMiss: updNearMiss, taxiHit, emsHit, delivHit, foodShops, HOSP, CAMS, speedCams: updSpeedCams, AU, W, renderer, camera, scene, BRIDGES, nodes, edges, parked, police, story, npcs, P, SV, traffic, peds, startJob, JOBS, PROPS, get search() { return { seenT, seenX, seenZ, on: searching(), R: sightR() } }, canSee, get wanted() { return wanted }, addHeat, get mission() { return mission }, setTime: h => time = h * 60, setRain: r => { raining = r ? 1 : 0; rainT = rr(60, 160); if (!r) cloudCov = .25; cloudMat.uniforms.cov.value = r ? 1 : cloudCov }, setCloud: c => { cloudCov = c; cloudMat.uniforms.cov.value = c }, STORM, swapCar, openGarage, openGunShop, openStory };
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });

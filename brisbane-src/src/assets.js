@@ -56,6 +56,8 @@ export function footprint(name) { const b = KIT.geo[name] && KIT.geo[name].bound
 const CARMAP = { hatch: 'car_hatchback-sports', sedan: 'car_sedan', ute: 'car_truck', taxi: 'car_taxi', sport: 'car_sedan-sports', super: 'car_race', police: 'car_police', bus: 'car_delivery', van: 'car_van', suv: 'car_suv', lux: 'car_suv-luxury', ambulance: 'car_ambulance', fire: 'car_firetruck', garbage: 'car_garbage-truck' };
 // 高精度车模（assets/car_<type>.glb，见 ASSETS.md）。加载失败或缺失时自动回退到 Kenney 车。
 export const HQ = {};
+// v122 far-car batch: paint mesh -> the shared HQ paint material its per-car clone was made from (vehicles.js FARCAR)
+export const FCBASE = new WeakMap();
 export async function loadHQ(map) {
   if (!map) return; const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
   for (const [type, b64] of Object.entries(map)) {
@@ -73,9 +75,9 @@ function hqCar(type, paint, len) {
   const src = HQ[type]; const g = src.clone(true); const b = new THREE.Box3().setFromObject(src); const k = len / (b.max.z - b.min.z); g.scale.setScalar(k);
   const w = {}; g.traverse(o => { if (/^wheel-/.test(o.name)) w[o.name] = o });
   // 固定涂装（出租车/警车等）保持模型自带颜色；其余车身漆可被 Vehicle.setPaint 改色（userData.paint 指向材质颜色）
-  if (paint != null && !LIVERY.includes(type)) { const pc = new THREE.Color(paint); g.traverse(o => { if (o.isMesh && o.material.name === 'paint') { o.material = o.material.clone(); o.material.color.copy(pc); o.material.userData.paint = o.material.color } }) }
+  if (paint != null && !LIVERY.includes(type)) { const pc = new THREE.Color(paint); g.traverse(o => { if (o.isMesh && o.material.name === 'paint') { FCBASE.set(o, o.material); o.material = o.material.clone(); o.material.color.copy(pc); o.material.userData.paint = o.material.color } }) }
   const wrap = new THREE.Group(); wrap.add(g); const fl = w['wheel-front-left'], fr = w['wheel-front-right'];
-  return { group: wrap, wheels: [fl, fr, w['wheel-back-left'], w['wheel-back-right']], front: [fl, fr], scale: k, hq: 1 }
+  return { group: wrap, wheels: [fl, fr, w['wheel-back-left'], w['wheel-back-right']], front: [fl, fr], scale: k, hq: 1, node: g }
 }
 export function kitCar(type, paint, len) {
   if (HQ[type]) return hqCar(type, paint, len);

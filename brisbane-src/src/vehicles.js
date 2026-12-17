@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { KIT, kitCar } from './assets.js';
+import { KIT, kitCar, FCBASE } from './assets.js';
 import { wetCarLampMat } from './extras.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { box, cyl, merge, colorGeo, nodes, edges, CELL, HALF, ROADW, rnd, rr, pick, clamp, collideCircle, ground, onBridge, inRiver, inBuilding, N, edgeOf, roadAt, surfaceY, edgesNear } from './world.js';
@@ -75,7 +75,7 @@ export function makeCar(type, color) {
       if (k.hq) { const top = new THREE.Box3().setFromObject(k.group.children[0]).max.y, s = k.scale; for (const [i, x] of [[0, .285], [1, -.285]]) { const m = siren[i]; m.geometry = new THREE.BoxGeometry(.56 * s, .092 * s, .24 * s); m.position.set(x * s, top - .042 * s, -.2 * s) } }
       g.add(...siren) }
     const sh = blobReg(W * BLOB_S[0], L * BLOB_S[1]); sh.rotation.x = -Math.PI / 2; sh.position.y = BLOB_Y; g.add(sh);
-    g.traverse(o => { if (o.isMesh && o !== sh) o.castShadow = true }); const wl = wheelLOD(type + ':' + T.len, k.wheels, g); g.userData = { T, wheels: k.wheels, front: k.front, siren, lights: lm, brake: lb.brake, kit: 1, wl }; return g } }
+    g.traverse(o => { if (o.isMesh && o !== sh) o.castShadow = true }); const wl = wheelLOD(type + ':' + T.len, k.wheels, g); g.userData = { T, wheels: k.wheels, front: k.front, siren, lights: lm, brake: lb.brake, kit: 1, wl }; if (k.hq && wl) fcReg(g, k.node, k.wheels, wl); return g } }
   const g = new THREE.Group(); const L = T.len, W = T.w, H = T.h; const b = [], l = [];
   const col = T.taxi ? 0xf5c518 : T.police ? 0xf4f4f4 : T.bus ? 0xf2c230 : color;
   const lowH = T.low ? .5 : .65;
@@ -118,6 +118,38 @@ function wheelLOD(key, wheels, g) {
 }
 // 每帧（渲染前）按与相机的距离切换；带回差，避免在阈值附近闪动
 export function carLOD(v, cx, cz) { const u = v.mesh.userData, wl = u.wl; if (!wl) return; const d2 = (v.x - cx) ** 2 + (v.z - cz) ** 2; const far = wl.visible ? d2 > WL_NEAR * WL_NEAR : d2 > WL_FAR * WL_FAR; if (far === wl.visible) return; wl.visible = far; for (const w of u.wheels) w.visible = !far }
+// 远车合批 (v122): a far HQ car (wheels-lod on, > WL_FAR m) still drew ~4 calls of its own (paint, glass, window, wheels-lod);
+// ~16 of the ~17 visible traffic cars at the spawn are far, so ~60 of ~300 calls per frame were these. While FARCAR.on, every
+// part of a far car whose geometry + material are still the shared HQ ones goes into one InstancedMesh per (geometry, material)
+// instead; the per-car paint clone is drawn by a white copy of the shared paint material with the car's paint as instanceColor
+// (so setPaint / wreck colour still show). The part itself is hidden with layers (not .visible, which carLOD and other code own)
+// and gets its own call back the moment the car is near, invisible, detached, or its material was swapped (charWreck).
+// Batches cast no shadow, so cars inside the sun's shadow box (inShadow(pos, r), from main.js) are left on the old path.
+// Only cars in the camera frustum get an instance. FARCAR.on=false -> old path.
+export const FARCAR = { on: true, n: 0, keys: 0, set: new Set(), B: new Map() };
+function fcReg(g, node, wheels, wl) { const inW = new Set(); for (const w of wheels) w.traverse(o => inW.add(o)); const parts = [];
+  const add = o => { const base = FCBASE.get(o) || o.material, paint = FCBASE.has(o); if (Array.isArray(o.material) && paint) return;
+    const mk = Array.isArray(base) ? base.map(m => m.uuid).join(',') : base.uuid; parts.push({ o, mat: o.material, base, paint, key: o.geometry.uuid + '|' + (paint ? 'p' : '') + mk, mask: o.layers.mask, hid: false }) };
+  node.traverse(o => { if (o.isMesh && !inW.has(o)) add(o) }); add(wl); g.userData.fc = { parts, r: Math.max(g.userData.T.len, g.userData.T.w) * .6 + .5 }; FARCAR.set.add(g) }
+const FCF = new THREE.Frustum(), FCM = new THREE.Matrix4(), FCS = new THREE.Sphere(), FCC = new THREE.Color();
+function fcBatch(scene, p, need) { let b = FARCAR.B.get(p.key); if (b && b.cap >= need) return b; if (b) { scene.remove(b.im); b.im.dispose() }
+  const cap = Math.max(16, Math.ceil(need * 1.5)); let mat = p.base; if (p.paint) { mat = p.base.clone(); mat.color.setRGB(1, 1, 1) }
+  const im = new THREE.InstancedMesh(p.o.geometry, mat, cap); im.name = 'farcar'; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = p.o.receiveShadow; im.renderOrder = p.o.renderOrder; im.count = 0; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  if (p.paint) im.setColorAt(0, FCC.setRGB(1, 1, 1)); scene.add(im); b = { im, cap, n: 0, col: p.paint }; FARCAR.B.set(p.key, b); return b }
+const fcHide = (p, h) => { if (p.hid === h) return; p.hid = h; if (h) p.o.layers.disableAll(); else p.o.layers.mask = p.mask };
+// call once per frame right before the main render (after carLOD)
+export function farCarSync(scene, camera, inShadow) { const on = FARCAR.on; camera.updateMatrixWorld(); FCF.setFromProjectionMatrix(FCM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  const use = []; for (const b of FARCAR.B.values()) b.n = 0; let n = 0;
+  for (const g of FARCAR.set) { const fc = g.userData.fc; if (!g.parent) { for (const p of fc.parts) fcHide(p, false); FARCAR.set.delete(g); continue }
+    let far = on && g.userData.wl.visible; if (far) { let o = g; while (o && o !== scene) { if (!o.visible) { far = false; break } o = o.parent } if (!o) far = false }
+    if (far && inShadow && inShadow(g.position, fc.r)) far = false;
+    let shown = false; if (far) { FCS.center.set(g.position.x, g.position.y + 1, g.position.z); FCS.radius = fc.r; shown = FCF.intersectsSphere(FCS) }
+    let upd = false; for (const p of fc.parts) { let w = far && p.o.material === p.mat; if (w) { let o = p.o; while (o && o !== g) { if (!o.visible) { w = false; break } o = o.parent } } fcHide(p, w);
+      if (w && shown) { if (!upd) { g.updateMatrixWorld(true); upd = true } use.push(p) } } if (shown && upd) n++ }
+  const cnt = new Map(); for (const p of use) cnt.set(p.key, (cnt.get(p.key) || 0) + 1);
+  for (const p of use) { const b = fcBatch(scene, p, cnt.get(p.key)), i = b.n++; b.im.setMatrixAt(i, p.o.matrixWorld); if (b.col) b.im.setColorAt(i, p.o.material.color) }
+  let k = 0; for (const b of FARCAR.B.values()) { b.im.count = b.n; b.im.visible = b.n > 0; if (b.n) { k++; b.im.instanceMatrix.clearUpdateRanges(); b.im.instanceMatrix.addUpdateRange(0, b.n * 16); b.im.instanceMatrix.needsUpdate = true; if (b.col) { const a = b.im.instanceColor; a.clearUpdateRanges(); a.addUpdateRange(0, b.n * 3); a.needsUpdate = true } } }
+  FARCAR.n = n; FARCAR.keys = k }
 export class Vehicle {
   constructor(scene, type, color, x, z, h = 0) { this.mesh = makeCar(type, color); scene.add(this.mesh); this.T = this.mesh.userData.T; this.type = type; this.color = color; this.x = x; this.z = z; this.y = 0; this.h = h; this.vx = 0; this.vz = 0; this.speed = 0; this.steer = 0; this.r = Math.max(this.T.w, this.T.len) * .5; this.dmg = 0; this.wheelRot = 0; this.skid = 0; this.place() }
   get fwd() { return [Math.sin(this.h), Math.cos(this.h)] }
