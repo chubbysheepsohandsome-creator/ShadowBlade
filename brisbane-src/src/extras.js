@@ -161,3 +161,30 @@ vec2 q=uv*2.-1.;float c0=D*hl/(hl+hc);float L=clamp(D*.18,.5,aWet.w);vec3 p=a;p.
 vWK=ndWet*smoothstep(1.5,5.,D)*(1.-smoothstep(110.,220.,D));if(vWK<.003)p=a;mvPosition=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mvPosition;}`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWK;').replace('#include <opaque_fragment>', 'outgoingLight*=vWK;\n#include <opaque_fragment>') };
   m.customProgramCacheKey = () => 'carlamp-wet-v1'; return m }
+// 故事桥夜间河面倒影：每个节间两侧一条冷白光带（桥面高度 → 桁架顶高度的镜像落在水面上，从桥脚朝镜头铺开），
+// 外加一条暖色的桥面灯带；波纹随时间打碎光带。只在河面上画（桥周边 1.6 km 的 4 m/格水面遮罩），夜里才可见，1 个 draw call。
+export const STORY_REFL = { mat: null };
+export function storyReflect(scene, o, inRiver, U) {
+  o.updateMatrixWorld(true); const pa = o.geometry.attributes.position; const top = new Map(); let hw = 0;
+  for (let i = 0; i < pa.count; i++) { const k = Math.round(pa.getZ(i) / 16); top.set(k, Math.max(top.get(k) || 0, pa.getY(i))); hw = Math.max(hw, Math.abs(pa.getX(i))) }
+  const Y0 = o.position.y, P = [], Q = [], H = [], C = [], I = [], V = new THREE.Vector3();
+  const add = (x, z, h0, h1, c) => { const n = P.length / 3; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(x, .1, z); Q.push(u, v); H.push(h0, h1); C.push(...c) } I.push(n, n + 2, n + 1, n, n + 3, n + 2) };
+  for (const [k, t] of top) for (const sd of [-1, 1]) { if (t < 2) continue; V.set(sd * hw * .85, 0, k * 16); o.localToWorld(V); if (!inRiver(V.x, V.z)) continue;
+    add(V.x, V.z, Y0 + .5, Y0 + t * .92, [.30, .34, .44]); add(V.x, V.z, Y0 - 1.1, Y0 + .3, [.55, .40, .22]) }
+  if (!P.length) return null;
+  const cx = o.position.x, cz = o.position.z, R = 800, RS = 4, N = Math.ceil(2 * R / RS), A = new Uint8Array(N * N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) A[j * N + i] = inRiver(cx - R + (i + .5) * RS, cz - R + (j + .5) * RS) ? 255 : 0;
+  const mt = new THREE.DataTexture(A, N, N, THREE.RedFormat, THREE.UnsignedByteType); mt.magFilter = mt.minFilter = THREE.LinearFilter; mt.generateMipmaps = false; mt.unpackAlignment = 1; mt.needsUpdate = true;
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: false, side: THREE.DoubleSide,
+    uniforms: { uK: { value: 0 }, uT: U.time, uWet: ndWet, uM: { value: mt }, uMB: { value: new THREE.Vector4(cx - R, cz - R, 1 / (2 * R), 1 / (2 * R)) } },
+    vertexShader: `attribute vec2 aQ;attribute vec2 aH;attribute vec3 aC;uniform float uK;varying vec2 vQ;varying float vA;varying vec3 vC;varying vec2 vW;
+void main(){vec3 a=position;vec2 d=cameraPosition.xz-a.xz;float D=max(length(d),.001);d/=D;vec2 s=vec2(-d.y,d.x);float hc=max(cameraPosition.y-a.y,.4);
+float c0=D*aH.x/(aH.x+hc),c1=D*aH.y/(aH.y+hc);vec3 p=a;p.xz+=d*mix(c0,c1,aQ.y*.5+.5)+s*aQ.x*(2.1+D*.006);p.y+=.04;
+vA=uK*smoothstep(8.,30.,D)*(1.-smoothstep(800.,1500.,D));if(vA<.003)p=a;vQ=aQ;vC=aC;vW=p.xz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+    fragmentShader: `uniform sampler2D uM;uniform vec4 uMB;uniform float uT,uWet;varying vec2 vQ;varying float vA;varying vec3 vC;varying vec2 vW;
+void main(){float m=texture2D(uM,(vW-uMB.xy)*uMB.zw).r;if(m<.02)discard;float x=vQ.x+sin(vQ.y*23.+uT*2.1)*.22+sin(vQ.y*57.-uT*3.3)*.12;float w=exp(-x*x*(3.2-uWet*1.6));
+float l=1.-smoothstep(.55,1.,abs(vQ.y));float r=.5+.5*sin(vW.x*.83+vW.y*.61+uT*1.4)*sin(vW.x*.37-vW.y*1.07-uT*1.1);r=mix(.4+.6*r*r,.7,uWet*.6);
+gl_FragColor=vec4(vC*w*l*r*vA*m*(1.-uWet*.4),1.);}` });
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('aQ', new THREE.Float32BufferAttribute(Q, 2)); geo.setAttribute('aH', new THREE.Float32BufferAttribute(H, 2)); geo.setAttribute('aC', new THREE.Float32BufferAttribute(C, 3)); geo.setIndex(I);
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, 0, cz), R * 1.42);
+  const me = new THREE.Mesh(geo, mat); me.name = 'story-reflect'; me.renderOrder = 2; scene.add(me); mat.visible = false; STORY_REFL.mat = mat; return me }
