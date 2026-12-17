@@ -84,10 +84,12 @@ export function nearestNode(x, z, carOnly = true) { const gx = Math.floor(x / NG
   if (!b) for (const n of nodes) { if (carOnly && !n.out.length) continue; const d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; b = n } } return b }
 export const N = (i) => nodes[i];
 // 最短路（Dijkstra，按开车方向）
-export function findPath(s, t) { if (!s || !t) return []; const dist = new Float64Array(nodes.length).fill(Infinity), prev = new Int32Array(nodes.length).fill(-1); const H = [[0, s.id]]; dist[s.id] = 0;
+// any = 追捕用：单行道也能逆行（out + 反向 out）
+let INN = null;
+export function findPath(s, t, any = false) { if (!s || !t) return []; if (any && !INN) { INN = nodes.map(() => []); for (const n of nodes) for (const j of n.out) INN[j].push(n.id) } const dist = new Float64Array(nodes.length).fill(Infinity), prev = new Int32Array(nodes.length).fill(-1); const H = [[0, s.id]]; dist[s.id] = 0;
   const push = (d, i) => { H.push([d, i]); let k = H.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (H[p][0] <= H[k][0]) break; [H[p], H[k]] = [H[k], H[p]]; k = p } };
   const pop = () => { const top = H[0], last = H.pop(); if (H.length) { H[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < H.length && H[l][0] < H[m][0]) m = l; if (r < H.length && H[r][0] < H[m][0]) m = r; if (m === k) break; [H[m], H[k]] = [H[k], H[m]]; k = m } } return top };
-  let it = 0; while (H.length && it++ < 60000) { const [d, i] = pop(); if (i === t.id) break; if (d > dist[i]) continue; const n = nodes[i]; for (const j of (n.out.length ? n.out : n.edges)) { if (nodes[j].oob) continue; const e = edgeOf(i, j); const nd = d + e.L * (e.c <= 1 ? .8 : e.c >= 6 ? 1.15 : 1); if (nd < dist[j]) { dist[j] = nd; prev[j] = i; push(nd, j) } } }
+  let it = 0; while (H.length && it++ < 60000) { const [d, i] = pop(); if (i === t.id) break; if (d > dist[i]) continue; const n = nodes[i]; for (const j of (any && n.out.length ? n.out.concat(INN[i]) : n.out.length ? n.out : any ? INN[i] : n.edges)) { if (nodes[j].oob) continue; const e = edgeOf(i, j); const nd = d + e.L * (e.c <= 1 ? .8 : e.c >= 6 ? 1.15 : 1); if (nd < dist[j]) { dist[j] = nd; prev[j] = i; push(nd, j) } } }
   if (dist[t.id] === Infinity) return [s, t]; const path = []; let k = t.id; while (k >= 0) { path.push(nodes[k]); k = prev[k] } return path.reverse() }
 
 // ---------- 碰撞：墙段 + 物件 AABB ----------

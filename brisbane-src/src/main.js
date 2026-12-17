@@ -159,6 +159,14 @@ function canSee(v, t) { const dx = t.x - v.x, dz = t.z - v.z, d = Math.hypot(dx,
 const searching = () => wanted > 0 && seenT > 1;
 function addHeat(v) { const tp = P.mode === 'car' ? P.car : P; seenX = tp.x; seenZ = tp.z; seenT = 0; heat += v; const w = Math.min(5, Math.floor(heat)); if (w > wanted) { wanted = w; lostT = 0; AU.tone(880, .2, 'square', .12); AU.tone(660, .2, 'square', .12, null, .2) } }
 function spawnPolice() { const tp = P.mode === 'car' ? P.car : P, p = searching() ? { x: seenX, z: seenZ, h: 0, srch: 1 } : tp; const fx = Math.sin(p.h || 0), fz = Math.cos(p.h || 0); const cand = carEdges().filter(e => { const dx = nodes[e.a].x - p.x, dz = nodes[e.a].z - p.z, d = Math.hypot(dx, dz); return d > 110 && d < 260 && (d > 200 || (dx * fx + dz * fz) / d < 0) && (!p.srch || Math.hypot(nodes[e.a].x - tp.x, nodes[e.a].z - tp.z) < 380) }); if (!cand.length) return; const e = pick(cand); const n = nodes[e.a]; const m2 = nodes[e.b]; const v = new Vehicle(scene, 'police', 0xffffff, n.x, n.z, Math.atan2(m2.x - n.x, m2.z - n.z)); v.y = n.y; v.place(); v.cop = { t: 0 }; police.push(v) }
+// 警车寻路：目标被楼挡住时沿路网（findPath）开，而不是直线撞墙；看得到目标或 30 m 内才直冲
+function copLine(v, x, z) { const dx = x - v.x, dz = z - v.z, n = Math.ceil(Math.hypot(dx, dz) / 3); for (let i = 1; i < n; i++) { const s = i / n; if (inBuilding(v.x + dx * s, v.z + dz * s)) return false } return true }
+function copRoute(v, gx, gz, dt) { const c = v.cop; c.lt = (c.lt || 0) - dt; if (Math.hypot(gx - v.x, gz - v.z) < 30) { c.path = null; return null }
+  if (c.lt <= 0) { c.lt = .3; c.clr = copLine(v, gx, gz) } if (c.clr) { c.path = null; return null }
+  c.rt = (c.rt || 0) - dt; if (!c.path || c.rt <= 0) { c.rt = 1.5; const p = findPath(nearestNode(v.x, v.z), nearestNode(gx, gz), true); c.path = p.length > 1 ? p : null; c.pi = 0;
+    if (c.path) { const a = c.path[0], b = c.path[1]; if (Math.hypot(b.x - v.x, b.z - v.z) < Math.hypot(b.x - a.x, b.z - a.z)) c.pi = 1 } }
+  if (!c.path) return null; while (c.pi < c.path.length - 1 && Math.hypot(c.path[c.pi].x - v.x, c.path[c.pi].z - v.z) < 9) c.pi++;
+  const n = c.path[c.pi]; if (c.pi === c.path.length - 1 && Math.hypot(n.x - v.x, n.z - v.z) < 9) return null; return n }
 function updPolice(dt) {
   const tgt = P.mode === 'car' ? P.car : P; const want = wanted ? Math.min(6, wanted + 1) : 0;
   if (police.length < want && Math.random() < dt * .7) spawnPolice();
@@ -168,8 +176,9 @@ function updPolice(dt) {
   for (const v of police.slice()) { const dx = tgt.x - v.x, dz = tgt.z - v.z, d = Math.hypot(dx, dz); if (v.block) { near = Math.min(near, d); v.block -= dt; const sr = v.mesh.userData.siren; if (sr) { const f = Math.floor(time * 8) % 2; sr[0].visible = !!f; sr[1].visible = !f } if (v.block <= 0 || d > 350 || !wanted) { v.remove(scene); police.splice(police.indexOf(v), 1) } continue } if (v.broken) { v.speed *= .9; v.vx *= .9; v.vz *= .9; v.place(); if (d > 420) { v.remove(scene); police.splice(police.indexOf(v), 1) } continue } near = Math.min(near, d);
     if (!wanted) { v.cop.t += dt; v.speed *= .95; if (v.cop.t > 6 || d > 300) { v.remove(scene); police.splice(police.indexOf(v), 1); continue } v.drive(dt, { gas: 0, brake: 1, steer: 0 }, true); v.place(); continue }
     let gx = tgt.x, gz = tgt.z; if (srch) { const c = v.cop; if (c.sx === undefined || Math.hypot(c.sx - v.x, c.sz - v.z) < 15) { const a = rnd() * 6.283, r = c.sx === undefined ? rr(0, 25) : rr(20, 75); c.sx = seenX + Math.sin(a) * r; c.sz = seenZ + Math.cos(a) * r } gx = c.sx; gz = c.sz } else v.cop.sx = undefined;
+    const rp = copRoute(v, gx, gz, dt); if (rp) { gx = rp.x; gz = rp.z }
     const ang = Math.atan2(gx - v.x, gz - v.z); let dh = ((ang - v.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI; const steer = clamp(-dh * 2.2, -1, 1);
-    const close = d < 14; const inp = { gas: srch ? (v.speed > 13 ? 0 : .75) : close && Math.abs(tgt.speed || 0) < 4 ? .2 : 1, brake: Math.abs(dh) > 2 && v.speed > 10 ? 1 : 0, steer, hand: Math.abs(dh) > 1.2 && v.speed > 15 ? 1 : 0 };
+    const close = d < 14; const turn = rp && Math.abs(dh) > .55 && v.speed > 13; const inp = { gas: srch ? (v.speed > 13 ? 0 : .75) : close && Math.abs(tgt.speed || 0) < 4 ? .2 : turn ? 0 : 1, brake: (Math.abs(dh) > 2 && v.speed > 10) || turn ? 1 : 0, steer, hand: Math.abs(dh) > 1.2 && v.speed > 15 ? 1 : 0 };
     const imp = v.drive(dt, inp, onRoad(v.x, v.z)); if (imp > 5 || (v.speed < 1 && inp.gas)) { v.stuck = (v.stuck || 0) + dt; if (v.stuck > 1.5) { v.h += Math.PI * .6; v.stuck = 0 } } v.place();
     const sr = v.mesh.userData.siren; if (sr) { const f = Math.floor(time * 8) % 2; sr[0].visible = !!f; sr[1].visible = !f }
     if (d > 420) { v.remove(scene); police.splice(police.indexOf(v), 1) } }

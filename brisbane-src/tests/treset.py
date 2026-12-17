@@ -39,6 +39,6 @@ async def main():
     await pg.evaluate("__G.hurt(999)");await pg.wait_for_timeout(200)
     r3=await pg.evaluate(ST);chk('wasted',r3)
     print('spawn',s0);print('reset',r1);print('reset-jacked',r2,jj);print('wasted',r3)
-    print('FAILS',fails,'ERR',errs[:3])
+    print('fails',fails,'ERR',errs[:3],'RESULT','FAIL' if fails or errs else 'PASS')
     await b.close();sys.exit(1 if fails or errs else 0)
 asyncio.run(main())
