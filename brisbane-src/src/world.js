@@ -35,7 +35,12 @@ export const inRiver = (x, z) => { const k = rIdx(x, z); return k >= 0 && (RAST[
 export const inBuilding = (x, z) => { const k = rIdx(x, z); return k >= 0 && (RAST[k] & 2) > 0 };
 export function riverDist(x, z) { return inRiver(x, z) ? 0 : 99 }
 function eachPoly(A, hdr, f) { let i = 0; while (i < A.length) { const n = A[i]; const meta = []; for (let k = 1; k < hdr; k++) meta.push(A[i + k]); const p = []; for (let k = 0; k < n; k++) p.push([A[i + hdr + 2 * k] / 10, A[i + hdr + 2 * k + 1] / 10]); f(p, meta); i += hdr + 2 * n } }
-function rasterize() { const c = document.createElement('canvas'); c.width = RW; c.height = RH; const x = c.getContext('2d', { willReadFrequently: true }); x.globalCompositeOperation = 'lighter'; x.setTransform(1 / RS, 0, 0, 1 / RS, -BX0 / RS, -BZ0 / RS);
+// v118：OSM 楼轮廓的角常压进车行道（Hazlewood St 等，车身蹭墙、楼盖住半条车道）。栅格化前把落在地面车行道里的轮廓顶点沿垂线推到路缘外 .4 m（最多推 3.5 m）。只动 BL 数据一次，之后栅格/建模/碰撞都用推过的轮廓；整栋跳不跳仍按原始轮廓判（BL0），跳过集合和随机序列与 v117 相同，全图楼色/样式不变
+export let CLIPPED = 0; const BL0 = new Map();
+function clipBlds() { let i = 0, pi = 0; while (i < BL.length) { const n = BL[i]; pi++; const p0 = []; for (let k = 0; k < n; k++) p0.push([BL[i + 3 + 2 * k] / 10, BL[i + 4 + 2 * k] / 10]); const c0 = CLIPPED; for (let k = 0; k < n; k++) { const j = i + 3 + 2 * k; let x = BL[j] / 10, z = BL[j + 1] / 10, moved = false;
+      for (let it = 0; it < 3; it++) { let hit = false; for (const e of edgesNear(x, z)) { if (!e.car || e.y > 2 || e.c === 10 && e.y > .5) continue; const A = nodes[e.a], B = nodes[e.b]; if (A.y > 2 || B.y > 2) continue; const [t, d] = segT(e, x, z); const R = e.w / 2 + .4; if (d >= R || R - d > 3.5 || d < .05) continue; const cx = A.x + (B.x - A.x) * t, cz = A.z + (B.z - A.z) * t; x = cx + (x - cx) / d * R; z = cz + (z - cz) / d * R; hit = moved = true } if (!hit) break }
+      if (moved) { BL[j] = Math.round(x * 10); BL[j + 1] = Math.round(z * 10); CLIPPED++ } } if (CLIPPED > c0) BL0.set(pi, p0); i += 3 + 2 * n } }
+function rasterize() { clipBlds(); const c = document.createElement('canvas'); c.width = RW; c.height = RH; const x = c.getContext('2d', { willReadFrequently: true }); x.globalCompositeOperation = 'lighter'; x.setTransform(1 / RS, 0, 0, 1 / RS, -BX0 / RS, -BZ0 / RS);
   x.fillStyle = 'rgb(0,0,255)'; x.beginPath(); for (let i = 0; i < WT.length; i += 6) { x.moveTo(WT[i] / 10, WT[i + 1] / 10); x.lineTo(WT[i + 2] / 10, WT[i + 3] / 10); x.lineTo(WT[i + 4] / 10, WT[i + 5] / 10); x.closePath() } x.fill();
   x.fillStyle = 'rgb(255,0,0)'; x.beginPath(); eachPoly(BL, 3, p => { p.forEach(([a, b], k) => k ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath() }); x.fill();
   x.strokeStyle = 'rgb(0,255,0)'; x.lineCap = 'round'; for (const e of edges) { const A = nodes[e.a], B = nodes[e.b]; x.lineWidth = e.w; x.beginPath(); x.moveTo(A.x, A.z); x.lineTo(B.x, B.z); x.stroke() }
@@ -266,15 +271,17 @@ export function buildCity(scene) {
   const W_TILE = [12, 12, 12, 9, 6, 16]; const HOUSE_WALL = [0xf4f1ea, 0xfbf6e3, 0xe9f1e6, 0xe6eef5, 0xf6ead8, 0xf2e3e3, 0xeef0d8];
   const ROOF_TIN = [0x8e3b33, 0x5f6b66, 0xd9d9d4, 0x48606b, 0x6d7f5a, 0x9aa0a4, 0x3d4448, 0xb05a3c];
   let bi = 0; eachPoly(BL, 3, (p, [h10, st]) => { bi++; let h = h10 / 10; const n = p.length; let A2 = 0, cx = 0, cz = 0; for (let k = 0; k < n; k++) { const [x1, z1] = p[k], [x2, z2] = p[(k + 1) % n]; A2 += x1 * z2 - x2 * z1; cx += x1; cz += z1 } cx /= n; cz /= n; const area = Math.abs(A2) / 2; const sgn = A2 > 0 ? 1 : -1;
-    if (coversRoad(p)) { SKIPPED++; unRast(p); return }
+    if (coversRoad(BL0.get(bi) || p)) { SKIPPED++; unRast(p); return }
     if (isHallFootprint(cx, cz, h)) { for (let k = 0; k < n; k++) { const [x1, z1] = p[k], [x2, z2] = p[(k + 1) % n]; addWall(x1, z1, x2, z2) } return }
     const ch = chunk(cx, cz); const gbw = ch.walls[st]; const tint = st === 3 ? C3(pick(HOUSE_WALL)) : st === 0 ? C3(pick([0xffffff, 0xcfe3f0, 0xe8d6b8, 0xbfe0da, 0xd6d9e0, 0xa9c4dc]), rr(-.04, .03)) : st === 2 ? C3(pick([0xffffff, 0xf0d8c8, 0xe0c8b0, 0xd8d0c8])) : st === 5 ? C3(pick([0xffffff, 0xf2ece0, 0xe6e9ee, 0xf3e6d6])) : C3(0xffffff, rr(-.08, .04)); const uo = rnd() * 8;
     // 坡屋顶（房子：近似矩形时用四坡顶）
-    let hip = null; if (st === 3 || (st === 4 && area < 200)) { hip = minRect(p); if (hip.L * hip.W > area * 1.35 || hip.W > 22) hip = null }
+    const q0 = BL0.get(bi) || p; let qa = 0; for (let k = 0; k < n; k++) { const [x1, z1] = q0[k], [x2, z2] = q0[(k + 1) % n]; qa += x1 * z2 - x2 * z1 } qa = Math.abs(qa) / 2; // v118：坡顶/店面这两个会多抽随机数的判断按原始轮廓 q0 做，推角的楼 rnd 次数不变
+    let hip = null; if (st === 3 || (st === 4 && qa < 200)) { hip = minRect(q0); if (hip.L * hip.W > qa * 1.35 || hip.W > 22) hip = null; else if (q0 !== p) hip = minRect(p) }
     const wallH = hip ? Math.max(3, h * .68) : h; const shopOK = (st === 0 || st === 2 || st === 5 || st === 1) && Math.hypot(cx - 300, cz + 250) < 1700;
-    let s = 0; for (let k = 0; k < n; k++) { const [x1, z1] = p[k], [x2, z2] = p[(k + 1) % n]; const dx = x2 - x1, dz = z2 - z1, L = Math.hypot(dx, dz); if (L < .05) continue; const nx = sgn * dz / L, nz = -sgn * dx / L; const tw = W_TILE[st]; const vt = st === 3 ? wallH : st === 4 ? 3.2 : tw; const u0 = uo + s / tw, u1 = uo + (s + L) / tw;
+    const shopQ = (k) => { const [x1, z1] = q0[k], [x2, z2] = q0[(k + 1) % n]; const L = Math.hypot(x2 - x1, z2 - z1); if (!(shopOK && L > 5 && wallH > 7)) return false; const nx = sgn * (z2 - z1) / L, nz = -sgn * (x2 - x1) / L, mx = (x1 + x2) / 2, mz = (z1 + z2) / 2; const k1 = rIdx(mx + nx * 6, mz + nz * 6), k2 = rIdx(mx + nx * 10, mz + nz * 10); return (k1 >= 0 && RAST[k1] & 4) || (k2 >= 0 && RAST[k2] & 4) };
+    let s = 0; for (let k = 0; k < n; k++) { const [x1, z1] = p[k], [x2, z2] = p[(k + 1) % n]; const dx = x2 - x1, dz = z2 - z1, L = Math.hypot(dx, dz); if (L < .05) { if (q0 !== p && shopQ(k)) rnd(); continue } const nx = sgn * dz / L, nz = -sgn * dx / L; const tw = W_TILE[st]; const vt = st === 3 ? wallH : st === 4 ? 3.2 : tw; const u0 = uo + s / tw, u1 = uo + (s + L) / tw;
       gbw.quad([x1, 0, z1], [x2, 0, z2], [x2, wallH, z2], [x1, wallH, z1], [nx, 0, nz], [u0, 0], [u1, 0], [u1, wallH / vt], [u0, wallH / vt], tint); addWall(x1, z1, x2, z2);
-      if (shopOK && L > 5 && wallH > 7) { const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2; const k1 = rIdx(mx + nx * 6, mz + nz * 6), k2 = rIdx(mx + nx * 10, mz + nz * 10); if ((k1 >= 0 && RAST[k1] & 4) || (k2 >= 0 && RAST[k2] & 4)) shopFront(ch.shop, x1, z1, x2, z2, nx, nz, L) }
+      if (shopQ(k)) shopFront(ch.shop, x1, z1, x2, z2, nx, nz, L)
       s += L }
     if (hip) hipRoof(ch.tin, hip, wallH, C3(pick(ROOF_TIN), rr(-.05, .05)));
     else { const cont = p.map(([x, z]) => new THREE.Vector2(x, z)); let tris = []; try { tris = THREE.ShapeUtils.triangulateShape(cont, []) } catch (e) { } const rc = st === 3 || st === 4 ? C3(pick(ROOF_TIN)) : C3(st === 0 ? 0x6f7378 : 0xb8b4ab, rr(-.06, .04)); const gb = st === 3 || st === 4 ? ch.tin : ch.flat;
