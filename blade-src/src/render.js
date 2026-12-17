@@ -56,9 +56,12 @@ Object.assign(Game.prototype,{
   for(const q of this.parts){if(q.add)continue;c.globalAlpha=Math.max(0,q.l/q.ml)*(q.smoke?.6:1);c.fillStyle=q.c;c.beginPath();c.arc(q.x,q.y,q.s,0,7);c.fill()}c.globalAlpha=1;
   for(const b of this.blood){const fi=Math.min(b.set.length-1,Math.floor(b.t/.05));drawFrame(c,b.set[fi],'base',b.x+b.dir*20,b.y+F[b.set[fi]][3]*.5*b.sc*SPR,-b.dir,b.sc/SPR*.5)}
   for(const pr of this.proj)this.drawProj(c,pr);
+  },
+ // 浮字（伤害数、弹刀/见切/处决…）放在前景竹林与世界前景之后再画，竹竿不再挡字
+ drawTexts(c){
   // 暂停/世界图/升级卡时不画画布上的大字与浮字：它们的计时已停，否则会冻结在「暂 停」等标题后面
   const holdTx=this.state==='PAUSE'||this.state==='LVL';
-  c.textAlign='center';const hudR=holdTx||!this.texts.length?[]:this.hudRects(),txNow=performance.now(),txA=1-Math.exp(-Math.min(.1,(txNow-(this._txN||txNow-16))/1000)*16);this._txN=txNow;if(!holdTx)for(const tx of this.texts){c.globalAlpha=Math.min(1,tx.l*2);c.font=`900 ${Math.round(15*tx.s*(1+(tx.pop||0)))}px SBSerif,serif`;let X=tx.x,Y=tx.y;if(this.zoom<1.01){const hw=c.measureText(tx.t).width/2+6;if(!tx.num)X=hw*2<this.W?clamp(X,this.camX+hw,this.camX+this.W-hw):this.camX+this.W/2;
+  c.textAlign='center';const hudR=holdTx||!this.texts.length?[]:this.hudRects(),txNow=performance.now(),txA=1-Math.exp(-Math.min(.1,(txNow-(this._txN||txNow-16))/1000)*16);this._txN=txNow;const txDim=this.mode==='world'&&typeof W_!=='undefined'&&W_.fade>0?1-W_.fade*.5:1;if(!holdTx)for(const tx of this.texts){c.globalAlpha=Math.min(1,tx.l*2)*txDim;c.font=`900 ${Math.round(15*tx.s*(1+(tx.pop||0)))}px SBSerif,serif`;let X=tx.x,Y=tx.y;if(this.zoom<1.01){const hw=c.measureText(tx.t).width/2+6;if(!tx.num)X=hw*2<this.W?clamp(X,this.camX+hw,this.camX+this.W-hw):this.camX+this.W/2;
     // 浮字避开顶部 HUD（连斩数、战功栏、关卡/目标条、首领血条…）：重叠时横移或下移到最近的空处，平滑过去不跳动
     const fs=15*tx.s*(1+(tx.pop||0)),R=hudR,sx=X-this.camX;let ox=0,oy=0;if(R.length){const hitAt=(dx,dy)=>R.find(r=>sx+dx+hw>r[0]&&sx+dx-hw<r[2]&&Y+dy+fs*.3>r[1]&&Y+dy-fs*.85<r[3]);const okAt=(dx,dy)=>!(sx+dx-hw<0||sx+dx+hw>this.W||Y+dy>GY-20||hitAt(dx,dy));if(hitAt(0,0)){let best=tx.tg&&(tx.tg[0]||tx.tg[1])&&okAt(tx.tg[0],tx.tg[1])?[tx.tg[0],tx.tg[1],0]:null,dy0=0;if(!best)for(let k=0;k<4;k++){const h=hitAt(0,dy0);if(!h){if(Y+dy0<=GY-20)best=[0,dy0];break}const dn=h[3]+fs*.85+3-Y;for(const [dx,dy] of [[h[0]-hw-3-sx,dy0],[h[2]+hw+3-sx,dy0],[0,dn]]){if(!okAt(dx,dy))continue;const d=Math.abs(dx)+Math.abs(dy)*1.3;if(!best||d<best[2])best=[dx,dy,d]}if(best)break;dy0=dn}if(best){ox=best[0];oy=best[1]}}}tx.tg=[ox,oy];
     tx.ox=tx.ox===undefined?ox:tx.ox+(ox-tx.ox)*txA;tx.oy=tx.oy===undefined?oy:tx.oy+(oy-tx.oy)*txA;X+=tx.ox;Y+=tx.oy;tx._r=[X-this.camX-hw,Y-fs*.85,X-this.camX+hw,Y+fs*.3]}
