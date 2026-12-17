@@ -4,6 +4,14 @@ Object.assign(Game.prototype,{
   if($('hud').classList.contains('hide'))return this._hudR=out;
   for(const id of ['pl','stats','bMap','pauseB','wave','obj','bnt','boss','combo']){const e=$(id);if(!e||!e.offsetWidth||e.classList.contains('hide'))continue;if(id==='combo'&&!cbOn)continue;if((id==='wave'||id==='obj'||id==='bnt')&&!e.textContent.trim())continue;const r=e.getBoundingClientRect();if(r.width<2||r.height<2)continue;out.push([r.left/S-2,-999,r.right/S+2,r.bottom/S+2])}
   return this._hudR=out},
+ // 敌人头顶的提示（首领招式名、「危」警示）避开顶部 HUD：矩形 [sx-hw,y-up,sx+hw,y+dn]（画布单位，sx 为屏幕横坐标）压住 HUD 时下移到它下方
+ // （小幅横移 ≤64 也可），不越过 GY-20；extra 为还要避开的矩形；结果按对象/键缓和移动并粘住，返回 [dx,dy]
+ hudDodge(o,k,sx,y,hw,up,dn,extra){if(this.zoom>=1.01){o[k]=null;return [0,0]}const R=extra&&extra.length?this.hudRects().concat(extra):this.hudRects(),now=performance.now(),st=o[k]||(o[k]={x:0,y:0,tg:null,n:now});
+  const hit=(dx,dy)=>R.find(r=>sx+dx+hw>r[0]&&sx+dx-hw<r[2]&&y+dy+dn>r[1]&&y+dy-up<r[3]),ok=(dx,dy)=>!(sx+dx-hw<0||sx+dx+hw>this.W||y+dy+dn>GY-20||hit(dx,dy));let tx=0,ty=0;
+  if(R.length&&hit(0,0)){let best=st.tg&&(st.tg[0]||st.tg[1])&&ok(st.tg[0],st.tg[1])?[st.tg[0],st.tg[1],0]:null,dy0=0;
+   if(!best)for(let i=0;i<5;i++){const h=hit(0,dy0);if(!h){best=[0,dy0];break}const dn2=h[3]+up+3-y;for(const [dx,dy] of [[h[0]-hw-3-sx,dy0],[h[2]+hw+3-sx,dy0],[0,dn2]]){if(Math.abs(dx)>64||!ok(dx,dy))continue;const d=Math.abs(dx)+Math.abs(dy)*1.3;if(!best||d<best[2])best=[dx,dy,d]}if(best)break;dy0=dn2}
+   if(best){tx=best[0];ty=best[1]}else{ty=Math.max(0,Math.min(GY-20-dn-y,R.reduce((m,r)=>sx+hw>r[0]&&sx-hw<r[2]&&y-up<r[3]?Math.max(m,r[3]+up+3-y):m,0)))}}
+  st.tg=[tx,ty];const a=1-Math.exp(-Math.min(.1,(now-st.n)/1000)*16);st.n=now;if(st.fresh!==false){st.x=tx;st.y=ty;st.fresh=false}else{st.x+=(tx-st.x)*a;st.y+=(ty-st.y)*a}return [st.x,st.y]},
  drawBG(c){const W=this.W,t=this.time,wd=this.wd;const sky=c.createLinearGradient(0,0,0,GY);const pal={'meadow-day':['#07030a','#2a0710','#3d0c14'],'forest-dusk':['#05040c','#160c22','#24112a'],'snow-mountains':['#04060c','#0d1424','#1a2236']}[wd.sc];sky.addColorStop(0,pal[0]);sky.addColorStop(.6,pal[1]);sky.addColorStop(1,pal[2]);c.fillStyle=sky;c.fillRect(0,0,W,LH);
   // 星
   c.fillStyle='rgba(255,255,255,.5)';for(let i=0;i<40;i++){const x=(i*137.5)%W,y=(i*71.3)%(GY*.6);if((i+Math.floor(t*2))%7)c.fillRect(x,y,1,1)}
