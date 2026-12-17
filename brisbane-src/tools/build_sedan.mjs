@@ -55,11 +55,11 @@ class Mesh { constructor() { this.p = []; this.n = []; this.c = []; this.i = [] 
   v(p, n, c) { this.p.push(...p); this.n.push(...n); this.c.push(...c); return this.p.length / 3 - 1 }
   tris() { return this.i.length / 3 } }
 const M = { paint: new Mesh(), glass: new Mesh(), wheel: new Mesh(), matte: new Mesh(), win: new Mesh() };
-// CABIN (v113, sedan only for now): the greenhouse window panes go into their own see-through tinted 'window' primitive
+// CABIN (v113 sedan, v119 taxi + police): the greenhouse window panes go into their own see-through tinted 'window' primitive
 // (alpha blend), the pillars/roof get a dark inner liner (so you cannot see out through them from the far side), and a
 // simple low-poly cabin sits under the glass (dark deck over the belt, dashboard, right-hand-drive steering wheel,
 // front seat backs + headrests, rear bench + headrests). Other variants keep the old opaque black glass.
-const CABIN = VAR === 'sedan';
+const CABIN = ['sedan', 'taxi', 'police'].includes(VAR);
 Object.assign(COL, { cab: [.028, .028, .032], seat: [.05, .048, .05], lin: [.09, .088, .085], dash: [.02, .02, .022] }); // matte: ute tray liner (own fully rough 'liner' material)
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], norm = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] };
@@ -410,7 +410,9 @@ for (const w of [WF, WR]) { const G = []; for (let a = 0; a <= 14; a++) { const 
 // ---------- taxi variant: checker band on the doors, roof sign with pixel 'TAXI' lettering ----------
 if (VAR === 'taxi') {
   const z0 = WR + RA + .1, z1 = WF - RA - .1, n = 18, dz = (z1 - z0) / n, y0 = .56, dy = .045;
-  for (let r = 0; r < 2; r++) for (let c = 0; c < n; c++) decal('side', z0 + c * dz, z0 + (c + 1) * dz, y0 + r * dy, y0 + (r + 1) * dy, 1, 1, (r + c) % 2 ? 'black' : 'signw', .005);
+  if (CABIN) { decal('side', z0, z1, y0, y0 + 2 * dy, 6, 1, 'signw', .005);   // cabin budget: one white strip + black cells on top
+    for (let r = 0; r < 2; r++) for (let c = 0; c < n; c++) if ((r + c) % 2) decal('side', z0 + c * dz, z0 + (c + 1) * dz, y0 + r * dy, y0 + (r + 1) * dy, 1, 1, 'black', .007) }
+  else for (let r = 0; r < 2; r++) for (let c = 0; c < n; c++) decal('side', z0 + c * dz, z0 + (c + 1) * dz, y0 + r * dy, y0 + (r + 1) * dy, 1, 1, (r + c) % 2 ? 'black' : 'signw', .005);
   const ry = roof(-.35) + .005; // sign sits on the roof, centred just behind the B-pillar
   box([0, ry + .015, -.35], [.3, .015, .13], 'black', 'glass');                  // base / mounts
   box([0, ry + .1, -.35], [.34, .07, .11], 'paint', 'paint');                    // yellow shell
@@ -452,7 +454,7 @@ if (VAR === 'police') {
 }
 
 // ---------- wheel (left: outer face +X) ----------
-function wheel(sg) { const m = new Mesh(), S = 18, f = TR / .33;
+function wheel(sg) { const m = new Mesh(), S = CABIN && VAR !== 'sedan' ? 16 : 18, f = TR / .33; // taxi/police: 16 sides keep the cabin within the 6k budget
   const ring = (prof0, ck, flat) => { // prof: [[r, x]...] revolved round X
     const prof = HATCH || SUV || UTE || SPORT ? prof0.map(([r, x]) => [r * f, x]) : prof0;
     for (let s = 0; s < prof.length - 1; s++) { const [r0, x0] = prof[s], [r1, x1] = prof[s + 1]; const pn = norm([-(r1 - r0), x1 - x0]); // (nx, nr)
