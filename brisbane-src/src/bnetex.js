@@ -30,19 +30,50 @@ function office() { const W = 512, H = 512; const [c, x] = cv(W, H); const [e, y
 
 // 1 公寓：12m（4 层 × 3 单元）阳台 + 玻璃栏杆
 function apartment() { const W = 512, H = 512; const [c, x] = cv(W, H); const [e, y] = cv(W, H); y.fillStyle = '#000'; y.fillRect(0, 0, W, H);
-  x.fillStyle = '#e3ddd2'; x.fillRect(0, 0, W, H); noise(x, W, H, 14, 9000);
-  const fl = 4, fh = H / fl, col = 3, cw = W / col;
-  for (let f = 0; f < fl; f++) for (let k = 0; k < col; k++) { const X = k * cw, Y = f * fh;
-    // 落地窗
-    x.fillStyle = glassGrad(x, X + 14, Y + 14, cw - 28, fh - 30, true); x.fillRect(X + 14, Y + 14, cw - 28, fh - 30);
-    x.fillStyle = '#d8d4cc'; x.fillRect(X + cw / 2 - 3, Y + 14, 6, fh - 30); // 门框
-    for (let j = 0; j < 3; j++) { x.fillStyle = `rgba(240,235,225,${rr(.25, .6)})`; x.fillRect(X + 18 + j * 10, Y + 16, 8, fh - 34) } // 窗帘
-    if (R() < .32) { y.fillStyle = `rgba(255,214,150,${rr(.45, .9)})`; y.fillRect(X + 16, Y + 16, cw - 32, fh - 34) }
-    // 阳台板 + 玻璃栏杆
-    x.fillStyle = '#f4f1ea'; x.fillRect(X + 4, Y + fh - 18, cw - 8, 12); x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(X + 4, Y + fh - 6, cw - 8, 5);
-    x.fillStyle = 'rgba(150,190,200,.45)'; x.fillRect(X + 8, Y + fh - 52, cw - 16, 34); x.fillStyle = '#7d8a90'; x.fillRect(X + 8, Y + fh - 54, cw - 16, 4);
-    if (R() < .35) { x.fillStyle = '#4a7a3a'; x.beginPath(); x.arc(X + rr(20, cw - 20), Y + fh - 50, rr(7, 13), 0, 7); x.fill() } }
-  for (let k = 0; k <= col; k++) { x.fillStyle = '#cfc8bb'; x.fillRect(k * cw - 5, 0, 10, H) }
+  // 布里斯班住宅楼：12m = 4 层(3m, 128px) × 3 开间(4m, 170px)。凹阳台（楼板挑檐 + 深阴影）+ 隔墙 + 玻璃栏杆；第 3 开间为实墙卧室窗 + 遮阳板
+  const fl = 4, fh = H / fl, col = 3, cw = W / col, SL = 14, BW = 16; // SL 楼板厚，BW 隔墙宽
+  x.fillStyle = '#e6e0d5'; x.fillRect(0, 0, W, H);
+  const blot = (X, Y, r, a) => { for (const dx of [-W, 0, W]) for (const dy of [-H, 0, H]) { const g = x.createRadialGradient(X + dx, Y + dy, 0, X + dx, Y + dy, r); g.addColorStop(0, a); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(X + dx - r, Y + dy - r, r * 2, r * 2) } };
+  for (let i = 0; i < 18; i++) blot(R() * W, R() * H, rr(50, 130), R() < .5 ? `rgba(110,100,85,${rr(.04, .08)})` : `rgba(255,253,245,${rr(.05, .1)})`);
+  noise(x, W, H, 16, 12000);
+  for (let f = 0; f < fl; f++) for (let k = 0; k < col; k++) { const X = k * cw, Y = f * fh, IX = X + BW / 2, IW = cw - BW, IY = Y, IH = fh - SL;
+    if (k === 2) { // 实墙卧室窗：抹灰墙 + 窗洞 + 上方遮阳板
+      const ww = 96, wh = 62, wx = X + (cw - ww) / 2, wy = Y + 26;
+      x.fillStyle = '#5f5a52'; x.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
+      const g = x.createLinearGradient(wx, wy, wx + ww * .5, wy + wh); g.addColorStop(0, '#6d8396'); g.addColorStop(.5, '#3e5263'); g.addColorStop(1, '#24313c'); x.fillStyle = g; x.fillRect(wx, wy, ww, wh);
+      if (R() < .55) { x.fillStyle = `rgba(232,224,206,${rr(.5, .8)})`; x.fillRect(wx + 2, wy + 2, ww - 4, (wh - 4) * rr(.3, .95)) }
+      x.fillStyle = '#9a9c98'; x.fillRect(wx + ww / 2 - 1.5, wy, 3, wh); x.strokeStyle = '#9a9c98'; x.lineWidth = 3; x.strokeRect(wx + 1.5, wy + 1.5, ww - 3, wh - 3);
+      x.fillStyle = 'rgba(30,26,20,.38)'; x.fillRect(wx - 6, wy - 2, ww + 12, 14); x.fillStyle = '#f2eee6'; x.fillRect(wx - 10, wy - 12, ww + 20, 8); x.fillStyle = 'rgba(0,0,0,.28)'; x.fillRect(wx - 10, wy - 4, ww + 20, 3); // 遮阳板 + 投影
+      x.fillStyle = '#ddd7cb'; x.fillRect(wx - 4, wy + wh + 3, ww + 8, 4); x.fillStyle = 'rgba(30,26,20,.25)'; x.fillRect(wx - 3, wy + wh + 7, ww + 6, 3);
+      if (R() < .6) { const L = rr(20, 70), g2 = x.createLinearGradient(0, wy + wh + 10, 0, wy + wh + 10 + L); g2.addColorStop(0, 'rgba(80,74,64,.22)'); g2.addColorStop(1, 'rgba(80,74,64,0)'); x.fillStyle = g2; x.fillRect(wx + rr(0, ww - 6), wy + wh + 10, rr(3, 6), L) }
+      if (R() < .3) { y.fillStyle = `rgba(255,220,160,${rr(.45, .85)})`; y.fillRect(wx + 2, wy + 2, ww - 4, wh - 4); y.fillStyle = '#000'; y.fillRect(wx + ww / 2 - 2, wy, 4, wh) }
+      continue }
+    // 凹阳台：后墙在阴影里
+    x.fillStyle = '#a49e93'; x.fillRect(IX, IY, IW, IH);
+    // 推拉门（2.3m 高）
+    const dx = IX + 10, dw = IW - 20, dy = IY + 16, dh = IH - 16;
+    x.fillStyle = '#4a4740'; x.fillRect(dx - 3, dy - 3, dw + 6, dh + 3);
+    const t = rr(-.06, .06), g = x.createLinearGradient(dx, dy, dx + dw * .4, dy + dh); g.addColorStop(0, `rgb(${92 + t * 200 | 0},${114 + t * 200 | 0},${132 + t * 180 | 0})`); g.addColorStop(.6, '#33475a'); g.addColorStop(1, '#1f2b36'); x.fillStyle = g; x.fillRect(dx, dy, dw, dh);
+    const rnd = R(); if (rnd < .3) { x.fillStyle = `rgba(238,232,218,${rr(.45, .7)})`; x.fillRect(dx + 2, dy + 2, dw * rr(.25, .45), dh - 2); x.fillRect(dx + dw * rr(.6, .8), dy + 2, dw * .25, dh - 2) }
+    else if (rnd < .55) { x.fillStyle = `rgba(226,214,190,${rr(.6, .85)})`; x.fillRect(dx + 2, dy + 2, dw - 4, dh - 2); x.fillStyle = 'rgba(0,0,0,.08)'; for (let j = dx + 8; j < dx + dw; j += 9) x.fillRect(j, dy + 2, 2, dh - 2) }
+    x.fillStyle = '#7d7f7c'; x.fillRect(dx + dw / 2 - 2, dy, 4, dh); x.fillRect(dx, dy, dw, 3);
+    if (R() < .34) { const a = rr(.45, .9), hue = R() < .25 ? '235,240,255' : rnd < .55 ? '255,200,135' : '255,220,165', lg2 = y.createLinearGradient(0, dy, 0, dy + dh); lg2.addColorStop(0, `rgba(${hue},${a * .45})`); lg2.addColorStop(.35, `rgba(${hue},${a})`); lg2.addColorStop(1, `rgba(${hue},${a * .8})`); y.fillStyle = lg2; y.fillRect(dx + 2, dy + 2, dw - 4, dh - 2); y.fillStyle = '#000'; y.fillRect(dx + dw / 2 - 3, dy, 6, dh); if (rnd < .55) for (let j = dx + 8; j < dx + dw; j += 9) { y.fillStyle = 'rgba(0,0,0,.25)'; y.fillRect(j, dy + 2, 2, dh - 2) } y.fillStyle = 'rgba(0,0,0,.55)'; y.fillRect(dx + 2, dy + dh - 42, dw - 4, 42) }
+    // 楼板挑檐下的阴影（上方最深）
+    const sg = x.createLinearGradient(0, IY, 0, IY + 34); sg.addColorStop(0, 'rgba(25,22,18,.55)'); sg.addColorStop(1, 'rgba(25,22,18,0)'); x.fillStyle = sg; x.fillRect(IX, IY, IW, 34);
+    // 隔墙侧影：左侧阴影（光从右上来）
+    const lg = x.createLinearGradient(IX, 0, IX + 18, 0); lg.addColorStop(0, 'rgba(25,22,18,.45)'); lg.addColorStop(1, 'rgba(25,22,18,0)'); x.fillStyle = lg; x.fillRect(IX, IY, 18, IH);
+    // 阳台杂物：盆栽 / 椅子 / 晾衣
+    const it = R(); if (it < .35) { x.fillStyle = '#3f6a34'; x.beginPath(); x.arc(IX + rr(18, IW - 18), IY + IH - 30, rr(8, 14), 0, 7); x.fill(); x.fillStyle = '#5c8a44'; x.beginPath(); x.arc(IX + rr(18, IW - 18), IY + IH - 34, rr(5, 9), 0, 7); x.fill() }
+    else if (it < .55) { x.fillStyle = '#e8e8e4'; x.fillRect(IX + rr(14, IW - 40), IY + IH - 40, 22, 4); }
+    else if (it < .7) { x.fillStyle = `hsl(${rr(0, 360) | 0},40%,${rr(55, 75) | 0}%)`; x.fillRect(IX + rr(10, IW - 50), IY + IH - 46, rr(20, 36), 10) }
+    // 玻璃栏杆（1.05m）+ 扶手 + 立柱
+    const by = IY + IH - 45; x.fillStyle = 'rgba(175,200,206,.42)'; x.fillRect(IX, by, IW, 45); x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(IX, by, IW, 6);
+    x.fillStyle = '#5b605f'; x.fillRect(IX, by - 3, IW, 4); for (let j = 0; j <= 3; j++) x.fillRect(IX + j * (IW - 3) / 3, by, 3, 45) }
+  // 隔墙/柱（亮面，右侧受光）
+  for (let k = 0; k < col; k++) { const X = k * cw; for (const dx2 of [0, W]) { x.fillStyle = '#ebe6dc'; x.fillRect(X - BW / 2 + dx2, 0, BW, H); x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(X + BW / 2 - 3 + dx2, 0, 3, H); x.fillStyle = 'rgba(0,0,0,.08)'; x.fillRect(X - BW / 2 + dx2, 0, 2, H) } }
+  // 楼板边（白色挑檐，上沿高光、下沿阴影）+ 角部雨痕
+  for (let f = 0; f < fl; f++) { const Y = f * fh + fh - SL; x.fillStyle = '#f4f1ea'; x.fillRect(0, Y, W, SL); x.fillStyle = 'rgba(255,255,255,.5)'; x.fillRect(0, Y, W, 2); x.fillStyle = 'rgba(40,34,26,.30)'; x.fillRect(0, Y + SL - 3, W, 3);
+    for (let k = 0; k < col; k++) if (R() < .6) { const L = rr(16, 60), sx = k * cw + rr(-6, 6), Y0 = (Y + SL) % H, g = x.createLinearGradient(0, Y0, 0, Y0 + L); g.addColorStop(0, 'rgba(90,82,70,.26)'); g.addColorStop(1, 'rgba(90,82,70,0)'); x.fillStyle = g; x.fillRect(sx, Y0, rr(3, 7), L) } }
   return [T(c), T(e)] }
 
 // 2 红砖老楼：12m（3 层 × 4 窗）拱窗
