@@ -40,7 +40,37 @@ function carLamps(bb, T) { const W = bb.max.x - bb.min.x, H = bb.max.y - bb.min.
   N.push([0, bb.min.y + .1, zf + 5.2, W * 1.9, 9.5, [.2, .18, .14], 'y']);
   // wet-road reflections of head/tail lamps (collapsed to a point unless it rains)
   const gy = bb.min.y + .03; for (const sx of [-1, 1]) { N.push([sx * x, gy, zf, 0, 0, [.62, .55, .42], 'y', [1, yh - bb.min.y, .3 * s, 7]], [sx * x, gy, zr, 0, 0, [.4, .035, .02], 'y', [1, yt - bb.min.y, .26 * s, 6]]); B.push([sx * x, gy, zr, 0, 0, [.75, .06, .03], 'y', [1, yt - bb.min.y, .34 * s, 7]]) }
-  const night = new THREE.Mesh(quads(N), LAMP.night), brake = new THREE.Mesh(quads(B), LAMP.brake); night.renderOrder = brake.renderOrder = 2; brake.visible = false; night.frustumCulled = brake.frustumCulled = true; return { night, brake } }
+  const night = new THREE.Mesh(quads(N), LAMP.night), brake = new THREE.Mesh(quads(B), LAMP.brake); night.renderOrder = brake.renderOrder = 2; brake.visible = false; night.frustumCulled = brake.frustumCulled = true; for (const m of [night, brake]) { m.geometry.computeBoundingSphere(); m.userData.lmask = m.layers.mask; LAMPB.set.add(m) } return { night, brake } }
+
+// 车灯合批 (v129): every car drew its own night lamp mesh (LAMP.night: head/tail glows, road pool, wet streaks) and its own
+// brake mesh, one draw call each per car (~15-25 calls at night, plus braking cars by day). Both materials are shared and
+// additive (order-independent), and the wet-streak shader works in world space, so while LAMPB.on lampBatch() copies every
+// visible, in-frustum lamp mesh whose material is still the shared one into one dynamic world-space buffer per material
+// (positions transformed on the CPU, ~1k vertices); the per-car mesh is hidden with layers (its .visible stays owned by the
+// AI / brake code). A detached car, a swapped material (charWreck) or LAMPB.on=false gives the mesh its own call back.
+export const LAMPB = { on: true, n: 0, set: new Set(), B: new Map() };
+const LQI = [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2], LBV = new THREE.Vector3(), LBS = new THREE.Sphere();
+function lbBuf(scene, mat, quadsN) { let b = LAMPB.B.get(mat); if (b && b.cap >= quadsN) return b; if (b) { scene.remove(b.mesh); b.mesh.geometry.dispose() }
+  const cap = Math.max(256, Math.ceil(quadsN * 1.5)), g = new THREE.BufferGeometry(), I = new Uint32Array(cap * 12); for (let q = 0; q < cap; q++) for (let k = 0; k < 12; k++) I[q * 12 + k] = q * 4 + LQI[k];
+  const at = (n, k) => { const a = new THREE.BufferAttribute(new Float32Array(cap * 4 * k), k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a };
+  b = { cap, pos: at('position', 3), col: at('color', 3), uv: at('uv', 2), wet: at('aWet', 4), sig: [], mesh: null }; g.setIndex(new THREE.BufferAttribute(I, 1)); g.setDrawRange(0, 0);
+  const m = new THREE.Mesh(g, mat); m.name = 'lamp-batch'; m.frustumCulled = false; m.renderOrder = 2; m.matrixAutoUpdate = false; scene.add(m); b.mesh = m; LAMPB.B.set(mat, b); return b }
+const lbHide = (m, h) => { if (h) m.layers.disableAll(); else m.layers.mask = m.userData.lmask };
+// call once per frame right before the main render
+export function lampBatch(scene, camera) { const on = LAMPB.on; camera.updateMatrixWorld(); FCF.setFromProjectionMatrix(FCM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  const use = new Map(); for (const mat of [LAMP.night, LAMP.brake]) use.set(mat, []); let n = 0;
+  for (const m of LAMPB.set) { let o = m.parent, vis = m.visible; while (o && o !== scene) { if (!o.visible) vis = false; o = o.parent }
+    if (!o) { lbHide(m, false); LAMPB.set.delete(m); continue }
+    const L = use.get(m.material); if (!on || !L) { lbHide(m, false); continue } lbHide(m, true);
+    if (!vis || !m.material.visible) continue; m.updateWorldMatrix(true, false); LBS.copy(m.geometry.boundingSphere).applyMatrix4(m.matrixWorld); if (FCF.intersectsSphere(LBS)) { L.push(m); n++ } }
+  for (const [mat, L] of use) { let q = 0; for (const m of L) q += m.geometry.attributes.position.count / 4; if (!q && !LAMPB.B.has(mat)) continue;
+    const b = lbBuf(scene, mat, q); const same = b.sig.length === L.length && L.every((m, i) => b.sig[i] === m); let v = 0;
+    for (const m of L) { const ga = m.geometry.attributes, pa = ga.position, c = pa.count, e = m.matrixWorld.elements, P = b.pos.array, A = pa.array;
+      for (let i = 0; i < c; i++) { const x = A[i * 3], y = A[i * 3 + 1], z = A[i * 3 + 2], j = (v + i) * 3; P[j] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[j + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[j + 2] = e[2] * x + e[6] * y + e[10] * z + e[14] }
+      if (!same) { b.col.array.set(ga.color.array, v * 3); b.uv.array.set(ga.uv.array, v * 2); b.wet.array.set(ga.aWet.array, v * 4) } v += c }
+    const up = (a, k) => { a.clearUpdateRanges(); a.addUpdateRange(0, v * k); a.needsUpdate = true }; if (v) { up(b.pos, 3); if (!same) { up(b.col, 3); up(b.uv, 2); up(b.wet, 4) } }
+    b.sig = L.slice(); b.mesh.geometry.setDrawRange(0, v / 4 * 12); b.mesh.visible = on && v > 0 }
+  LAMPB.n = n }
 
 // 车底阴影合批 (v80): every car used to draw its soft ground-shadow quad as its own draw call with its own material
 // (~17-20 calls per frame from traffic alone). Each car still owns its quad (so the old path is the fallback), but while
