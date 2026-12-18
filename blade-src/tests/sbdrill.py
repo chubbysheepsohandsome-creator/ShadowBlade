@@ -58,8 +58,10 @@ async def main():
       await pg.screenshot(path=f'{OUT}/{n}_4hit.png')
       # 5. clean dodge counts as 化解: make player invulnerable, finish attempts
       ok0=dr['ok']
-      for k in range(10):
-        await pg.evaluate("G.p.inv=9;G.p.hp=G.p.maxHp;if(G.boss)G.boss.x=G.p.x+G.p.face*70");await pg.wait_for_timeout(500)
+      # move cycle is ~3-4 s: poll up to 10 s and stop at the first 化解 (5 s fixed was flaky)
+      for k in range(20):
+        okn=await pg.evaluate("(()=>{G.p.inv=9;G.p.hp=G.p.maxHp;if(G.boss)G.boss.x=G.p.x+G.p.face*70;return G.dr.ok})()");await pg.wait_for_timeout(500)
+        if okn>ok0 and k>=9:break
       dr2=await pg.evaluate("({...G.dr,obj:$('obj').textContent})")
       if dr2['ok']<=ok0 or ('化解 '+str(dr2['ok'])) not in dr2['obj']:bad.append((n,'ok',dr2))
       await pg.screenshot(path=f'{OUT}/{n}_5ok.png')
