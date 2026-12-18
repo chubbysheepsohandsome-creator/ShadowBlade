@@ -59,7 +59,7 @@ const M = { paint: new Mesh(), glass: new Mesh(), wheel: new Mesh(), matte: new 
 // (alpha blend), the pillars/roof get a dark inner liner (so you cannot see out through them from the far side), and a
 // simple low-poly cabin sits under the glass (dark deck over the belt, dashboard, right-hand-drive steering wheel,
 // front seat backs + headrests, rear bench + headrests). Other variants keep the old opaque black glass.
-const CABIN = ['sedan', 'taxi', 'police'].includes(VAR);
+const CABIN = ['sedan', 'taxi', 'police', 'hatch'].includes(VAR); // v127: + hatch (own seat/deck positions below)
 Object.assign(COL, { cab: [.028, .028, .032], seat: [.05, .048, .05], lin: [.09, .088, .085], dash: [.02, .02, .022] }); // matte: ute tray liner (own fully rough 'liner' material)
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], norm = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] };
@@ -146,7 +146,7 @@ function obox(c, e, h, ck, skip = [5]) { const m = M.glass; const F = [[0, 1], [
 const tiltX = a => [[1, 0, 0], [0, Math.cos(a), Math.sin(a)], [0, -Math.sin(a), Math.cos(a)]]; // a > 0 leans the top toward +Z
 if (CABIN) {
   // dark deck over the painted top of the lower body, inside the greenhouse (y follows the belt)
-  const dz = [1.0, .8, .6, .35, .1, -.2, -.5, -.8, -1.1, -1.35, -1.5], m = M.glass, ids = dz.map(z => { const x = hw(z) - .085, y = top(z) + .026; return [m.v([x, y, z], [0, 1, 0], COL.cab), m.v([-x, y, z], [0, 1, 0], COL.cab)] });
+  const dz = HATCH ? [1.0, .8, .6, .35, .1, -.2, -.5, -.8, -1.1, -1.4, -1.65, -1.88] : [1.0, .8, .6, .35, .1, -.2, -.5, -.8, -1.1, -1.35, -1.5], m = M.glass, ids = dz.map(z => { const x = hw(z) - .085, y = top(z) + .026; return [m.v([x, y, z], [0, 1, 0], COL.cab), m.v([-x, y, z], [0, 1, 0], COL.cab)] });
   for (let i = 0; i < dz.length - 1; i++) { const [a, b] = ids[i], [c, d] = ids[i + 1]; m.i.push(a, c, b, b, c, d) }
   // dashboard: two stepped slabs under the windscreen + instrument hood on the driver's (right, -X) side
   obox([0, top(.72) + .045, .72], tiltX(0), [.72, .05, .09], 'dash'); obox([0, top(.55) + .075, .54], tiltX(.25), [.74, .055, .1], 'dash');
@@ -160,7 +160,9 @@ if (CABIN) {
   // front seats: backs leaning back + headrests
   for (const sx of [-.37, .37]) { obox([sx, top(-.2) + .12, -.2], tiltX(-.2), [.24, .15, .055], 'seat'); obox([sx, top(-.25) + .33, -.255], tiltX(-.15), [.125, .07, .045], 'seat', [5]) }
   // rear bench back + two headrests
-  obox([0, top(-1.02) + .07, -1.02], tiltX(-.25), [.66, .1, .06], 'seat'); for (const sx of [-.4, .4]) obox([sx, top(-1.06) + .225, -1.06], tiltX(-.2), [.12, .06, .045], 'seat');
+  const RZ = HATCH ? -.98 : -1.02; // hatch: shorter cabin, bench just ahead of the boot; narrower body
+  obox([0, top(RZ) + .07, RZ], tiltX(-.25), [HATCH ? .6 : .66, .1, .06], 'seat'); for (const sx of HATCH ? [-.38, .38] : [-.4, .4]) obox([sx, top(RZ - .04) + .225, RZ - .04], tiltX(-.2), [.12, .06, .045], 'seat');
+  if (HATCH) obox([0, top(-1.5) + .05, -1.5], tiltX(0), [.6, .012, .3], 'cab', [5]); // parcel shelf over the boot
 }
 
 // ---------- ray-projected details ----------
@@ -454,7 +456,7 @@ if (VAR === 'police') {
 }
 
 // ---------- wheel (left: outer face +X) ----------
-function wheel(sg) { const m = new Mesh(), S = CABIN && VAR !== 'sedan' ? 16 : 18, f = TR / .33; // taxi/police: 16 sides keep the cabin within the 6k budget
+function wheel(sg) { const m = new Mesh(), S = HATCH ? 14 : CABIN && VAR !== 'sedan' ? 16 : 18, f = TR / .33; // taxi/police: 16 sides, hatch (smaller wheels, v127 cabin): 14 sides keep the cabin within the 6k budget
   const ring = (prof0, ck, flat) => { // prof: [[r, x]...] revolved round X
     const prof = HATCH || SUV || UTE || SPORT ? prof0.map(([r, x]) => [r * f, x]) : prof0;
     for (let s = 0; s < prof.length - 1; s++) { const [r0, x0] = prof[s], [r1, x1] = prof[s + 1]; const pn = norm([-(r1 - r0), x1 - x0]); // (nx, nr)
