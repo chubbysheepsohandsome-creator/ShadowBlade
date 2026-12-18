@@ -456,14 +456,24 @@ vec3 fq=vFo*2.3+vec3(vFs,vFs*.7,0.);
 float flv=texture2D(map,fq.yz).r*fbw.x+texture2D(map,fq.xz).r*fbw.y+texture2D(map,fq.xy).r*fbw.z;
 float fcl=fn3(vFo*2.1+vFs);float fcl2=fn3(vFo*4.6-vFs*1.3);float fclump=smoothstep(.25,.8,fcl*.65+fcl2*.35);
 diffuseColor.rgb*=mix(.6,1.16,fclump)*mix(.78,1.12,flv);
-diffuseColor.rgb+=vec3(.025,.035,-.01)*fclump;`)
+diffuseColor.rgb+=vec3(.025,.035,-.01)*fclump;
+{float fvd=length(vViewPosition);float frim=1.-abs(dot(normalize(vNormal),normalize(vViewPosition)));
+float flf=fn3(vFo*7.+vFs*2.3)*.6+flv*.4;float fgap=smoothstep(.62,.18,fcl*.55+fcl2*.45);
+float fcut=(smoothstep(.42,.92,frim)*.62+fgap*smoothstep(.2,.7,frim)*.3)*smoothstep(95.,45.,fvd);
+if(flf<fcut)discard;
+diffuseColor.rgb*=1.-.3*smoothstep(fcut,fcut+.12,flf)*step(.02,fcut)*(1.-smoothstep(fcut+.12,fcut+.3,flf));
+diffuseColor.rgb*=mix(1.,.72,fgap*.8);
+#ifdef USE_COLOR
+if(vColor.b>vColor.g*1.25){float fjg=smoothstep(.45,.25,fn3(vFo*6.+vFs*1.7+3.));diffuseColor.rgb*=mix(vec3(1.),vec3(.7,1.,.55),fjg*.5)*mix(1.,1.2,fgap);diffuseColor.rgb*=mix(.95,1.15,smoothstep(.55,.85,fn3(vFo*14.+vFs)));}
+#endif
+}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {vec3 fd=vec3(fn3(vFo*3.1+vFs+7.)-.5,fn3(vFo*3.1+vFs+13.)-.5,fn3(vFo*3.1+vFs+19.)-.5);normal=normalize(normal+(mat3(viewMatrix)*(fd*.9+vec3(0.,1.1*fDay,0.))));}`)
       .replace('#include <lights_lambert_pars_fragment>', THREE.ShaderChunk.lights_lambert_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float dotNL = saturate( ( dot( geometryNormal, directLight.direction ) + .6 * fDay ) / ( 1. + .6 * fDay ) ) + pow( saturate( dot( -geometryViewDir, directLight.direction ) ), 4. ) * .3;').replace('reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', 'reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor ) * ( 1. + .55 * fDay );'))
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 {float fl=texture2D(fLamp,(vFw.xz-fLampB.xy)*fLampB.zw).r*fNight*fLampOn;if(fl>.003){float fu=.42+.58*saturate(.35-normalize(vFn).y*.75);float fhh=smoothstep(13.,5.5,vFw.y);reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.74,.46)*(fl*fu*fhh*2.4);}
 reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.05,.06,.085)*fNight;}`)
-  }; m.customProgramCacheKey = () => 'foliage2'; return m }
+  }; m.customProgramCacheKey = () => 'foliage3'; return m }
 function mergeVerts(g) { return mergeVertices(g, 1e-3) }
 // glass=true（玻璃写字楼）：按世界坐标的大尺度天空反射/斜向反光带（跨楼连续，不随 12m 贴图重复），远处把逐格细节淡化为整面平均色，消除远景马赛克/摩尔纹
 const GLASS_FS = `

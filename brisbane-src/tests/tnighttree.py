@@ -1,4 +1,4 @@
-# v114 gate: night street-lamp light on tree crowns (world.js LAMP_LIT + foliageMat 'foliage2').
+# v114 gate: night street-lamp light on tree crowns (world.js LAMP_LIT + foliageMat 'foliage2'/'foliage3').
 # Same frame rendered with __G.W.LAMP_LIT.on 0 and 1 (traffic hidden) at spawn + 4 lamps that have a tree crown within 12 m, at 11:00 / 21:00 / 21:00 rain.
 # PASS: day diff 0 (night-only term), night diff > 0 at >= 3 spots, no page errors. SHOTS=<dir> saves ntree_<t>_<spot>_<on|off>.png
 import asyncio,os,base64
@@ -8,7 +8,7 @@ AB="""(async()=>{const G=__G,R=G.renderer,c=G.camera,L=G.W.LAMP_LIT,img={};for(c
 const ld=s=>new Promise(r=>{const m=new Image();m.onload=()=>r(m);m.src=s});const [a,b]=[await ld(img[0]),await ld(img[1])];const w=a.width,h=a.height;
 const px=m=>{const cv=document.createElement('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d');x.drawImage(m,0,0);return x.getImageData(0,0,w,h).data};const A=px(a),B=px(b);let d=0,s=0;for(let k=0;k<A.length;k+=4){const q=B[k]+B[k+1]+B[k+2]-A[k]-A[k+1]-A[k+2];if(Math.abs(q)>9)d++;s+=q}
 return {diff:+(100*d/(w*h)).toFixed(3),gain:+(s/(w*h)).toFixed(3),shot:img[1],shot0:img[0]}})()"""
-SP="""(()=>{const G=__G,c=G.P.car,o=[['spawn',c.x,c.z,c.h]];const T=[];G.scene.traverse(m=>{if(m.isInstancedMesh&&m.material&&m.material.customProgramCacheKey&&m.material.customProgramCacheKey()==='foliage2'){const a=m.instanceMatrix.array;for(let i=0;i<m.count;i++)T.push([a[i*16+12],a[i*16+14]])}});
+SP="""(()=>{const G=__G,c=G.P.car,o=[['spawn',c.x,c.z,c.h]];const T=[];G.scene.traverse(m=>{if(m.isInstancedMesh&&m.material&&m.material.customProgramCacheKey&&m.material.customProgramCacheKey().startsWith('foliage')){const a=m.instanceMatrix.array;for(let i=0;i<m.count;i++)T.push([a[i*16+12],a[i*16+14]])}});
 const L=G.W.LAMPS.filter(l=>l[1]<.5);let k=0;for(let i=0;i<L.length&&o.length<5;i+=23){const [x,,z]=L[i];if(!T.some(t=>Math.hypot(t[0]-x,t[1]-z)<12))continue;let best=null,bd=1e9;for(const e of G.edges){if(!e.car)continue;const A=G.nodes[e.a],B=G.nodes[e.b];const d=Math.hypot((A.x+B.x)/2-x,(A.z+B.z)/2-z);if(d<bd){bd=d;best=e}}if(!best||bd>40)continue;const A=G.nodes[best.a],B=G.nodes[best.b];const h=Math.atan2(B.x-A.x,B.z-A.z);o.push(['l'+(k++),x-Math.sin(h)*16,z-Math.cos(h)*16,h])}return [o,T.length,L.length]})()"""
 async def main():
   async with async_playwright() as p:
