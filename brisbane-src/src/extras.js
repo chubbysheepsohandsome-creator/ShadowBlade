@@ -163,7 +163,7 @@ vWK=ndWet*smoothstep(1.5,5.,D)*(1.-smoothstep(110.,220.,D));if(vWK<.003)p=a;mvPo
   m.customProgramCacheKey = () => 'carlamp-wet-v1'; return m }
 // 故事桥夜间河面倒影：每个节间两侧一条冷白光带（桥面高度 → 桁架顶高度的镜像落在水面上，从桥脚朝镜头铺开），
 // 外加一条暖色的桥面灯带；波纹随时间打碎光带。只在河面上画（桥周边 1.6 km 的 4 m/格水面遮罩），夜里才可见，1 个 draw call。
-export const STORY_REFL = { mat: null };
+export const STORY_REFL = { mats: [] };
 export function storyReflect(scene, o, inRiver, U) {
   o.updateMatrixWorld(true); const pa = o.geometry.attributes.position; const top = new Map(); let hw = 0;
   for (let i = 0; i < pa.count; i++) { const k = Math.round(pa.getZ(i) / 16); top.set(k, Math.max(top.get(k) || 0, pa.getY(i))); hw = Math.max(hw, Math.abs(pa.getX(i))) }
@@ -171,8 +171,22 @@ export function storyReflect(scene, o, inRiver, U) {
   const add = (x, z, h0, h1, c) => { const n = P.length / 3; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(x, .1, z); Q.push(u, v); H.push(h0, h1); C.push(...c) } I.push(n, n + 2, n + 1, n, n + 3, n + 2) };
   for (const [k, t] of top) for (const sd of [-1, 1]) { if (t < 2) continue; V.set(sd * hw * .85, 0, k * 16); o.localToWorld(V); if (!inRiver(V.x, V.z)) continue;
     add(V.x, V.z, Y0 + .5, Y0 + t * .92, [.30, .34, .44]); add(V.x, V.z, Y0 - 1.1, Y0 + .3, [.55, .40, .22]) }
+  return reflMesh(scene, P, Q, H, C, I, o.position.x, o.position.z, 800, inRiver, U, 'story-reflect') }
+// 威廉乔利桥（'arch'）夜间倒影：拱肋 LED 每 8 m 一个光池（青→紫渐变，和 archBridgeMat 同色）+ 桥面挑檐暖色灯珠，复用故事桥的倒影着色器
+export function archReflect(scene, b, inRiver, U) {
+  const dx = b.bx - b.ax, dz = b.bz - b.az, L = Math.hypot(dx, dz), nx = -dz / L, nz = dx / L, hw = b.w / 2 + 1, Y = b.y;
+  const P = [], Q = [], H = [], C = [], I = [];
+  const add = (x, z, h0, h1, c) => { const n = P.length / 3; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(x, .1, z); Q.push(u, v); H.push(h0, h1); C.push(...c) } I.push(n, n + 2, n + 1, n, n + 3, n + 2) };
+  const SP = [[0, .3], [.3, .7], [.7, 1]];
+  for (let a = 4; a < L; a += 8) { const t = a / L, sp = SP.find(s => t >= s[0] && t <= s[1]), u = (t - sp[0]) / (sp[1] - sp[0]), ay = .5 + (Y - 2.05 - .5) * 4 * u * (1 - u);
+    const cr = 1 - Math.abs(t * 2 - 1), k = Math.min(1, Math.max(0, (cr - .25) / .65)), m = k * k * (3 - 2 * k);
+    const led = [.12 + .6 * m, .72 - .5 * m, 1].map(v => (v * .78 + .85 * .22) * .30);
+    for (const sd of [-1, 1]) { const x = b.ax + dx * t + nx * sd * (hw - 1.6), z = b.az + dz * t + nz * sd * (hw - 1.6); if (!inRiver(x, z)) continue;
+      if (ay > 1.4) add(x, z, .5, ay, led); if ((a - 4) % 16 === 0) add(b.ax + dx * t + nx * sd * hw, b.az + dz * t + nz * sd * hw, Y - 1.7, Y - .2, [.36, .26, .14]) } }
+  return reflMesh(scene, P, Q, H, C, I, (b.ax + b.bx) / 2, (b.az + b.bz) / 2, 600, inRiver, U, 'arch-reflect') }
+function reflMesh(scene, P, Q, H, C, I, cx, cz, R, inRiver, U, name) {
   if (!P.length) return null;
-  const cx = o.position.x, cz = o.position.z, R = 800, RS = 4, N = Math.ceil(2 * R / RS), A = new Uint8Array(N * N);
+  const RS = 4, N = Math.ceil(2 * R / RS), A = new Uint8Array(N * N);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) A[j * N + i] = inRiver(cx - R + (i + .5) * RS, cz - R + (j + .5) * RS) ? 255 : 0;
   const mt = new THREE.DataTexture(A, N, N, THREE.RedFormat, THREE.UnsignedByteType); mt.magFilter = mt.minFilter = THREE.LinearFilter; mt.generateMipmaps = false; mt.unpackAlignment = 1; mt.needsUpdate = true;
   const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: false, side: THREE.DoubleSide,
@@ -187,4 +201,4 @@ float l=1.-smoothstep(.55,1.,abs(vQ.y));float r=.5+.5*sin(vW.x*.83+vW.y*.61+uT*1
 gl_FragColor=vec4(vC*w*l*r*vA*m*(1.-uWet*.4),1.);}` });
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('aQ', new THREE.Float32BufferAttribute(Q, 2)); geo.setAttribute('aH', new THREE.Float32BufferAttribute(H, 2)); geo.setAttribute('aC', new THREE.Float32BufferAttribute(C, 3)); geo.setIndex(I);
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, 0, cz), R * 1.42);
-  const me = new THREE.Mesh(geo, mat); me.name = 'story-reflect'; me.renderOrder = 2; scene.add(me); mat.visible = false; STORY_REFL.mat = mat; return me }
+  const me = new THREE.Mesh(geo, mat); me.name = name; me.renderOrder = 2; scene.add(me); mat.visible = false; STORY_REFL.mats.push(mat); return me }

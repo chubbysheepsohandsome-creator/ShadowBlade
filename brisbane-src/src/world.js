@@ -4,7 +4,7 @@ import { KIT, instanceBuildings } from './assets.js';
 import { makeTextures } from './textures.js';
 import { makeBneTex, signAtlas, poolTex } from './bnetex.js';
 import { BNE } from './bnedata.js';
-import { ndWheel, ndStoryBridge, storyBridgeMat, archBridgeMat, ndCityHall, isHallFootprint, ndStreetFurniture, wetRoad, riverShade, wetLampStreaks, storyReflect, STORY_REFL } from './extras.js';
+import { ndWheel, ndStoryBridge, storyBridgeMat, archBridgeMat, ndCityHall, isHallFootprint, ndStreetFurniture, wetRoad, riverShade, wetLampStreaks, storyReflect, archReflect, STORY_REFL } from './extras.js';
 export let TX = null;
 
 // ---------- 随机 ----------
@@ -154,7 +154,7 @@ export function farChunks(camera, fogFar = 1e9) { let n = 0, sv = 0, nb = 0, xs 
   if (_cand.length) { _cand.sort((a, b) => a.extra / a.gain - b.extra / b.gain); for (const e of _cand) if (xs + e.extra <= FARCH.xb) { xs += e.extra; e.useB = true } }
   for (const g of FARCH.groups) for (const e of g.ents) { const B = e.useB; if (e.bm) e.bm.visible = B; if (B) { n++; nb++; sv += e.vis - 1 }
     for (const sb of e.subs) { const use = !B && sb.use; if (sb.fm) sb.fm.visible = use; for (const k of sb.kids) k.m.visible = !B && !use; if (use) { n++; sv += sb.v - 1 } } }
-  FARCH.merged = n; FARCH.saved = sv; FARCH.big4 = nb; FARCH.extra = xs } export function setNight(v) { const e = Math.max(0, (v - .25) / .75); for (const [m, k] of NIGHT_MATS) m.emissiveIntensity = e * k; if (NIGHT_POOL.mat) NIGHT_POOL.mat.opacity = Math.max(0, v - .15) * .85; if (STORY_REFL.mat) { STORY_REFL.mat.uniforms.uK.value = e * e * Math.sqrt(e); STORY_REFL.mat.visible = e > .01 } }
+  FARCH.merged = n; FARCH.saved = sv; FARCH.big4 = nb; FARCH.extra = xs } export function setNight(v) { const e = Math.max(0, (v - .25) / .75); for (const [m, k] of NIGHT_MATS) m.emissiveIntensity = e * k; if (NIGHT_POOL.mat) NIGHT_POOL.mat.opacity = Math.max(0, v - .15) * .85; for (const m of STORY_REFL.mats) { m.uniforms.uK.value = e * e * Math.sqrt(e); m.visible = e > .01 } }
 export function windowMat() { return new THREE.MeshLambertMaterial({ vertexColors: true }) }
 export function detailMat() { return new THREE.MeshLambertMaterial({ vertexColors: true }) }
 export function planarMat(tex, scale, kind, std) { const m = std ? new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: .9, metalness: 0, envMapIntensity: .6 }) : new THREE.MeshLambertMaterial({ vertexColors: true, map: tex });
@@ -379,7 +379,7 @@ export function buildCity(scene) {
         for (const sd of [1, -1]) { const a1 = [cxs - ux * hw * sd + nx * .03 * sd, y - .32, czs - uz * hw * sd + nz * .03 * sd], b1 = [cxs + ux * hw * sd + nx * .03 * sd, y - .32, czs + uz * hw * sd + nz * .03 * sd]; sg.quad(a1, b1, [b1[0], y + .32, b1[2]], [a1[0], y + .32, a1[2]], [nx * sd, 0, nz * sd], [u0, v0], [u1, v0], [u1, v1], [u0, v1]) } }) }
     scene.add(new THREE.Mesh(sg.build(), new THREE.MeshBasicMaterial({ map: atlas.tex }))); scene.add(new THREE.Mesh(post.build(), lam)) }
   // ===== 桥 + 地标 =====
-  for (const b of BRIDGES) { const o = buildBridge(b, lam); scene.add(o); if (b.style === 'story' && o.geometry) storyReflect(scene, o, inRiver, U) } if (storyBridgeMat()) NIGHT_MATS.push([storyBridgeMat(), 1]);
+  for (const b of BRIDGES) { const o = buildBridge(b, lam); scene.add(o); if (b.style === 'story' && o.geometry) storyReflect(scene, o, inRiver, U); else if (b.style === 'arch') archReflect(scene, b, inRiver, U) } if (storyBridgeMat()) NIGHT_MATS.push([storyBridgeMat(), 1]);
   ndStreetFurniture(scene, { edges, nodes, inBuilding, inRiver, onRoad, addSolid }, GB, C3);
   const lm = buildLandmarks(scene, lam);
   // ===== 地图画布 =====
