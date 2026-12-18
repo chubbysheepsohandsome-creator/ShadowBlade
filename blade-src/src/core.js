@@ -243,8 +243,8 @@ class Game{
    else{p.vy=-560;AU.play('swing4',.45,1.5);for(let i=0;i<10;i++){const a=i/10*Math.PI*2;this.parts.push({x:p.x,y:p.y-10,vx:Math.cos(a)*120,vy:Math.sin(a)*40,l:.35,ml:.35,c:'rgba(220,230,255,.6)',s:3,g:0})}
     if(this.skills.has('light_3')){this.ring(p.x,p.y-20,'#c084fc',130,4);this.zapArea(p.x,130,1.2)}}
    this.hud();return true}return false}
- dash(){const p=this.p;if(p.dashCd>0||this.busy())return false;const dir=IN.ax?Math.sign(IN.ax):p.face;p.face=dir;p.dashT=(this.skills.has('light_3')?.22:.17)*(this.CH.has('chime')?1.25:1);p.dashCd=.5*(this.CH.has('chime')?.6:1)*(this.school==='GALE'?.7:1);p.inv=Math.max(p.inv,.25);AU.play('swing2',.6,.8);AU.hiss(.25,1200,300,.25);if(p.ground)this.dust(p.x,10);if(this.skills.has('light_3'))this.zapArea(p.x,90,.8);return true}
- attack(){const p=this.p;if(this.busy())return;if(this.school==='GALE'&&p.dashT>0&&!p.galeCut){p.galeCut=1;this.galeSlash(140,1.2);return}const br=this.en.find(e=>e.broken&&Math.abs(e.x-p.x)<280);if(br){this.execute(br);return}
+ dash(){const p=this.p;if(p.dashCd>0||this.busy())return false;const dir=IN.ax?Math.sign(IN.ax):p.face;p.face=dir;p.dashT=(this.skills.has('light_3')?.22:.17)*(this.CH.has('chime')?1.25:1);p.dashCd=.5*(this.CH.has('chime')?.6:1)*(this.school==='GALE'?.7:1);p.inv=Math.max(p.inv,.25);p.dodgeAt=this.time;p.galeCut=0;AU.play('swing2',.6,.8);AU.hiss(.25,1200,300,.25);if(p.ground)this.dust(p.x,10);if(this.skills.has('light_3'))this.zapArea(p.x,90,.8);return true}
+ attack(){const p=this.p;if(this.busy())return;if(this.school==='GALE'&&(p.dashT>0||p.nmT>0)&&!p.galeCut){p.nmT=0;p.galeCut=1;this.galeSlash(140,1.2);return}const br=this.en.find(e=>e.broken&&Math.abs(e.x-p.x)<280);if(br){this.execute(br);return}
   if(p.st==='ATTACK'&&p.stT>p.stD*.45){p.atkBuf=.25;return}const t=this.nearest(240);if(t)p.face=t.x>=p.x?1:-1;else if(IN.ax)p.face=Math.sign(IN.ax);const W=this.W_;
   p.cstep=p.cstep%W.combo+1;p.cT=.85;const spd=(this.skills.has('gale_1')?.8:1)/W.spd;const fin=p.cstep===W.combo;p.st='ATTACK';p.stD=p.stT=(fin?.32:.24)*spd;p.vx+=p.face*(fin?300:200)*(W.set==='spear'?.7:1);p.pendHit=.05*spd;p.airAtk=!p.ground;
   AU.swing(Math.min(4,p.cstep-1));if(W.id==='odachi')AU.tone(90,.2,'sine',.4,50);for(let i=0;i<3;i++)this.after.push({x:p.x-p.face*i*14,y:p.y,f:'_12',face:p.face,a:.35-i*.1,c:this.pathCol()});
@@ -332,7 +332,14 @@ this.en.splice(i,1);if(e.clone)return;if(!silent)this.smAdd(e.boss?10:e.named?6:
   this.hud()}
  explode(x,enemyOnly){AU.boom();this.shake=Math.max(this.shake,14);this.ring(x,GY-30,'#fb923c',110,8);for(let i=0;i<40;i++)this.parts.push({x:x+rand(-20,20),y:GY-rand(10,60),vx:rand(-300,300),vy:rand(-400,-50),l:rand(.4,.9),ml:.9,c:pick(['#fb923c','#f97316','#fde047','#444']),s:rand(3,8),g:400,add:1});
   for(const o of this.en.slice())if(Math.abs(o.x-x)<100&&!o.bomb){o.hp-=2;this.posture(o,30);if(o.hp<=0)this.kill(o,false)}if(!enemyOnly&&Math.abs(this.p.x-x)<95)this.damage(1,'BOOM',{x});if(this.vill&&Math.abs(this.vill.x-x)<95){this.vill.hp-=2;this.vill.flash=.3}}
- damage(dmg,type,from){const p=this.p;if(p.inv>0||p.dashT>0||p.hookT>0)return;
+ /* v47 神闪：闪避的无敌帧里恰好躲过一次真实攻击（刀、枪、铁炮、擒拿、下段、爆炸；不含地火）→ 短暂慢动作 + 白色残影，架势回复、闪避冷却清零；疾风流随后 0.6 秒内按斩仍可拔刀突斩。每次闪避最多触发一次 */
+ nearMiss(type,from){const p=this.p;if(type==='FIRE'||p.dodgeAt==null||p.nmAt===p.dodgeAt||this.time-p.dodgeAt>.36||p.dead)return;p.nmAt=p.dodgeAt;
+  p.post=Math.max(0,p.post-25);p.dashCd=0;p.nmT=this.school==='GALE'?.6:0;if(p.nmT)p.galeCut=0;this.score+=120;this.addCombo();SV.stats.dodge=(SV.stats.dodge||0)+1;this.rc.dodge=(this.rc.dodge||0)+1;
+  this.slowmo(.3,.35);this.hitstop=Math.max(this.hitstop,.05);this.shake=Math.max(this.shake,4);AU.whoosh();AU.tone(1180,.22,'sine',.025,1560);vib([12,20,12]);
+  const fx=from&&from.x!=null?from.x:p.x+p.face*60,dir=Math.sign(p.x-fx)||-p.face;for(let i=1;i<=3;i++)this.after.push({x:p.x+dir*i*-16,y:p.y,f:'_12',face:p.face,a:.75-i*.15,c:'#e0f2fe'});
+  this.ring(p.x,p.y-55,'#e0f2fe',70,3);this.stamp('神闪',p.x,p.y-150,'#e0f2fe',34);this.text(p.x,p.y-118,this.school==='GALE'?'架势回复 · 斩！':'架势回复 · 闪避就绪','#bae6fd',.9);
+  if(SV.stats.dodge===1&&typeof toast==='function')toast('<b style="color:#bae6fd">神闪</b> · 闪避恰好躲过攻击：架势回复，闪避冷却清零'+(this.school==='GALE'?'，随后按斩拔刀突斩':''));this.hud()}
+ damage(dmg,type,from){const p=this.p;if(p.inv>0||p.dashT>0||p.hookT>0){this.nearMiss(type,from);return}
   if(p.umb>0){AU.block();this.sparks(p.x+p.face*20,p.y-60,'#fca5a5',14,400);this.ring(p.x+p.face*20,p.y-60,'#ef4444',50,4);p.vx=-p.face*120;return}
   if(p.shield){p.shield=false;p.shieldCd=6;p.inv=.8;const n=this.nearest();if(n)this.bolt(n.x);this.text(p.x,p.y-120,'雷神护体！','#c084fc',1.1);return}
   if(p.st==='DEFLECT'&&(type==='NORMAL'||type==='THRUST')){AU.block();p.post+=30;p.vx=-p.face*220;this.shake=Math.max(this.shake,8);this.sparks(p.x+p.face*22,p.y-55,'#cbd5e1',10,350);this.text(p.x,p.y-115,'格挡（架势上升）','#94a3b8',.85);
@@ -390,7 +397,7 @@ this.en.splice(i,1);if(e.clone)return;if(!silent)this.smAdd(e.boss?10:e.named?6:
   if(e.tgt==='v'&&this.vill){if(Math.abs(this.vill.x-e.x)<=e.range+26){this.vill.hp-=1;this.vill.flash=.3;this.bloodFx(this.vill.x,GY-55,e.face,.6);AU.hit(false)}return}
   if(e.parried||Math.abs(p.x-e.x)>e.range+26)return;
   if(s.k==='SWEEP'){if(p.y>=GY-24)this.damage(s.dmg||(e.boss?2:1),'SWEEP',e)}
-  else if(s.k==='GRAB'){if(p.umb<=0&&p.inv<=0&&p.dashT<=0){this.damage(2,'GRAB',e);p.vx=-p.face*400}}
+  else if(s.k==='GRAB'){if(p.umb<=0&&p.inv<=0&&p.dashT<=0){this.damage(2,'GRAB',e);p.vx=-p.face*400}else if(p.umb<=0)this.nearMiss('GRAB',e)}
   else if(p.defW>0&&p.umb<=0){s.k==='THRUST'?this.mikiri(e):this.parry(e)}
   else this.damage(s.dmg||(e.boss&&s.k==='THRUST'?2:1),s.k,e)}
  // v31 群战轮攻：普通近战敌人轮流出手（同时最多 2 名，无间 3 名；有首领/名将在场时再少 1），其余在外圈持刀等候、按远近排开，不再挤成一团
@@ -483,7 +490,7 @@ this.en.splice(i,1);if(e.clone)return;if(!silent)this.smAdd(e.boss?10:e.named?6:
   if(IN.jumpQ>0){if(this.jump())IN.jumpQ=0}
   if(IN.dashQ>0){if(this.dash())IN.dashQ=0}
   const busy=this.busy();
-  if(p.dashT>0){p.dashT-=dt;if(p.dashT<=0)p.galeCut=0;p.vx=p.face*(this.skills.has('light_3')?720:620);if(Math.random()<.7)this.after.push({x:p.x,y:p.y,f:'_12',face:p.face,a:.45,c:this.pathCol()})}
+  if(p.nmT>0)p.nmT-=dt;if(p.dashT>0){p.dashT-=dt;if(p.dashT<=0&&!(p.nmT>0))p.galeCut=0;p.vx=p.face*(this.skills.has('light_3')?720:620);if(Math.random()<.7)this.after.push({x:p.x,y:p.y,f:'_12',face:p.face,a:.45,c:this.pathCol()})}
   else if(!busy&&p.hookT<=0){let tgt=ax*270*(this.school==='GALE'?1.12:1);if(p.st==='ATTACK'||p.st==='DEFLECT')tgt*=.25;if(p.hurtT>0)tgt=p.vx;const acc=p.ground?2800:1700;p.vx+=clamp(tgt-p.vx,-acc*dt,acc*dt);if(ax&&p.st!=='ATTACK'&&p.st!=='DEFLECT'&&p.hurtT<=0)p.face=Math.sign(ax)}
   else p.vx*=Math.pow(.01,dt);
   if(!p.ground||p.vy<0){p.vy+=1750*dt;if(p.st==='ATTACK'&&p.vy>0)p.vy*=.9;p.y+=p.vy*dt;if(p.y>=GY){p.y=GY;p.vy=0;p.ground=true;p.jumps=0;this.dust(p.x,6);if(p.plunge){p.plunge=0;this.thunderDrop(p.x)}AU.tone(90,.1,'sine',.3,50);if(this.skills.has('shura_4')&&(p.st==='STOMP'||p.airAtk)){this.fireRing(p.x);p.airAtk=false}}}
@@ -496,11 +503,11 @@ this.en.splice(i,1);if(e.clone)return;if(!silent)this.smAdd(e.boss?10:e.named?6:
   this.updEnemies(dt);this.updProj(dt);this.updHazards(dt);
   for(const w of this.waves.slice()){w.x+=w.vx*dt;w.life-=dt;for(const e of this.en.slice())if(!w.hit.has(e)&&Math.abs(e.x-w.x)<44&&!e.tele){w.hit.add(e);if(e.clone){this.poof(e);continue}e.hp-=w.pow*this.dmgMul*.8;this.posture(e,24*w.pow);e.flash=.1;this.sparks(e.x,GY-50,w.col,10,380);this.bloodFx(e.x,GY-50,w.dir,.6);AU.hit(false);if(e.hp<=0)this.kill(e,false)}if(w.life<=0)this.waves.splice(this.waves.indexOf(w),1)}
   this.corpseUpd(dt);if(this.state==='PLAY')this.objUpdate(dt);this.hudTick()}
- updProj(dt){const p=this.p;for(const pr of this.proj.slice()){pr.x+=pr.vx*dt;pr.y+=pr.vy*dt;pr.rot+=dt*24;if(pr.life!=null){pr.life-=dt;if(pr.life<=0){this.proj.splice(this.proj.indexOf(pr),1);continue}}
-   if(pr.own==='e'){const hitY=pr.kind==='shock'?p.y>=GY-28:(pr.y>p.y-100&&pr.y<p.y-4);if(Math.abs(pr.x-p.x)<22&&hitY){
+ updProj(dt){const p=this.p;for(const pr of this.proj.slice()){const ox=pr.x;pr.x+=pr.vx*dt;pr.y+=pr.vy*dt;pr.rot+=dt*24;if(pr.life!=null){pr.life-=dt;if(pr.life<=0){this.proj.splice(this.proj.indexOf(pr),1);continue}}
+   if(pr.own==='e'){const hitY=pr.kind==='shock'?p.y>=GY-28:(pr.y>p.y-100&&pr.y<p.y-4);if(p.x>Math.min(ox,pr.x)-22&&p.x<Math.max(ox,pr.x)+22&&hitY){
      if(pr.parry&&p.defW>0&&p.umb<=0){this.reflect(pr);continue}
      if(p.umb>0){AU.block();this.sparks(pr.x,pr.y,'#fca5a5',10,300);this.proj.splice(this.proj.indexOf(pr),1);continue}
-     if(p.inv>0||p.dashT>0)continue;this.proj.splice(this.proj.indexOf(pr),1);this.damage(pr.kind==='bullet'?2:1,pr.kind==='bullet'?'GUN':pr.kind==='shock'?'SWEEP':'NORMAL',{x:pr.x-pr.vx});continue}
+     if(p.inv>0||p.dashT>0){this.nearMiss(pr.kind==='bullet'?'GUN':pr.kind==='shock'?'SWEEP':'NORMAL',{x:pr.x-pr.vx});continue}this.proj.splice(this.proj.indexOf(pr),1);this.damage(pr.kind==='bullet'?2:1,pr.kind==='bullet'?'GUN':pr.kind==='shock'?'SWEEP':'NORMAL',{x:pr.x-pr.vx});continue}
     if(this.vill&&Math.abs(pr.x-this.vill.x)<20&&pr.kind!=='shock'){this.vill.hp-=1;this.vill.flash=.3;this.proj.splice(this.proj.indexOf(pr),1);continue}}
    else{const e=this.en.find(e=>!e.tele&&Math.abs(pr.x-e.x)<e.w*.5&&pr.y>GY-e.h-10&&pr.y<GY);if(e){this.proj.splice(this.proj.indexOf(pr),1);if(e.clone){this.poof(e);continue}
      const dmg=pr.ref?(pr.kind==='bullet'?4:2.5):pr.dmg||.6;if(!pr.ref)this.rc.tool=(this.rc.tool||0)+1;e.hp-=dmg*this.dmgMul;e.flash=.1;this.posture(e,pr.ref?40:12);this.sparks(pr.x,pr.y,'#fde68a',8,300);AU.hit(pr.ref);if(SV.set.nums)this.num(e.x,GY-e.h-14,Math.round(dmg*10),pr.ref);
