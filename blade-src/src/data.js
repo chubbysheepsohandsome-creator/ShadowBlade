@@ -136,4 +136,20 @@ const ACH=[
  {id:'en20',n:'血战二十阵',d:'无尽血战达到第 20 阵',f:(s,v)=>v.endless>=20,r:800},{id:'rush',n:'首领克星',d:'通关首领连战',f:(s,v)=>v.rush>0,r:1200},
  {id:'aw',n:'觉醒',d:'觉醒任意流派终极奥义',f:s=>s.awaken>=1,r:300},{id:'aw4',n:'四道皆通',d:'四种流派都觉醒过',f:s=>s.awakenAll>=4,r:1500},
  {id:'wall',n:'武器收藏家',d:'拥有全部 6 种武器',f:(s,v)=>Object.keys(v.weapons).length>=6,r:800},{id:'tall',n:'忍具大师',d:'拥有全部 8 种忍具',f:(s,v)=>Object.keys(v.tools).length>=8,r:800},
- {id:'star',n:'完美主义',d:'无伤击败首领 3 次',f:s=>(s.nohitBoss||0)>=3,r:1000}];
+ {id:'star',n:'完美主义',d:'无伤击败首领 3 次',f:s=>(s.nohitBoss||0)>=3,r:1000},
+ // v52 六境（大世界）成就：给支线、名将、营地、残碑、首领和神闪一个可见的总目标；p 给出进度（成就页显示 x/y）。
+ {id:'nm30',g:'w',n:'神闪',d:'累计神闪（完美闪避）30 次',f:s=>(s.dodge||0)>=30,p:s=>[s.dodge||0,30],r:400},
+ {id:'wt6',g:'w',n:'拓碑人',d:'读遍六境的六块残碑',f:(s,v)=>achW(v,'t')>=6,p:(s,v)=>[achW(v,'t'),6],r:500},
+ {id:'wc3',g:'w',n:'拔营',d:'制压过六境的每一处营地',f:(s,v)=>achW(v,'c')>=achW(v,'C'),p:(s,v)=>[achW(v,'c'),achW(v,'C')],r:400},
+ {id:'wn5',g:'w',n:'名将录',d:'讨伐五名名将',f:(s,v)=>achW(v,'n')>=5,p:(s,v)=>[achW(v,'n'),5],r:800},
+ {id:'wq6',g:'w',n:'行侠',d:'完成 6 条支线',f:(s,v)=>achW(v,'q')>=6,p:(s,v)=>[achW(v,'q'),6],r:600},
+ {id:'wb5',g:'w',n:'血月褪色',d:'讨平六境五处首领之地',f:(s,v)=>achW(v,'b')>=5,p:(s,v)=>[achW(v,'b'),5],r:1500},
+ {id:'wq13',g:'w',n:'六境无憾',d:'完成六境的全部支线',f:(s,v)=>achW(v,'q')>=achW(v,'Q'),p:(s,v)=>[achW(v,'q'),achW(v,'Q')],r:2000}];
+// 六境进度计数（SIDEQ / WORLD 在 world.js 里定义；成就只在调用时求值）
+function achW(v,k){const w=v&&v.world||{},W=typeof WORLD!=='undefined'?WORLD:null,Q=typeof SIDEQ!=='undefined'?SIDEQ:{};
+ if(k==='Q')return Object.keys(Q).length||99;if(k==='C')return W?W.camps.length:99;
+ if(k==='q')return Object.keys(Q).filter(i=>(w.q||{})[i]===2).length;
+ if(k==='c')return W?W.camps.filter(c=>(w.camps||{})[c.id]==='done'||(w.campsEver||{})[c.id]).length:0; // 地藏歇脚会让营地重生，所以记「制压过」
+ if(k==='t')return Object.keys(w.steles||{}).length;
+ if(k==='n')return W?W.named.filter(n=>(w.named||{})[n.id]).length:0;
+ if(k==='b')return W?W.lairs.filter(l=>(w.bossDone||{})[l.bk]).length:0;return 0}
