@@ -36,7 +36,7 @@ export const inBuilding = (x, z) => { const k = rIdx(x, z); return k >= 0 && (RA
 export function riverDist(x, z) { return inRiver(x, z) ? 0 : 99 }
 function eachPoly(A, hdr, f) { let i = 0; while (i < A.length) { const n = A[i]; const meta = []; for (let k = 1; k < hdr; k++) meta.push(A[i + k]); const p = []; for (let k = 0; k < n; k++) p.push([A[i + hdr + 2 * k] / 10, A[i + hdr + 2 * k + 1] / 10]); f(p, meta); i += hdr + 2 * n } }
 // v118：OSM 楼轮廓的角常压进车行道（Hazlewood St 等，车身蹭墙、楼盖住半条车道）。栅格化前把落在地面车行道里的轮廓顶点沿垂线推到路缘外 .4 m（最多推 3.5 m）。只动 BL 数据一次，之后栅格/建模/碰撞都用推过的轮廓；整栋跳不跳仍按原始轮廓判（BL0），跳过集合和随机序列与 v117 相同，全图楼色/样式不变
-export let CLIPPED = 0; const BL0 = new Map();
+export let CLIPPED = 0, BENDFILL = 0; const BL0 = new Map();
 function clipBlds() { let i = 0, pi = 0; while (i < BL.length) { const n = BL[i]; pi++; const p0 = []; for (let k = 0; k < n; k++) p0.push([BL[i + 3 + 2 * k] / 10, BL[i + 4 + 2 * k] / 10]); const c0 = CLIPPED; for (let k = 0; k < n; k++) { const j = i + 3 + 2 * k; let x = BL[j] / 10, z = BL[j + 1] / 10, moved = false;
       for (let it = 0; it < 3; it++) { let hit = false; for (const e of edgesNear(x, z)) { if (!e.car || e.y > 2 || e.c === 10 && e.y > .5) continue; const A = nodes[e.a], B = nodes[e.b]; if (A.y > 2 || B.y > 2) continue; const [t, d] = segT(e, x, z); const R = e.w / 2 + .4; if (d >= R || R - d > 3.5 || d < .05) continue; const cx = A.x + (B.x - A.x) * t, cz = A.z + (B.z - A.z) * t; x = cx + (x - cx) / d * R; z = cz + (z - cz) / d * R; hit = moved = true } if (!hit) break }
       if (moved) { BL[j] = Math.round(x * 10); BL[j + 1] = Math.round(z * 10); CLIPPED++ } } if (CLIPPED > c0) BL0.set(pi, p0); i += 3 + 2 * n } }
@@ -296,6 +296,16 @@ export function buildCity(scene) {
   const tinMat = new THREE.MeshLambertMaterial({ map: BT.tin, vertexColors: true }); const flatMat = new THREE.MeshLambertMaterial({ map: BT.gravel, vertexColors: true });
   const roadMat = wetRoad(planarMat(BT.asphalt, 7, 'road', true), U); ROADMAT = roadMat; const _rm = 0, walkMat = planarMat(BT.sidewalk, 5, 'walk'), plazaMat = planarMat(BT.pavers, 4, 'walk'); const lineMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const shopMat = new THREE.MeshLambertMaterial({ map: BT.shop[0], emissiveMap: BT.shop[1], vertexColors: true, emissive: 0xffffff, emissiveIntensity: .3 }); NIGHT_MATS.push([{ set emissiveIntensity(v) { shopMat.emissiveIntensity = .3 + v } }, .5]); // 白天店内也亮灯（只有室内区域在 emissiveMap 里）
+  // v132: 两条路相接的弯道节点，两段人行道都是方头，弯道外侧留下一块三角形草地缺口 —— 用一个梯形把外侧补上（内侧本来就重叠）
+  BENDFILL = 0; for (const N of nodes) { if (N.edges.length !== 2 || N.y > .3) continue; const es = N.edges.map(k => edgeOf(N.id, k)); if (es.some(e => !e || e.c < 2 || e.c > 7 || e.y > .3 || nodes[e.a].y > .5 || nodes[e.b].y > .5)) continue;
+    const arm = es.map(e => { const f = e.b === N.id ? 1 : -1, O = nodes[f > 0 ? e.a : e.b], L = Math.hypot(N.x - O.x, N.z - O.z) || 1, sp = spans(e, 0, 1); return { e, f, dx: (N.x - O.x) / L, dz: (N.z - O.z) / L, hw: e.w / 2, sw: e.c <= 4 ? 3.2 : 2.4, end: f > 0 ? sp.length && sp[sp.length - 1][1] > .999 : sp.length && sp[0][0] < .001 } });
+    const [p, q] = arm; if (!p.end || !q.end) continue; const cr = p.dx * -q.dz - p.dz * -q.dx, dt = p.dx * -q.dx + p.dz * -q.dz; // q 反向 = 离开节点的方向
+    if (es[0] === es[1] || Math.abs(cr) < .05 || dt < -.5) continue; // 几乎直线（<3°）或急转弯 >120° 不补
+    const s = cr > 0 ? -1 : 1; // 外侧（世界坐标，相对行进方向左 = +1）
+    const has = (a, fo) => !a.e.ow || s * fo < 0; if (!has(p, p.f) || !has(q, -q.f)) continue; // 单行道只有边方向的右侧有人行道
+    const nP = [-p.dz * s, p.dx * s], nQ = [q.dz * s, -q.dx * s]; // q 的行进方向是 (-q.dx, -q.dz)
+    const y = N.y + .045, P = (n, o) => [N.x + n[0] * o, y, N.z + n[1] * o];
+    chunk(N.x, N.z).walk.quad(P(nP, p.hw), P(nP, p.hw + p.sw), P(nQ, q.hw + q.sw), P(nQ, q.hw), up); BENDFILL++ }
   // ===== 街道小品：垃圾桶 / 消防栓 / 停车牌 =====
   { let pi = 0; for (const e of edges) { if (e.c < 2 || e.c > 6 || e.y > .3 || e.L < 22) continue; const A = nodes[e.a], B = nodes[e.b]; const mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2; if (Math.hypot(mx - 300, mz + 250) > 1800) continue; const nx = -(B.z - A.z) / e.L, nz = (B.x - A.x) / e.L;
     for (let s = 8; s < e.L - 8; s += 26) { const sd = (pi++ % 2) ? 1 : -1; if (e.ow && sd > 0) continue; const t = s / e.L, o = sd * (e.w / 2 + .55); const x = A.x + (B.x - A.x) * t + nx * o, z = A.z + (B.z - A.z) * t + nz * o; if (inBuilding(x, z) || W_onRoadOther(x, z, e)) continue; const ch = chunk(x, z), ry = Math.atan2(nx, nz); const kind = pi % 5;
