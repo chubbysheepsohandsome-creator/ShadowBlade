@@ -78,16 +78,57 @@ function apartment() { const W = 512, H = 512; const [c, x] = cv(W, H); const [e
 
 // 2 红砖老楼：12m（3 层 × 4 窗）拱窗
 function brick() { const W = 512, H = 512; const [c, x] = cv(W, H); const [e, y] = cv(W, H); y.fillStyle = '#000'; y.fillRect(0, 0, W, H);
-  x.fillStyle = '#8a4a36'; x.fillRect(0, 0, W, H);
-  for (let r = 0; r < H / 8; r++) for (let k = -1; k < W / 22 + 1; k++) { const X = k * 22 + (r % 2) * 11, Y = r * 8; const t = rr(-18, 18); x.fillStyle = `rgb(${150 + t},${78 + t * .6},${58 + t * .5})`; x.fillRect(X + 1, Y + 1, 20, 6) }
-  x.fillStyle = 'rgba(210,200,185,.25)'; for (let r = 0; r < H / 8; r++) x.fillRect(0, r * 8, W, 1);
-  const fl = 3, fh = H / fl, col = 4, cw = W / col;
-  for (let f = 0; f < fl; f++) { x.fillStyle = '#d9cdb4'; x.fillRect(0, f * fh + fh - 10, W, 10); for (let k = 0; k < col; k++) { const X = k * cw + cw * .28, Y = f * fh + 30, ww = cw * .44, hh = fh - 62;
-      x.fillStyle = '#e8e0cc'; x.beginPath(); x.moveTo(X - 6, Y + hh + 6); x.lineTo(X - 6, Y + ww / 2); x.arc(X + ww / 2, Y + ww / 2, ww / 2 + 6, Math.PI, 0); x.lineTo(X + ww + 6, Y + hh + 6); x.fill();
-      x.fillStyle = glassGrad(x, X, Y, ww, hh, true); x.beginPath(); x.moveTo(X, Y + hh); x.lineTo(X, Y + ww / 2); x.arc(X + ww / 2, Y + ww / 2, ww / 2, Math.PI, 0); x.lineTo(X + ww, Y + hh); x.fill();
-      x.fillStyle = '#efe8d8'; x.fillRect(X + ww / 2 - 2, Y, 4, hh); x.fillRect(X, Y + hh * .55, ww, 4); x.fillRect(X - 10, Y + hh + 2, ww + 20, 8);
-      if (R() < .3) { y.fillStyle = `rgba(255,205,130,${rr(.45, .85)})`; y.fillRect(X + 2, Y + ww / 2, ww - 4, hh - ww / 2 - 2) } } }
-  noise(x, W, H, 20, 6000); return [T(c), T(e)] }
+  // v132：老砖楼（12m×12m，3 层 × 4 开间）。细砖（6px 一皮）+ 砖色批次/烧黑砖、大块风化与雨渍、砂岩拱券（楔石）、深窗洞阴影、双悬木窗 + 扇形亮子、窗帘/百叶。
+  // 细节用本地随机数 Q，结束时把共享种子 s 推进到旧版 brick() 的用量（实测 37682 次），后面的木板屋/铁皮/混凝土贴图不变
+  const s0 = s; let q = 9137; const Q = () => (q = (q * 48271) % 2147483647) / 2147483647, qr = (a, b) => a + Q() * (b - a);
+  const ph = [qr(0, 6.3), qr(0, 6.3), qr(0, 6.3), qr(0, 6.3)], patch = (X, Y) => .5 * Math.sin(X * .021 + ph[0]) * Math.sin(Y * .017 + ph[1]) + .35 * Math.sin(X * .049 + Y * .031 + ph[2]) + .25 * Math.sin(Y * .067 - X * .013 + ph[3]);
+  x.fillStyle = '#9c9284'; x.fillRect(0, 0, W, H);
+  const CH2 = 6, BL = 14; for (let r = 0; r < H / CH2; r++) for (let k = -1; k < W / BL + 1; k++) { const X = k * BL + (r % 2) * (BL / 2), Y = r * CH2; const p = patch(X, Y) * 9, t = qr(-14, 14) + p, u = Q();
+    const [R0, G0, B0] = u < .07 ? [96, 52, 42] : u < .11 ? [176, 102, 70] : u < .2 ? [132, 62, 46] : [150, 76, 56];
+    x.fillStyle = `rgb(${R0 + t | 0},${G0 + t * .6 | 0},${B0 + t * .5 | 0})`; x.fillRect(X + 1, Y + 1, BL - 1, CH2 - 1);
+    x.fillStyle = 'rgba(255,235,210,.10)'; x.fillRect(X + 1, Y + 1, BL - 1, 1); x.fillStyle = 'rgba(30,12,6,.16)'; x.fillRect(X + 1, Y + CH2 - 1, BL - 1, 1) }
+  x.fillStyle = 'rgba(40,30,24,.22)'; for (let r = 0; r < H / CH2; r++) x.fillRect(0, r * CH2, W, 1); // 灰缝凹进去的阴影
+  for (let i = 0; i < 26; i++) { const X = qr(0, W), Y = qr(0, H), rd = qr(30, 110), g = x.createRadialGradient(X, Y, 0, X, Y, rd), d = Q() < .6; g.addColorStop(0, d ? `rgba(45,22,14,${qr(.08, .2)})` : `rgba(230,200,170,${qr(.05, .12)})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(X - rd, Y - rd, rd * 2, rd * 2) }
+  const fl = 3, fh = H / fl, col = 4, cw = W / col; const LIT = new Set(); while (LIT.size < 4) LIT.add(Q() * 12 | 0); // 夜里固定 4/12 扇窗亮（旧版约 1/3）
+  // 开间之间的砖柱：亮边 + 阴影
+  for (let k = 0; k <= col; k++) { const X = k * cw; x.fillStyle = 'rgba(255,225,195,.10)'; x.fillRect(X - 9, 0, 3, H); const g = x.createLinearGradient(X + 6, 0, X + 14, 0); g.addColorStop(0, 'rgba(25,10,5,.28)'); g.addColorStop(1, 'rgba(25,10,5,0)'); x.fillStyle = g; x.fillRect(X + 6, 0, 8, H) }
+  for (let f = 0; f < fl; f++) { const BY = f * fh + fh - 10;
+    // 腰线下面的烟尘 / 上面的雨渍
+    let g = x.createLinearGradient(0, BY + 10, 0, BY + 40); g.addColorStop(0, 'rgba(20,10,6,.30)'); g.addColorStop(1, 'rgba(20,10,6,0)'); x.fillStyle = g; x.fillRect(0, BY + 10, W, 30);
+    x.fillStyle = '#d9cdb4'; x.fillRect(0, BY, W, 10); x.fillStyle = 'rgba(255,250,235,.55)'; x.fillRect(0, BY, W, 2); x.fillStyle = 'rgba(70,55,35,.35)'; x.fillRect(0, BY + 8, W, 2);
+    for (let i = 0; i < 18; i++) { const X = qr(0, W); x.fillStyle = `rgba(60,50,40,${qr(.08, .22)})`; x.fillRect(X, BY + qr(2, 8), qr(4, 30), 1) }
+    for (let k = 0; k < col; k++) { const X = k * cw + cw * .28, Y = f * fh + 30, ww = cw * .44, hh = fh - 62, cx = X + ww / 2, cy = Y + ww / 2, rad = ww / 2;
+      const lit = LIT.has(f * col + k), kind = Q(), frame = Q() < .75 ? '#ece4d2' : Q() < .5 ? '#3c5a46' : '#e9e2cf';
+      // 窗台下的雨渍
+      for (let j = 0; j < 4; j++) { const sx = X + qr(-6, ww + 6), sl = qr(20, 70); g = x.createLinearGradient(0, Y + hh + 10, 0, Y + hh + 10 + sl); g.addColorStop(0, `rgba(25,14,8,${qr(.15, .35)})`); g.addColorStop(1, 'rgba(25,14,8,0)'); x.fillStyle = g; x.fillRect(sx, Y + hh + 10, qr(2, 6), sl) }
+      // 砂岩拱券 + 楔石
+      x.fillStyle = '#e2d6bd'; x.beginPath(); x.moveTo(X - 7, Y + hh + 6); x.lineTo(X - 7, cy); x.arc(cx, cy, rad + 9, Math.PI, 0); x.lineTo(X + ww + 7, Y + hh + 6); x.fill();
+      x.strokeStyle = 'rgba(90,70,45,.45)'; x.lineWidth = 1; for (let a = 0; a <= 8; a++) { const an = Math.PI + a * Math.PI / 8; x.beginPath(); x.moveTo(cx + Math.cos(an) * rad, cy + Math.sin(an) * rad); x.lineTo(cx + Math.cos(an) * (rad + 9), cy + Math.sin(an) * (rad + 9)); x.stroke() }
+      x.fillStyle = '#eee4cd'; x.beginPath(); x.moveTo(cx - 5, cy - rad); x.lineTo(cx - 7, cy - rad - 12); x.lineTo(cx + 7, cy - rad - 12); x.lineTo(cx + 5, cy - rad); x.fill(); x.fillStyle = 'rgba(70,55,35,.4)'; x.fillRect(cx + 5, cy - rad - 11, 2, 11);
+      x.fillStyle = 'rgba(70,55,35,.25)'; x.fillRect(X - 7, Y + ww * .5 + 10, 1, hh - ww * .5); x.fillRect(X + ww + 6, Y + ww * .5 + 10, 1, hh - ww * .5);
+      // 窗洞：深色内侧，玻璃和窗框缩进去
+      const open = () => { x.beginPath(); x.moveTo(X, Y + hh); x.lineTo(X, cy); x.arc(cx, cy, rad, Math.PI, 0); x.lineTo(X + ww, Y + hh); x.closePath() };
+      x.save(); open(); x.clip(); x.fillStyle = '#2b2520'; x.fillRect(X, Y, ww, hh);
+      const gx = X + 3, gw = ww - 6; x.fillStyle = glassGrad(x, gx, Y, gw, hh, true); x.fillRect(gx, Y + 2, gw, hh - 2);
+      if (kind < .35) { const bh = qr(.2, .7) * hh; x.fillStyle = '#cbbd9c'; x.fillRect(gx, Y, gw, bh + ww * .3); x.fillStyle = 'rgba(80,60,40,.25)'; for (let yy = Y + 2; yy < Y + bh + ww * .3; yy += 3) x.fillRect(gx, yy, gw, 1) }
+      else if (kind < .6) { const cc = ['#8c4b3a', '#5f6e52', '#b9a27a', '#6d5d78'][Q() * 4 | 0]; x.fillStyle = cc; x.fillRect(gx, Y, gw * qr(.18, .3), hh); x.fillRect(gx + gw * qr(.7, .82), Y, gw * .3, hh) }
+      g = x.createLinearGradient(gx, Y, gx + gw, Y + hh); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.42, 'rgba(255,255,255,0)'); g.addColorStop(.48, 'rgba(200,220,235,.22)'); g.addColorStop(.56, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(gx, Y, gw, hh);
+      // 窗框：外框、中梃、上下窗扇交接横档、玻璃格条、扇形亮子
+      x.fillStyle = frame; const mr = Y + hh * .55; x.fillRect(gx, cy, 3, hh - ww / 2); x.fillRect(gx + gw - 3, cy, 3, hh - ww / 2); x.fillRect(gx, cy - 1, gw, 3); x.fillRect(gx, mr - 2, gw, 5); x.fillRect(gx, Y + hh - 4, gw, 4);
+      x.fillRect(cx - 1, cy, 2, hh - ww / 2); x.fillRect(gx, (cy + mr) / 2, gw, 2); x.fillRect(gx, (mr + Y + hh) / 2, gw, 2);
+      x.strokeStyle = frame; x.lineWidth = 2; for (let a = 1; a < 4; a++) { const an = Math.PI + a * Math.PI / 4; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(an) * rad, cy + Math.sin(an) * rad); x.stroke() }
+      // 窗洞阴影（光从左上来）
+      g = x.createLinearGradient(X, 0, X + 9, 0); g.addColorStop(0, 'rgba(0,0,0,.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(X, Y, 9, hh);
+      g = x.createLinearGradient(0, Y, 0, cy + 6); g.addColorStop(0, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(X, Y, ww, cy + 6 - Y); x.restore();
+      // 窗台石：亮顶面 + 下方阴影
+      x.fillStyle = '#e6dcc4'; x.fillRect(X - 10, Y + hh + 2, ww + 20, 8); x.fillStyle = 'rgba(255,252,240,.6)'; x.fillRect(X - 10, Y + hh + 2, ww + 20, 2); g = x.createLinearGradient(0, Y + hh + 10, 0, Y + hh + 16); g.addColorStop(0, 'rgba(20,10,5,.4)'); g.addColorStop(1, 'rgba(20,10,5,0)'); x.fillStyle = g; x.fillRect(X - 9, Y + hh + 10, ww + 18, 6);
+      // 夜里：亮灯的窗（暖光，窗帘/百叶更亮，格条是暗的），亮子也亮
+      if (lit) { y.save(); y.beginPath(); y.moveTo(X, Y + hh); y.lineTo(X, cy); y.arc(cx, cy, rad, Math.PI, 0); y.lineTo(X + ww, Y + hh); y.closePath(); y.clip(); const a = qr(.5, .85);
+        g = y.createLinearGradient(0, Y, 0, Y + hh); g.addColorStop(0, `rgba(255,200,125,${a * .75})`); g.addColorStop(.6, `rgba(255,210,140,${a})`); g.addColorStop(1, `rgba(255,190,120,${a * .8})`); y.fillStyle = g; y.fillRect(gx + 3, Y, gw - 6, hh - 4);
+        y.fillStyle = '#000'; y.fillRect(gx, mr - 2, gw, 5); y.fillRect(cx - 1, cy, 2, hh); y.fillRect(gx, cy - 1, gw, 3); y.fillRect(gx, (cy + mr) / 2, gw, 2); y.fillRect(gx, (mr + Y + hh) / 2, gw, 2); y.restore() } } }
+  noise(x, W, H, 16, 6000); for (let i = 0; i < 2500; i++) { const v = Q() < .5 ? 20 : 235; x.fillStyle = `rgba(${v},${v * .9 | 0},${v * .8 | 0},${qr(.04, .12)})`; x.fillRect(qr(0, W), qr(0, H), 1, 1) }
+  s = s0; for (let i = 0; i < 37682; i++) R(); // 旧版 brick() 实测用量
+  return [T(c), T(e)] }
 
 // 3 昆士兰木板屋：一整面墙（宽 9m）。底部高脚 + 格栅，上部横木板 + 百叶窗
 function house() { const W = 512, H = 512; const [c, x] = cv(W, H); const [e, y] = cv(W, H); y.fillStyle = '#000'; y.fillRect(0, 0, W, H);
