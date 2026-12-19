@@ -98,6 +98,12 @@ diffuseColor.rgb=mix(diffuseColor.rgb,sc,hStone);
 vec2 wc=floor(vec2(uv.x/2.9,vHw.y/4.4));hLit=step(.42,hH(wc+5.3));
 float pane=smoothstep(0.,1.,fract(vHw.y/4.4));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*(.75+.45*hH(wc))+vec3(.03,.045,.06)*pane,hGlass);}`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{vec3 n=normalize(vHn);float y=max(vHw.y-.25,0.),wall=1.-step(.6,abs(n.y)),dx=(fract(hU/5.6+.5)-.5)*5.6,w=.5+y*.4;float fl=wall*(exp(-dx*dx/(w*w))*1.9/(1.+y*.2)*smoothstep(0.,.6,y)+.16+.3*(1.-smoothstep(0.,24.,y)))+step(.6,n.y)*.5*(1.-smoothstep(2.,22.,y));totalEmissiveRadiance*=hGlass*hLit*1.1+hWarm*(1.-hGlass)*fl*diffuseColor.rgb;}') };
   m.customProgramCacheKey = () => 'cityhall'; return m }
+// 市政厅墙脚泛光灯（与 hallMat 的 5.6 m 上照灯同一圈）作为 LAMP_LIT 额外光源：沿模型外框四面每 6 m 一个点、离墙 1 m，半径 28 m、强度 .17
+export function hallFloodPts() { const c = Math.cos(2.285), s = Math.sin(2.285), X = 39.7 + 1, Z = 41.9 + 1, o = [];
+  const put = (lx, lz) => o.push([-157.6 + lx * c + lz * s, -92.4 - lx * s + lz * c, 28, .17]);
+  for (let k = 0, n = Math.round(2 * X / 6); k <= n; k++) { const lx = -X + 2 * X * k / n; put(lx, -Z); put(lx, Z) }
+  for (let k = 1, n = Math.round(2 * Z / 6); k < n; k++) { const lz = -Z + 2 * Z * k / n; put(-X, lz); put(X, lz) }
+  return o }
 // 市政厅原始楼块：只保留碰撞墙，由精模代替显示
 export function isHallFootprint(cx, cz, h) { return (Math.abs(h - 14.4) < .02 && Math.hypot(cx + 153.3, cz + 98.7) < 1) || (Math.abs(h - 85) < .02 && Math.hypot(cx + 132.8, cz + 113.5) < 1) }
 // 长椅 + 公交候车亭（固定种子，不影响游戏随机数）

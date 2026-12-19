@@ -4,7 +4,7 @@ import { KIT, instanceBuildings } from './assets.js';
 import { makeTextures } from './textures.js';
 import { makeBneTex, signAtlas, poolTex } from './bnetex.js';
 import { BNE } from './bnedata.js';
-import { ndWheel, ndStoryBridge, storyBridgeMat, archBridgeMat, ndCityHall, isHallFootprint, ndStreetFurniture, wetRoad, riverShade, wetLampStreaks, storyReflect, archReflect, STORY_REFL } from './extras.js';
+import { ndWheel, ndStoryBridge, storyBridgeMat, archBridgeMat, ndCityHall, hallFloodPts, isHallFootprint, ndStreetFurniture, wetRoad, riverShade, wetLampStreaks, storyReflect, archReflect, STORY_REFL } from './extras.js';
 export let TX = null;
 
 // ---------- 随机 ----------
@@ -363,7 +363,7 @@ export function buildCity(scene) {
   { const ptx = poolTex(); const pm = new THREE.MeshBasicMaterial({ map: ptx, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); NIGHT_POOL.mat = pm; const PC = new Map();
     for (const [x, y, z] of LAMPS) { const k = Math.floor(x / 400) * 4096 + Math.floor(z / 400); let g = PC.get(k); if (!g) PC.set(k, g = new GB(false)); const r = 9; g.quad([x - r, y + .1, z - r], [x + r, y + .1, z - r], [x + r, y + .1, z + r], [x - r, y + .1, z + r], up, [0, 0], [1, 0], [1, 1], [0, 1]) }
     for (const g of PC.values()) { const m = new THREE.Mesh(g.build(), pm); m.renderOrder = 2; scene.add(m) } }
-  wetLampStreaks(scene, LAMPS); buildLampLit(LAMPS);
+  wetLampStreaks(scene, LAMPS); buildLampLit(LAMPS, hallFloodPts());
   // ===== 红绿灯 =====
   const tlG = new GB(); const tl = [];
   for (const n of lights) { const sp = cornerSpot(n, n.ax + Math.PI / 4); if (!sp) continue; const [x, z] = sp; n.tlc = sp; tlG.box(x, 2.3, z, .16, 4.6, .16, C3(0x3a3d40)); for (const a2 of [n.ax, n.ax + Math.PI / 2]) tlG.box(x + Math.sin(a2) * .22, 4.6, z + Math.cos(a2) * .22, .42, 1.15, .3, C3(0x22262a), a2); addSolid(x, z, .4, .4, 5); n.tlx = x; n.tlz = z; tl.push(n) }
@@ -448,9 +448,11 @@ export const FOLIAGE_DAY = { value: 1 };
 // 夜间路灯照明图：全城 5 m/格 R8 贴图，记录每格离最近路灯的光照（多盏叠加），树冠夜里据此从下方被暖色钠灯照亮（不加光源、不加 draw call）
 const LT_RES = 5; export const LAMP_LIT = { tex: { value: new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat) }, box: { value: new THREE.Vector4(BX0, BZ0, 1 / (BX1 - BX0), 1 / (BZ1 - BZ0)) }, on: { value: 1 } };
 LAMP_LIT.tex.value.needsUpdate = true;
-function buildLampLit(L) { const w = Math.ceil((BX1 - BX0) / LT_RES), h = Math.ceil((BZ1 - BZ0) / LT_RES), F = new Float32Array(w * h), R = 15, n = Math.ceil(R / LT_RES);
-  for (const [x, , z] of L) { const gx = (x - BX0) / LT_RES - .5, gz = (z - BZ0) / LT_RES - .5, ix = Math.round(gx), iz = Math.round(gz);
-    for (let j = iz - n; j <= iz + n; j++) { if (j < 0 || j >= h) continue; for (let i = ix - n; i <= ix + n; i++) { if (i < 0 || i >= w) continue; const d = Math.hypot(i - gx, j - gz) * LT_RES; if (d < R) { const f = 1 - d / R; F[j * w + i] += f * f } } } }
+// X：额外光源 [x, z, 半径, 强度]（市政厅墙脚泛光灯，照亮周围 28 m 内的树冠）
+function buildLampLit(L, X = []) { const w = Math.ceil((BX1 - BX0) / LT_RES), h = Math.ceil((BZ1 - BZ0) / LT_RES), F = new Float32Array(w * h);
+  const S = L.map(([x, , z]) => [x, z, 15, 1]).concat(X);
+  for (const [x, z, R, a] of S) { const n = Math.ceil(R / LT_RES), gx = (x - BX0) / LT_RES - .5, gz = (z - BZ0) / LT_RES - .5, ix = Math.round(gx), iz = Math.round(gz);
+    for (let j = iz - n; j <= iz + n; j++) { if (j < 0 || j >= h) continue; for (let i = ix - n; i <= ix + n; i++) { if (i < 0 || i >= w) continue; const d = Math.hypot(i - gx, j - gz) * LT_RES; if (d < R) { const f = 1 - d / R; F[j * w + i] += a * f * f } } } }
   const A = new Uint8Array(w * h); for (let i = 0; i < A.length; i++) A[i] = Math.min(255, F[i] * 255) | 0;
   const t = new THREE.DataTexture(A, w, h, THREE.RedFormat, THREE.UnsignedByteType); t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true;
   LAMP_LIT.tex.value = t; LAMP_LIT.box.value.set(BX0, BZ0, 1 / (w * LT_RES), 1 / (h * LT_RES)); return t }
