@@ -12,6 +12,16 @@ const pbE=document.getElementById('propBox'),pr=r(pbE);
 for(const e of [pbE,...document.querySelectorAll('.cb,.sb,#hpBar,#spdBox')]){if(!e||!vis(e))continue;if(hit(tr,r(e)))out.push('toast/'+(e.id||e.className));if(e!==pbE&&vis(pbE)&&hit(pr,r(e)))out.push('box/'+(e.id||e.className))}
 if(pr.left<0||pr.right>innerWidth+1&&!document.body.classList.contains('rot'))out.push('box offscreen');
 return {txt:t.textContent,on:t.classList.contains('on'),op:+getComputedStyle(t).opacity,t:[tr.left|0,tr.top|0,tr.right|0,tr.bottom|0],pb:(b=>[b.left|0,b.top|0,b.right|0,b.bottom|0])(r(document.getElementById('propBox'))),out}}"""
+# Polls OV until the expected toast is showing and nothing overlaps (up to `ms`), instead of one read after a fixed wait:
+# under two parallel Chromes the toast was sometimes read mid-fade (op 0) or before --pbB updated (flake (28)).
+# A real overlap persists for the whole window, so it still fails.
+async def poll(pg,want,ms=3000):
+  o=None
+  for _ in range(ms//150):
+    o=await pg.evaluate(OV)
+    if want in o['txt'] and o['on'] and o['op']>.3 and not o['out']: return o
+    await pg.wait_for_timeout(150)
+  return o
 SIZES=[(844,390),(667,375),(568,320),(740,300),(375,667),(320,568),(390,844)]
 async def main():
   shots=os.environ.get('SHOT');fails=[]
@@ -24,13 +34,13 @@ async def main():
       await pg.goto(url);await pg.wait_for_timeout(12000)
       await pg.evaluate("document.getElementById('helpX').click();__G.setRain(false);__G.setTime(11);__G.SV.money=20000")
       await pg.evaluate(GO,30);await pg.wait_for_timeout(500);await pg.evaluate(GO,2);await pg.wait_for_timeout(1200)
-      await pg.evaluate("__G.SV.money=100;document.getElementById('pBuy').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))");await pg.wait_for_timeout(1500)
-      o0=await pg.evaluate(OV)  # unowned box with the 买下 button + the '钱不够' toast
+      await pg.evaluate("__G.SV.money=100;document.getElementById('pBuy').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))");await pg.wait_for_timeout(300)
+      o0=await poll(pg,'钱不够')  # unowned box with the 买下 button + the '钱不够' toast
       if shots: await pg.screenshot(path=f'{shots}_{w}x{h}_buy.png')
       await pg.evaluate("__G.SV.money=20000")
       await pg.evaluate("document.getElementById('pBuy').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))");await pg.wait_for_timeout(3500)
-      await pg.evaluate("__G.SV.till[0]=500");await pg.evaluate(GO,40);await pg.wait_for_timeout(700);await pg.evaluate(GO,2);await pg.wait_for_timeout(700)
-      o=await pg.evaluate(OV)
+      await pg.evaluate("__G.SV.till[0]=500");await pg.evaluate(GO,40);await pg.wait_for_timeout(700);await pg.evaluate(GO,2);await pg.wait_for_timeout(200)
+      o=await poll(pg,'房租')
       if shots: await pg.screenshot(path=f'{shots}_{w}x{h}.png')
       bad=o0['out'] or '钱不够' not in o0['txt'] or (not o['on']) or o['out'] or '房租' not in o['txt'] or errs
       print(w,h,'buy',o0['pb'],o0['t'],o0['out'],'visit',o,'errs',errs[:2],'BAD' if bad else 'ok')
