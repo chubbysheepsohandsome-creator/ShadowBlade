@@ -256,6 +256,7 @@ function worldInteract(){const g=G;if(g.mode!=='world'||g.state!=='PLAY'||!W_.ne
  if(id==='okiku'){okikuTalk(g,T);return}
  if(id==='take'){takeTalk(g,T,C);return}
  if(id==='kane'){kaneTalk(g,T,C);return}
+ if(id==='teppo'){tpTalk(g,T,C);return}
  if(id==='elder'){if(w.main===0)T([['elder','营地就在村子东边，过了那片破船。清了它，结界才会散开。']]);
   else if(!w.q.s2)T([['elder','多亏了你……可还有个叫「鬼丸」的浪人头目，在竹林里拦路抢劫。'],['elder','他身强体壮，你要小心。'],['nar','接受支线：'+SIDEQ.s2.n]],()=>{w.q.s2=1;saveSV()});
   else if(w.q.s2===3)T([['elder','鬼丸死了？好，好啊！这是村里凑的谢礼。']],()=>{w.q.s2=2;g.soulRun+=600;toast('支线完成：讨伐鬼丸 · +600 魂玉');saveSV()});
@@ -314,7 +315,8 @@ function sqTarget(w,k,px){const q=w.q[k];if(!q||q===2)return null;const inv=w.in
   case's9':{const un=WORLD.lamps.filter(l=>!w.lamps[l.id]);return un.length?{t:`鬼门石灯笼 ${3-un.length}/3`,x:near(un.map(l=>l.x))}:{t:'灯都亮了 · 回去找阿菊',x:9760}}
   case's10':return{t:'斩竹 · 伊作的试刀场',x:3800};
   case's11':return{t:'弹钟 · 废寺钟楼',x:6830};
-  case's12':return{t:'听枪 · 雪岭篝火旁的十藏',x:JB.x}}
+  case's12':return{t:'听枪 · 雪岭篝火旁的十藏',x:JB.x};
+  case's13':return{t:'避弹 · 鬼门物见橹下的铁斋',x:TP.x}}
  return null}
 // 当前追踪的支线目标；追踪的支线已完成/失效时清掉，回到主线
 function sqTrack(w,p,mainDone){if(w.trk&&(!w.q[w.trk]||w.q[w.trk]===2))w.trk=null;const k=w.trk||(mainDone?sqActive(w)[0]:null);return k?sqTarget(w,k,p.x):null}
@@ -393,12 +395,12 @@ function drawWorld(c,g,layer){const t=g.time,w=WS(),x0=g.camX-200,x1=g.camX+g.W+
   for(const S of WORLD.steles)if(vis(S.x))stele(c,S,t,!!w.steles[S.id]);for(const L of WORLD.lamps)if(vis(L.x))stoneLamp(c,L,t,!!w.lamps[L.id],w.q.s9===1);if(W_.wispT&&vis(9760))lampWisps(c,t);
   const fx=5050;if(vis(fx)){const b=GY+4;c.fillStyle=WCOL;c.fillRect(fx-22,b-48,44,48);c.beginPath();c.moveTo(fx-32,b-46);c.lineTo(fx,b-70);c.lineTo(fx+32,b-46);c.fill();if(!w.bossDone.kagero){c.save();c.globalCompositeOperation='lighter';c.fillStyle=`rgba(253,186,116,${.25+.15*Math.sin(t*4)})`;c.beginPath();c.arc(fx,b-30,9,0,7);c.fill();c.restore()}}
   return}
- if(layer==='mid'){if(W_.trial||W_.bamRest)bamDraw(c,g,t);if(w.drop&&vis(w.drop.x))soulDrop(c,w.drop,t);for(const it of WORLD.items)if(vis(it.x)&&itemLive(it,w)&&!(W_.trial&&W_.trial.kind==='spear'))item(c,it,t);
-  for(const n of WORLD.npcs){if(n.id==='board'&&vis(n.x)){const b=GY+4,x=n.x;c.fillStyle=WCOL;c.fillRect(x-30,b-70,4,70);c.fillRect(x+26,b-70,4,70);c.fillRect(x-40,b-78,80,8);c.fillStyle='rgba(70,52,36,.95)';c.fillRect(x-28,b-66,56,38);c.fillStyle='rgba(240,220,180,.8)';for(let i=0;i<3;i++)c.fillRect(x-24+i*17,b-62,13,17+(i%2)*6);continue}if(n.id==='fox'||!vis(n.x)||n.id==='mumei'&&W_.duel||n.id==='hermit'&&W_.trial&&W_.trial.kind==='bell')continue;if(n.id==='jubei'&&W_.trial&&W_.trial.kind==='spear'){jbDraw(c,g,t);continue}if(n.id==='jubei')emberFire(c,n.x+46,t);const face=g.p.x>=n.x?1:-1,nsc=n.id==='sayo'?.82:n.id==='kane'?.78:.95;c.fillStyle='rgba(0,0,0,.5)';c.beginPath();c.ellipse(n.x,GY+2,20,4,0,0,7);c.fill();npcProp(c,n.id,n.x,GY,face,nsc,t);drawFrame(c,'_1',WV[n.id]||'villager~',n.x,GY,face,nsc);if(n.id==='okiku')handLamp(c,n.x-face*26,t);}
+ if(layer==='mid'){if(W_.trial||W_.bamRest)bamDraw(c,g,t);if(w.drop&&vis(w.drop.x))soulDrop(c,w.drop,t);for(const it of WORLD.items)if(vis(it.x)&&itemLive(it,w)&&!(W_.trial&&(W_.trial.kind==='spear'||W_.trial.kind==='gun')))item(c,it,t);
+  for(const n of WORLD.npcs){if(n.id==='board'&&vis(n.x)){const b=GY+4,x=n.x;c.fillStyle=WCOL;c.fillRect(x-30,b-70,4,70);c.fillRect(x+26,b-70,4,70);c.fillRect(x-40,b-78,80,8);c.fillStyle='rgba(70,52,36,.95)';c.fillRect(x-28,b-66,56,38);c.fillStyle='rgba(240,220,180,.8)';for(let i=0;i<3;i++)c.fillRect(x-24+i*17,b-62,13,17+(i%2)*6);continue}if(n.id==='fox'||!vis(n.x)||n.id==='mumei'&&W_.duel||n.id==='hermit'&&W_.trial&&W_.trial.kind==='bell')continue;if(n.id==='jubei'&&W_.trial&&W_.trial.kind==='spear'){jbDraw(c,g,t);continue}if(n.id==='teppo'){tpDraw(c,g,t);continue}if(n.id==='jubei')emberFire(c,n.x+46,t);const face=g.p.x>=n.x?1:-1,nsc=n.id==='sayo'?.82:n.id==='kane'?.78:.95;c.fillStyle='rgba(0,0,0,.5)';c.beginPath();c.ellipse(n.x,GY+2,20,4,0,0,7);c.fill();npcProp(c,n.id,n.x,GY,face,nsc,t);drawFrame(c,'_1',WV[n.id]||'villager~',n.x,GY,face,nsc);if(n.id==='okiku')handLamp(c,n.x-face*26,t);}
   return}
  if(layer===true&&SV.set.fx&&!W_.trial){const reg=regAt(g.cx()),fk=['post','bamboo','bamboo','burnt','pine','pine'][reg];c.save();c.globalAlpha=.9;for(let i=-1;i<4;i++){const base=Math.floor(g.camX*1.35/700)*700+i*700+((i*131)%3)*90,xw=base-g.camX*.35;if(xw<g.camX-200||xw>g.camX+g.W+200)continue;c.save();c.translate(xw,LH+30);c.scale(1.5,1.5);c.translate(-xw,-(GY+4));prop(c,{x:xw,k:fk,s:1,v:.5},t);c.restore()}c.restore()}
  if(layer===true&&W_.fade>0){c.fillStyle=`rgba(0,0,0,${W_.fade*.5})`;c.fillRect(g.camX-20,0,g.W+40,LH)}}
-function questMark(id){const w=WS();if(id==='board'){const B=w.bty;return B&&B.d===todayKey()&&B.list.some(b=>b.prog>=b.goal&&!b.claimed)?'?':(!B||B.d!==todayKey())?'!':''}if(id==='elder')return w.main>=1&&!w.q.s2?'!':w.q.s2===3?'?':'';if(id==='sayo')return!w.q.s1?'!':w.q.s1===1&&w.inv.charm>=3?'?':'';if(id==='hermit')return!w.q.s3?'!':w.q.s3===1&&w.inv.bead>=5?'?':'';if(id==='smith')return!w.q.s4?'!':w.q.s4===1&&w.inv.steel>=3?'?':'';if(id==='jubei')return!w.q.s6?'!':w.q.s6===1&&w.inv.flute>=1?'?':!w.q.s12?'!':'';if(id==='mumei')return w.q.s7!==2?'!':s8Ready()?'?':'';if(id==='okiku')return!w.q.s9?'!':w.q.s9===1&&lampsLit(w)>=3?'?':'';if(id==='take')return w.main>=1&&!w.q.s10?'!':'';if(id==='kane')return!w.q.s11?'!':'';return''}
+function questMark(id){const w=WS();if(id==='board'){const B=w.bty;return B&&B.d===todayKey()&&B.list.some(b=>b.prog>=b.goal&&!b.claimed)?'?':(!B||B.d!==todayKey())?'!':''}if(id==='elder')return w.main>=1&&!w.q.s2?'!':w.q.s2===3?'?':'';if(id==='sayo')return!w.q.s1?'!':w.q.s1===1&&w.inv.charm>=3?'?':'';if(id==='hermit')return!w.q.s3?'!':w.q.s3===1&&w.inv.bead>=5?'?':'';if(id==='smith')return!w.q.s4?'!':w.q.s4===1&&w.inv.steel>=3?'?':'';if(id==='jubei')return!w.q.s6?'!':w.q.s6===1&&w.inv.flute>=1?'?':!w.q.s12?'!':'';if(id==='mumei')return w.q.s7!==2?'!':s8Ready()?'?':'';if(id==='okiku')return!w.q.s9?'!':w.q.s9===1&&lampsLit(w)>=3?'?':'';if(id==='take')return w.main>=1&&!w.q.s10?'!':'';if(id==='kane')return!w.q.s11?'!':'';if(id==='teppo')return!w.q.s13?'!':'';return''}
 /* NPC 名牌：画在前景竹影之上（屏幕坐标），带底板，靠近时金边高亮，不再被竹子/按钮遮住 */
 /* v48 浮字（神闪/架势回复/伤害数…）正好落在名牌上时（v50 起大字印章「神闪/斩/崩…」也算），名牌平滑淡到很浅，字读得清；字飘走后名牌再淡回来。返回透明度系数，并记下本帧名牌（屏幕坐标） */
 function tagR(g,o,sx,y,tw,h,up){const r=[sx-tw/2,y-h/2-(up||0),sx+tw/2,y+h/2];let hit=false;for(const t of g.texts){const q=t._r;if(q&&t.l>0&&Math.min(q[2],r[2])-Math.max(q[0],r[0])>1&&Math.min(q[3],r[3])-Math.max(q[1],r[1])>1){hit=true;break}}
@@ -412,7 +414,7 @@ function drawNpcTags(c,g){g._tagR=[];if(g.zoom>1.01||g.state==='TALK')return;{co
  {const w=WS();for(const S of WORLD.steles){const sx=S.x-g.camX+ox;if(sx<-60||sx>g.W+60)continue;const rd=!!(w.steles&&w.steles[S.id]),near=W_.near&&W_.near.o===S,y=GY-112,txt=rd?'残碑 · 已读':'残碑';
   c.font='900 11px SBSerif,serif';const tw=c.measureText(txt).width+14,h=17;c.globalAlpha=(near?1:rd?.62:.9)*tagR(g,S,sx,y,tw,h);c.fillStyle=near?'rgba(40,32,18,.84)':'rgba(10,8,14,.66)';c.beginPath();if(c.roundRect)c.roundRect(sx-tw/2,y-h/2,tw,h,8);else c.rect(sx-tw/2,y-h/2,tw,h);c.fill();c.lineWidth=1;c.strokeStyle=near?'rgba(253,230,170,.85)':rd?'rgba(255,255,255,.12)':'rgba(253,230,170,.4)';c.stroke();
   c.fillStyle=near?'#fef3c7':rd?'#a8a29e':'#f5e6c4';c.fillText(txt,sx,y+.5)}c.globalAlpha=1}
- const foxDone=WS().bossDone.kagero;for(const n of WORLD.npcs){const fox=n.id==='fox';if(fox&&(foxDone||g.lock)||n.id==='mumei'&&W_.duel||(n.id==='hermit'||n.id==='kane')&&W_.trial&&W_.trial.kind==='bell'||n.id==='jubei'&&W_.trial&&W_.trial.kind==='spear')continue;const sx=n.x-g.camX+ox;if(sx<-60||sx>g.W+60)continue;const y=GY-112,near=W_.near&&W_.near.o===n,mark=fox?null:questMark(n.id);
+ const foxDone=WS().bossDone.kagero;for(const n of WORLD.npcs){const fox=n.id==='fox';if(fox&&(foxDone||g.lock)||n.id==='mumei'&&W_.duel||(n.id==='hermit'||n.id==='kane')&&W_.trial&&W_.trial.kind==='bell'||n.id==='jubei'&&W_.trial&&W_.trial.kind==='spear'||n.id==='teppo'&&W_.trial&&W_.trial.kind==='gun')continue;const sx=n.x-g.camX+ox;if(sx<-60||sx>g.W+60)continue;const y=GY-112,near=W_.near&&W_.near.o===n,mark=fox?null:questMark(n.id);
   c.font='900 11px SBSerif,serif';const tw=c.measureText(n.n).width+14,h=17;c.globalAlpha=(near?1:.92)*tagR(g,n,sx,y,tw,h,mark?32:0);c.fillStyle=fox?(near?'rgba(48,10,14,.85)':'rgba(10,8,14,.66)'):near?'rgba(40,28,6,.82)':'rgba(10,8,14,.66)';c.beginPath();if(c.roundRect)c.roundRect(sx-tw/2,y-h/2,tw,h,8);else c.rect(sx-tw/2,y-h/2,tw,h);c.fill();c.lineWidth=1;c.strokeStyle=fox?(near?'rgba(248,113,113,.9)':'rgba(248,113,113,.3)'):near?'rgba(253,224,71,.85)':'rgba(255,255,255,.14)';c.stroke();
   c.fillStyle=fox?(near?'#fecaca':'#fca5a5'):near?'#fde68a':'#e7e5e4';c.fillText(n.n,sx,y+.5);
   if(mark){const my=y-21+Math.sin(t*4)*2;c.font='900 20px SBSerif,serif';c.lineWidth=3;c.strokeStyle='rgba(0,0,0,.85)';c.strokeText(mark,sx,my);c.fillStyle=mark==='!'?'#fbbf24':'#86efac';c.fillText(mark,sx,my)}}
@@ -466,7 +468,7 @@ function bamStart(g,n){const p=g.p,x0=clamp(n.x-90,0,WORLD.R-g.W);g.lock=[x0,x0+
 function bamWave(g,T,i){const p=g.p;T.wave=i;T.next=0;BAMW[i].forEach((f,j)=>{let x=T.x0+g.W*f;if(Math.abs(x-p.x)<60){x+=x>=p.x?70:-70;if(x<T.x0+30||x>T.x0+g.W-30)x=p.x+(x<p.x?80:-80)}x=clamp(x,T.x0+30,T.x0+g.W-30);
   const th=i===2&&j===1;T.st.push({x,hp:th?2:1,th,up:0,cut:0,h:112+((i*3+j)*23)%34+(th?10:0),nt:-9,sd:j*1.7+i})});
  AU.tone(170,.25,'sine',.025,250);AU.tone(340,.12,'triangle',.012,null,.05)}
-function bamUpdate(g,dt){if(W_.trial&&W_.trial.kind==='bell'){bellUpdate(g,dt);return}if(W_.trial&&W_.trial.kind==='spear'){jbUpdate(g,dt);return}const R=W_.bamRest;if(R&&g.time-R.t0>2.6)W_.bamRest=null;const T=W_.trial;
+function bamUpdate(g,dt){if(W_.trial&&W_.trial.kind==='bell'){bellUpdate(g,dt);return}if(W_.trial&&W_.trial.kind==='spear'){jbUpdate(g,dt);return}if(W_.trial&&W_.trial.kind==='gun'){tpUpdate(g,dt);return}const R=W_.bamRest;if(R&&g.time-R.t0>2.6)W_.bamRest=null;const T=W_.trial;
  const FL=(T||R||{fall:[]});for(const f of FL.fall){if(f.rest){f.rl-=dt;continue}f.vy+=900*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.r+=f.vr*dt;
   // 断竿倒地：先撞地弹一下，再平躺
   const tip=f.y+Math.cos(f.r)*-f.h;if(f.y>=GY||tip>=GY){f.vy=-Math.abs(f.vy)*.22;f.vx*=.55;f.vr*=.4;if(!f.land){f.land=1;AU.tone(300,.1,'triangle',.022,200)}if(Math.abs(f.vy)<30){f.rest=1;f.rl=1.6;f.r=Math.sign(f.r||1)*Math.PI/2;f.y=GY-2}}}
@@ -483,7 +485,7 @@ function bamHit(g,reach,fin){const T=W_.trial;if(!T||T.kind||T.end||T.go<0)retur
   g.sparks(s.x,y,'#bef264',8,300);g.ring(s.x,y,'#ecfccb',26,2)}
  if(n){AU.tone(1250,.08,'triangle',.05,760);AU.tone(520,.22,'sine',.035,380,.02);g.hitstop=Math.max(g.hitstop,.04);g.shake=Math.max(g.shake,2);if(n>=2)g.text(p.x+p.face*60,GY-150,`一刀 ${n} 竿`,'#fde68a',1)}
  return any}
-function bamTrack(){const T=W_.trial;if(T.kind==='bell')return bellTrack();if(T.kind==='spear')return jbTrack();if(T.go<0)return '斩竹 · 握好刀……';return `斩竹 · ${T.cut}/${BAM_TOT}|余 ${Math.max(0,Math.ceil(BAM_LIM-T.t))} 息`}
+function bamTrack(){const T=W_.trial;if(T.kind==='bell')return bellTrack();if(T.kind==='spear')return jbTrack();if(T.kind==='gun')return tpTrack();if(T.go<0)return '斩竹 · 握好刀……';return `斩竹 · ${T.cut}/${BAM_TOT}|余 ${Math.max(0,Math.ceil(BAM_LIM-T.t))} 息`}
 function bamFinish(g){const T=W_.trial,w=WS();W_.trial=null;W_.bamRest={t0:g.time,st:T.st,fall:T.fall};g.lock=null;W_.spawnT=Math.max(W_.spawnT,8);
  // 回到伊作身旁再说话：试刀场东边就是鬼丸和忍者伏兵，解锁后别让玩家站在他们眼前
  const n=WORLD.npcs.find(o=>o.id==='take'),p=g.p;p.x=n.x+70;p.face=-1;p.vx=0;g.camX=clamp(p.x-g.W*.45,0,WORLD.R-g.W);
@@ -672,3 +674,83 @@ function jbDraw(c,g,t){const T=W_.trial&&W_.trial.kind==='spear'?W_.trial:null,n
   c.font='900 11px SBSerif,serif';const tw=c.measureText(lab).width+10;c.fillStyle='rgba(16,4,8,.82)';c.beginPath();c.roundRect?c.roundRect(-tw/2,2,tw,14,4):c.rect(-tw/2,2,tw,14);c.fill();c.fillStyle=S.k==='S'?'#fbbf24':'#67e8f9';c.lineWidth=3;c.strokeText(lab,0,13);c.fillText(lab,0,13);c.restore();
   if(S.k==='S'){c.strokeStyle='rgba(251,191,36,.7)';c.lineWidth=3;c.setLineDash([8,6]);c.beginPath();c.moveTo(n.x+20,GY-6);c.lineTo(JB.P+24,GY-6);c.stroke();c.setLineDash([])}}
  if(!T.end){c.fillStyle='rgba(226,232,240,.2)';c.beginPath();c.ellipse(JB.P,GY+3,22,4,0,0,7);c.fill()}}
+/* v51 赤鬼之门 · 老炮手铁斋的蜡丸（支线 s13「避弹」）：铁斋爬上物见橹，用装蜡丸的铁炮打十二发（三轮，第三轮有二连发）。
+   红线将满、枪口一亮时按「闪」，让蜡丸落在闪避的无敌帧里 = 神闪（真实 nearMiss：架势回复、闪避冷却清零，所以二连发的第二发也来得及再闪）。
+   神闪 8 发过关，第五次失手提前结束；跳开、铁伞挡下不算；不伤血。首通 1000 魂玉 + 护符「硝烟」（神闪后 1.5 秒内下一刀必定会心）。 */
+const TP={x:10020};TP.tx=TP.x-30;TP.x0=TP.tx-70;TP.P=TP.tx+176;TP.ph=90;
+const TPW=[[{D:1.5,v:900},{D:1.4,v:900},{D:1.5,v:900}],[{D:1.15,v:1500},{D:1,v:1500},{D:1.25,v:1500},{D:.95,v:1500}],[{D:1.05,v:1500,n:2},{D:.85,v:1500},{D:.95,v:1500,n:2}]],TPS=TPW.flat(),TP_TOT=TPS.reduce((a,s)=>a+(s.n||1),0),TP_NEED=8,TP_MISS=TP_TOT-TP_NEED+1,TP_GAP2=.42;
+const TPR=[0,TPW[0].length,TPW[0].length+TPW[1].length];
+VARS.n_teppo={body:[104,80,56],band:[196,78,52]};CAST.teppo={n:'老炮手 · 铁斋',c:'#fdba74'};WV.teppo='n_teppo~';
+WORLD.npcs.push({id:'teppo',x:TP.x,n:'老炮手·铁斋'});
+SIDEQ.s13={n:'避弹：在铁斋的蜡丸下神闪八次',giver:'teppo',rw:'1000 魂玉 + 护符「硝烟」· 之后每日首通 +250'};
+CHARMS.splice(CHARMS.findIndex(c=>c.id==='undying'),0,{id:'smoke',n:'硝烟',icon:'powder',desc:'神闪后 1.5 秒内，下一刀必定会心。',price:1000});
+function tpDay(w){const d=todayKey();if(!w.tpD||w.tpD.d!==d)w.tpD={d,won:0};return w.tpD}
+// 枪口（物见橹上举枪）与瞄准点（玩家胸口）
+function tpMuz(){const fy=GY-TP.ph,ty=GY-58,a=Math.atan2(ty-(fy-61),TP.P-(TP.tx+8));return{x:TP.tx+8+Math.cos(a)*34,y:fy-61+Math.sin(a)*34,a,ty}}
+function tpStart(g){const p=g.p,x0=TP.x0;g.lock=[x0,x0+g.W];
+ for(const e of g.en.slice())if(!e.boss){const id=e.camp||e.named;if(id)delete W_.active[id];g.en.splice(g.en.indexOf(e),1)}g.proj=[];g.hz=[];
+ p.x=TP.P;p.y=GY;p.vy=0;p.face=-1;p.vx=0;p.st='IDLE';g.camX=x0;W_.fade=.5;W_.bamRest=null;
+ W_.trial={kind:'gun',x0,st:[],fall:[],clk:0,go:-1.6,si:-1,ph:'wait',pt:0,cur:null,ok:0,miss:0,run:0,best:0,b:[],fired:0,end:0,res:null,mf:0,smk:[],shot:0};
+ g.stamp('避弹',g.cx(),LH*.3,'#fde68a',50);AU.play('draw',.8);g.hud()}
+function tpNext(g,T){T.si++;if(T.si>=TPS.length){T.ph='fly';T.last=1;return}T.cur=TPS[T.si];T.fired=0;const r=TPR.indexOf(T.si);
+ if(r>0){T.ph='gap';T.pt=0;g.text(TP.tx+120,GY-176,r===1?'第二轮 · 换真弹速':'第三轮 · 二连发','#fde68a',1.1);AU.tone(330,.5,'sine',.02,null)}else{T.ph='load';T.pt=0}}
+function tpFire(g,T){const M=tpMuz(),v=T.cur.v;T.b.push({x:M.x,y:M.y,vx:Math.cos(M.a)*v,vy:Math.sin(M.a)*v,res:0});T.fired++;T.shot++;T.mf=.09;
+ AU.play('boom',.42,1.9);AU.hiss(.14,2400,300,.18,'lowpass');g.shake=Math.max(g.shake,3);g.sparks(M.x,M.y,'#fde68a',7,260);for(let i=0;i<4;i++)T.smk.push({x:M.x+rand(-4,6),y:M.y+rand(-4,4),r:rand(6,10),a:.5,vx:rand(10,40),vy:rand(-30,-12)})}
+function tpRes(g,T,b,ok,why){const p=g.p;b.res=ok?1:-1;if(T.end)return;
+ if(ok){T.ok++;T.run++;T.best=Math.max(T.best,T.run);}
+ else{T.miss++;T.run=0;AU.play('thud',.6,1.2);AU.thump(90,.35,.2);vib([30]);g.shake=Math.max(g.shake,3);p.vx=0;for(let i=0;i<10;i++)g.parts.push({x:b.x,y:b.y,vx:rand(-160,160),vy:rand(-220,-40),l:rand(.3,.6),ml:.6,c:'#f5f5f4',g:900});g.text(p.x-10,GY-118,why,'#cbd5e1',1.1)}}
+function tpUpdate(g,dt){const T=W_.trial,p=g.p;if(!T||T.kind!=='gun')return;T.clk+=dt;T.mf=Math.max(0,T.mf-dt);
+ for(const s of T.smk){s.x+=s.vx*dt;s.y+=s.vy*dt;s.r+=dt*16;s.a-=dt*.45}T.smk=T.smk.filter(s=>s.a>0);
+ if(!T.end){if(p.st!=='DASH')p.x=clamp(p.x,TP.P-8,TP.P+6);else p.x=clamp(p.x,TP.P-14,TP.P+8);if(p.st==='IDLE'||p.st==='RUN')p.face=-1}
+ // 蜡丸：逐段扫过本帧路径（避免慢帧时穿身而过）
+ for(const b of T.b){const ox=b.x,oy=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.res)continue;let hit=false;
+  for(let i=1;i<=8&&!hit;i++){const x=ox+(b.x-ox)*i/8,y=oy+(b.y-oy)*i/8;if(Math.abs(x-p.x)<22&&y>p.y-100&&y<p.y-4)hit=true}
+  if(hit){if(p.dashT>0||p.inv>0){const n0=p.nmAt;g.nearMiss('GUN',{x:b.x-b.vx*.1});if(p.nmAt!==n0)tpRes(g,T,b,1);else tpRes(g,T,b,0,'一次闪只躲一发 · 神闪后再闪')}
+   else if(p.umb>0){AU.block();b.x=p.x;tpRes(g,T,b,0,'铁伞挡下不算 · 这里练「闪」')}
+   else tpRes(g,T,b,0,p.dodgeAt!=null&&g.time-p.dodgeAt<.9?'早了 · 等红线将满再闪':'慢了 · 红线将满、枪口一亮就闪');if(b.res<0)b.dead=1}
+  else if(b.y>=GY||b.x>p.x+60){tpRes(g,T,b,0,p.y<GY-24?'跳开不算 · 这里练「闪」':'慢了 · 红线将满、枪口一亮就闪');b.dead=1;g.dust(b.x,4)}}
+ T.b=T.b.filter(b=>!b.dead&&b.y<GY+20&&b.x<T.x0+g.W+80);
+ if(T.end){T.endT-=dt;if(T.endT<=0)tpFinish(g);return}
+ if(T.go<0){T.go+=dt;if(T.go>=0)tpNext(g,T);return}
+ T.pt+=dt;const S=T.cur;
+ switch(T.ph){
+  case'gap':if(T.pt>=1.1){T.ph='load';T.pt=0}break;
+  case'load':if(T.pt>=.5){T.ph='aim';T.pt=0;AU.tone(240,.12,'triangle',.014,300)}break;
+  case'aim':if(T.pt>=S.D){tpFire(g,T);if((S.n||1)>1){T.ph='aim2';T.pt=0}else{T.ph='fly';T.pt=0}}break;
+  case'aim2':if(T.pt>=TP_GAP2){tpFire(g,T);T.ph='fly';T.pt=0}break;
+  case'fly':if(!T.b.some(b=>!b.res)){if(T.last||T.miss>=TP_MISS){tpEnd(g,T);break}T.ph='rec';T.pt=0}break;
+  case'rec':if(T.pt>=.6)tpNext(g,T);break}}
+function tpEnd(g,T){if(T.end)return;T.end=1;T.ok2=T.ok>=TP_NEED;T.endT=1.4;T.ph='done';if(T.ok2){g.stamp(T.ok>=TP_TOT?'十二发':'过',g.cx(),LH*.36,'#fde68a',T.ok>=TP_TOT?54:64);AU.play('sheath',.9,1,0,.4)}else{g.stamp('止',g.cx(),LH*.36,'#a8a29e',70);AU.tone(196,.6,'sine',.04,150)}}
+function tpTrack(){const T=W_.trial;if(T.go<0)return '避弹 · 铁斋爬上物见橹……';return `避弹 · 神闪 ${T.ok}/${TP_NEED}|失手 ${T.miss}/${TP_MISS-1}`}
+function tpFinish(g){const T=W_.trial,w=WS();W_.trial=null;g.lock=null;W_.spawnT=Math.max(W_.spawnT,8);const p=g.p;p.x=TP.x+70;p.face=-1;p.vx=0;g.camX=clamp(p.x-g.W*.45,0,WORLD.R-g.W);
+ const n=T.ok,first=T.ok2&&w.q.s13!==2,nb=n>(w.tpBest||0);if(nb)w.tpBest=n;let msg,lines;
+ if(!T.ok2){lines=[['teppo',`……躲过 ${n} 发。`],['teppo','别盯着我的手，盯着红线。红线将满、枪口一亮就闪——早了，闪完蜡丸才到；晚了，蜡丸已经在你身上了。'],['teppo','火绳还长着。再来。']];msg=`避弹 · ${n}/${TP_NEED}，未成`}
+ else if(first){w.q.s13=2;tpDay(w).won=1;g.soulRun+=1000;let got;if(!SV.charms.smoke){SV.charms.smoke=1;got='护符「硝烟」（回村外在护符栏装备）'}else{g.soulRun+=600;got='+600 魂玉（硝烟已有）'}
+  lines=[['teppo','……好。'],['teppo',`${n} 发。赤备的铁炮组一轮齐射，也就十二发。`],...(w.bossDone.enki?[['teppo','焰鬼一死，东边炮台的号令也乱了。可那些铁炮还在，你记着这个节奏。']]:[]),['teppo','这是我当年的火药袋，护符「硝烟」。神闪之后，敌人还在烟里找你——那一刀，必中要害。'],['teppo','我在这儿守着火绳。想练，随时来。']];msg=`支线完成：避弹 · ${n} 发 · +1000 魂玉 · ${got}`}
+ else{const D=tpDay(w);lines=[['teppo',n>=TP_TOT?'十二发，一发没沾身……当年炮台前要有你这样的人，焰鬼的铁炮早就哑了。':'闪得稳了。到了炮台前，就是这个节奏。']];msg=`避弹 · ${n} 发${nb?'（新纪录）':''}`;if(!D.won){D.won=1;g.soulRun+=250;msg+='<br>今日首通 +250 魂玉'}else msg+='<br>今日奖励已领过'}
+ if(first&&nb&&n>TP_NEED)msg+='（新纪录）';worldSave(g);g.hud();
+ const go=()=>{if(g.mode!=='world')return;if(g.state==='LVL'||g.state==='TALK'||g.state==='PAUSE'){setTimeout(go,400);return}g.state='TALK';$('ctl').classList.add('hide');g.p.vx=0;
+  talk(lines,()=>{g.state='PLAY';$('ctl').classList.remove('hide');g.hud();toast(msg)})};setTimeout(go,300)}
+function tpAsk(g,C){const w=WS(),D=tpDay(w),bt=w.tpBest;
+ if(g.en.some(e=>e.hp>0&&e.aggro&&Math.abs(e.x-g.p.x)<380)){toast('敌人就在近旁……先解决他们，再来练闪');AU.tone(180,.25,'triangle',.04,140);return}
+ C(`鬼门铁炮 · 铁斋的蜡丸<div class="tsub">红线将满、枪口一亮→闪 · 二连发：神闪后立刻再闪<br>十二发中神闪 ${TP_NEED} 发 · 跳开/铁伞不算 · 不伤血<br>${w.q.s13!==2?'首通：1000 魂玉 + 护符「硝烟」':D.won?'今日奖励已领':'今日首通 +250 魂玉'}${bt?` · 最多 ${bt} 发`:''}</div>`,[['站定 · 避弹','go'],['离开','bye']],v=>{if(v==='go')tpStart(g)})}
+function tpTalk(g,T,C){const w=WS();
+ if(!w.q.s13)T([['teppo','……站住。再往前一步，就进了我的射程。'],['teppo','别紧张，这杆铁炮里装的是蜡丸——打在身上只疼，不见血。'],['teppo','我叫铁斋，从前是焰鬼帐下的铁炮组头。他叫我们朝村子开枪，我把火绳掐了。'],['teppo','铁炮的子弹，刀弹不开。红线一亮就是在瞄你；红线将满、枪口一亮——那一瞬按「闪」，子弹就从你身上穿过去。这叫「神闪」。'],['teppo','神闪之后架势回来，闪也立刻能再用。第三轮我打二连发：第一发闪准了，第二发才来得及。'],['teppo','十二发里神闪八发，我把当年的火药袋给你。'],['nar','接受支线：'+SIDEQ.s13.n+' · 红线将满→闪（跳开、铁伞都不算）']],()=>{w.q.s13=1;saveSV();tpAsk(g,C)});
+ else C('铁斋往火绳上吹了口气，火星一亮。',[['站定 · 避弹','go'],['闲谈','chat'],['离开','bye']],v=>{if(v==='go')tpAsk(g,C);else if(v==='chat')T([['teppo',w.bossDone.enki?'焰鬼死了？……那这杆枪，往后就只打蜡丸了。':'东边炮台那几杆铁炮，瞄人的红线比我的还长。别站着等，红线将满就闪。'],['teppo',w.q.s9===2?'阿菊把灯点亮了。夜里看得见路，我也睡得着了。':'阿菊每晚都去看那三盏灯笼。灯灭着，她就不肯回来。']])})}
+/* 物见橹 + 铁斋（平时站在橹下，试炼时站上橹台举枪）；红线、枪口火光、蜡丸、硝烟 */
+function tpTower(c,x){const b=GY+4,top=GY-TP.ph;c.fillStyle=WCOL;c.fillRect(x-34,top,5,b-top);c.fillRect(x+29,top,5,b-top);c.fillRect(x-40,top-4,80,7);c.fillRect(x-38,top-22,4,18);c.fillRect(x+34,top-22,4,18);c.fillRect(x-38,top-24,76,4);
+ c.strokeStyle=WCOL;c.lineWidth=4;c.beginPath();c.moveTo(x-31,top+6);c.lineTo(x+31,b-36);c.moveTo(x+31,top+6);c.lineTo(x-31,b-36);c.moveTo(x-31,b-36);c.lineTo(x+31,b-36);c.stroke();
+ c.strokeStyle='rgba(120,96,70,.5)';c.lineWidth=1.4;c.beginPath();for(let y=top+18;y<b-6;y+=14){c.moveTo(x-30,y);c.lineTo(x-24,y)}c.stroke()}
+function tpGun(c,x,y,a){c.save();c.translate(x,y);c.rotate(a);c.fillStyle='#3b2a1a';c.fillRect(-18,-3,44,6);c.fillRect(-18,-1,8,6);c.fillStyle='#1f1a17';c.fillRect(14,-2,28,3.4);c.fillStyle='#8a6a3a';c.fillRect(30,-2.4,2,4.2);c.fillStyle='#b45309';c.fillRect(2,-4.5,3,2);c.fillStyle='rgba(214,190,150,.35)';c.fillRect(-18,-3,44,1.2);c.restore()}
+function tpDraw(c,g,t){const T=W_.trial&&W_.trial.kind==='gun'?W_.trial:null,n=WORLD.npcs.find(o=>o.id==='teppo');tpTower(c,TP.tx);
+ const on=T&&!T.end||T&&T.end&&T.endT>.2;
+ if(!on){const face=g.p.x>=n.x?1:-1;c.fillStyle='rgba(0,0,0,.5)';c.beginPath();c.ellipse(n.x,GY+2,20,4,0,0,7);c.fill();const ga=face>0?Math.PI+.8:-.8,gx=n.x-face*4,gy=GY-58;tpGun(c,gx,gy,ga);drawFrame(c,'_1','n_teppo~',n.x,GY,face,.95);
+  const fx=gx+Math.cos(ga)*3+Math.sin(ga)*5,fy=gy+Math.sin(ga)*3-Math.cos(ga)*5;c.fillStyle=`rgba(251,146,60,${.6+.4*Math.sin(t*9)})`;c.beginPath();c.arc(fx,fy,1.8,0,7);c.fill();return}
+ const fy=GY-TP.ph,M=tpMuz(),aim=T.ph==='aim'||T.ph==='aim2'||T.mf>0;drawFrame(c,aim?'_14':'_1','n_teppo~',TP.tx,fy,1,.95);tpGun(c,TP.tx+8,fy-61,aim?M.a:.55);
+ if(T.ph==='aim'||T.ph==='aim2'){const k=T.ph==='aim'?T.pt/T.cur.D:.55+.45*T.pt/TP_GAP2,full=k>.86,L=Math.hypot(TP.P-M.x,M.ty-M.y)*(.25+.75*k);c.strokeStyle=full&&Math.floor(t*24)%2?'rgba(255,240,220,.95)':`rgba(255,30,30,${.3+k*.6})`;c.lineWidth=1+k*2;c.beginPath();c.moveTo(M.x,M.y);c.lineTo(M.x+Math.cos(M.a)*L,M.y+Math.sin(M.a)*L);c.stroke();
+  if(full){c.save();c.globalCompositeOperation='lighter';c.fillStyle='rgba(255,200,120,.55)';c.beginPath();c.arc(M.x,M.y,5+Math.sin(t*50)*2,0,7);c.fill();c.restore()}
+  if((T.cur.n||1)>1){const lab=T.ph==='aim'?'二连 · 神闪后再闪':'第二发！',y=fy-90;c.save();c.font='900 12px SBSerif,serif';c.textAlign='center';const tw=c.measureText(lab).width+12;c.fillStyle='rgba(16,4,8,.82)';c.beginPath();c.roundRect?c.roundRect(TP.tx+70-tw/2,y-11,tw,16,4):c.rect(TP.tx+70-tw/2,y-11,tw,16);c.fill();c.lineWidth=3;c.strokeStyle='#1a0003';c.strokeText(lab,TP.tx+70,y+2);c.fillStyle='#fbbf24';c.fillText(lab,TP.tx+70,y+2);c.restore()}}
+ if(T.mf>0){c.save();c.globalCompositeOperation='lighter';const r=14*T.mf/.09+6;const gr=c.createRadialGradient(M.x,M.y,1,M.x,M.y,r*2);gr.addColorStop(0,'rgba(255,250,220,.95)');gr.addColorStop(.4,'rgba(255,170,60,.6)');gr.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=gr;c.fillRect(M.x-r*2,M.y-r*2,r*4,r*4);c.restore()}
+ for(const s of T.smk){c.fillStyle=`rgba(200,196,190,${s.a*.5})`;c.beginPath();c.arc(s.x,s.y,s.r,0,7);c.fill()}
+ for(const b of T.b){const sp=Math.hypot(b.vx,b.vy),ux=b.vx/sp,uy=b.vy/sp;c.save();c.globalCompositeOperation='lighter';c.strokeStyle='rgba(255,236,200,.5)';c.lineWidth=3;c.beginPath();c.moveTo(b.x-ux*26,b.y-uy*26);c.lineTo(b.x,b.y);c.stroke();c.restore();c.fillStyle='#f5f0e6';c.beginPath();c.arc(b.x,b.y,4,0,7);c.fill();c.fillStyle='rgba(120,100,80,.6)';c.beginPath();c.arc(b.x+1.2,b.y+1.2,1.6,0,7);c.fill()}
+ if(!T.end){c.fillStyle='rgba(226,232,240,.2)';c.beginPath();c.ellipse(TP.P,GY+3,22,4,0,0,7);c.fill()}}
