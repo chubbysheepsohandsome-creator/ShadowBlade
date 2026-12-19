@@ -59,7 +59,7 @@ const M = { paint: new Mesh(), glass: new Mesh(), wheel: new Mesh(), matte: new 
 // (alpha blend), the pillars/roof get a dark inner liner (so you cannot see out through them from the far side), and a
 // simple low-poly cabin sits under the glass (dark deck over the belt, dashboard, right-hand-drive steering wheel,
 // front seat backs + headrests, rear bench + headrests). Other variants keep the old opaque black glass.
-const CABIN = ['sedan', 'taxi', 'police', 'hatch'].includes(VAR); // v127: + hatch (own seat/deck positions below)
+const CABIN = ['sedan', 'taxi', 'police', 'hatch', 'ute'].includes(VAR); // v127: + hatch, v134: + ute (dual cab only; own seat/deck positions below)
 Object.assign(COL, { cab: [.028, .028, .032], seat: [.05, .048, .05], lin: [.09, .088, .085], dash: [.02, .02, .022] }); // matte: ute tray liner (own fully rough 'liner' material)
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], norm = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] };
@@ -146,22 +146,25 @@ function obox(c, e, h, ck, skip = [5]) { const m = M.glass; const F = [[0, 1], [
 const tiltX = a => [[1, 0, 0], [0, Math.cos(a), Math.sin(a)], [0, -Math.sin(a), Math.cos(a)]]; // a > 0 leans the top toward +Z
 if (CABIN) {
   // dark deck over the painted top of the lower body, inside the greenhouse (y follows the belt)
-  const dz = HATCH ? [1.0, .8, .6, .35, .1, -.2, -.5, -.8, -1.1, -1.4, -1.65, -1.88] : [1.0, .8, .6, .35, .1, -.2, -.5, -.8, -1.1, -1.35, -1.5], m = M.glass, ids = dz.map(z => { const x = hw(z) - .085, y = top(z) + .026; return [m.v([x, y, z], [0, 1, 0], COL.cab), m.v([-x, y, z], [0, 1, 0], COL.cab)] });
+  // ute (v134): short dual cab (greenhouse z -.625…1.06, cab back wall at CB) → dash/wheel .08 forward, front seats just behind the B-pillar, rear bench against the back wall, seats .04 higher (taller cab)
+  const DZ = UTE ? .08 : 0, FZ = UTE ? -.04 : -.2, SY = UTE ? .04 : 0;
+  const dz = HATCH ? [1.0, .8, .6, .35, .1, -.2, -.5, -.8, -1.1, -1.4, -1.65, -1.88] : UTE ? [1.0, .8, .6, .35, .1, -.2, -.42, -.585] : [1.0, .8, .6, .35, .1, -.2, -.5, -.8, -1.1, -1.35, -1.5], m = M.glass, ids = dz.map(z => { const x = hw(z) - .085, y = top(z) + .026; return [m.v([x, y, z], [0, 1, 0], COL.cab), m.v([-x, y, z], [0, 1, 0], COL.cab)] });
   for (let i = 0; i < dz.length - 1; i++) { const [a, b] = ids[i], [c, d] = ids[i + 1]; m.i.push(a, c, b, b, c, d) }
   // dashboard: two stepped slabs under the windscreen + instrument hood on the driver's (right, -X) side
-  obox([0, top(.72) + .045, .72], tiltX(0), [.72, .05, .09], 'dash'); obox([0, top(.55) + .075, .54], tiltX(.25), [.74, .055, .1], 'dash');
-  obox([-.37, top(.5) + .135, .5], tiltX(.35), [.17, .03, .06], 'dash');
+  const DS = UTE ? [0, 1, 5] : [5]; // ute: the dash slab ends sit against the doors (unseen) → dropped to stay within 6k
+  obox([0, top(.72 + DZ) + .045, .72 + DZ], tiltX(0), [.72, .05, .09], 'dash', DS); obox([0, top(.55 + DZ) + .075, .54 + DZ], tiltX(.25), [.74, .055, .1], 'dash', DS);
+  obox([-.37, top(.5 + DZ) + .135, .5 + DZ], tiltX(.35), [.17, .03, .06], 'dash');
   // steering wheel (RHD): 6-segment rim tilted toward the driver + column
-  { const cz = .36, cy = top(.36) + .16, cx = -.37, R = .17, tl = .5, ex = [1, 0, 0], ey = [0, Math.cos(tl), Math.sin(tl)], ez = [0, -Math.sin(tl), Math.cos(tl)];
+  { const cz = .36 + DZ, cy = top(.36 + DZ) + .16 + SY * .5, cx = -.37, R = .17, tl = .5, ex = [1, 0, 0], ey = [0, Math.cos(tl), Math.sin(tl)], ez = [0, -Math.sin(tl), Math.cos(tl)];
     for (let k = 0; k < 6; k++) { const t = k / 6 * Math.PI * 2 + Math.PI / 6, r = [Math.cos(t), Math.sin(t)], tg = [-Math.sin(t), Math.cos(t)];
       const c = add3(add3([cx, cy, cz], ex, r[0] * R), ey, r[1] * R), a1 = add3(ex.map(v => v * tg[0]), ey, tg[1]), a2 = add3(ex.map(v => v * r[0]), ey, r[1]);
       obox(c, [norm(a1), norm(a2), ez], [R * .53, .016, .018], 'dash', [4, 5]) }
     obox([cx, cy - .02, cz + .12], [ex, ey, ez], [.03, .03, .1], 'dash', [4, 5]) }
   // front seats: backs leaning back + headrests
-  for (const sx of [-.37, .37]) { obox([sx, top(-.2) + .12, -.2], tiltX(-.2), [.24, .15, .055], 'seat'); obox([sx, top(-.25) + .33, -.255], tiltX(-.15), [.125, .07, .045], 'seat', [5]) }
+  for (const sx of [-.37, .37]) { obox([sx, top(FZ) + .12 + SY, FZ], tiltX(-.2), [.24, .15, .055], 'seat'); obox([sx, top(FZ - .05) + .33 + SY, FZ - .055], tiltX(-.15), [.125, .07, .045], 'seat', [5]) }
   // rear bench back + two headrests
-  const RZ = HATCH ? -.98 : -1.02; // hatch: shorter cabin, bench just ahead of the boot; narrower body
-  obox([0, top(RZ) + .07, RZ], tiltX(-.25), [HATCH ? .6 : .66, .1, .06], 'seat'); for (const sx of HATCH ? [-.38, .38] : [-.4, .4]) obox([sx, top(RZ - .04) + .225, RZ - .04], tiltX(-.2), [.12, .06, .045], 'seat');
+  const RZ = HATCH ? -.98 : UTE ? -.5 : -1.02; // hatch: shorter cabin, bench just ahead of the boot; narrower body. ute: bench back against the cab wall
+  obox([0, top(RZ) + .07 + SY, RZ], tiltX(UTE ? -.12 : -.25), [HATCH ? .6 : .66, .1, .06], 'seat'); for (const sx of HATCH ? [-.38, .38] : [-.4, .4]) obox([sx, top(RZ - .04) + .225 + SY, RZ - .04], tiltX(UTE ? -.08 : -.2), [.12, .06, .045], 'seat');
   if (HATCH) obox([0, top(-1.5) + .05, -1.5], tiltX(0), [.6, .012, .3], 'cab', [5]); // parcel shelf over the boot
 }
 
