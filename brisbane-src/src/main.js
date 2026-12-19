@@ -365,8 +365,11 @@ function updCam(dt) { const t = P.mode === 'car' ? P.car : P; const sp = Math.ab
   if (P.mode === 'car') camYaw += (((t.h - camYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * (3 + sp * .05)); else camYaw += (((P.h - camYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 2.5);
   const dist = [P.mode === 'car' ? 7.2 + sp * .055 : 5, 22, 3][camMode], hgt = [P.mode === 'car' ? 2.9 + sp * .015 : 2.6, 18, 1.6][camMode]; const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
   const want = camMode === 2 && P.mode === 'car' ? new THREE.Vector3(t.x + fx * .3, y + 1.6, t.z + fz * .3) : new THREE.Vector3(t.x - fx * dist, y + hgt, t.z - fz * dist);
-  camPos.lerp(want, Math.min(1, dt * (camMode === 2 ? 30 : 6))); const gy = ground(camPos.x, camPos.z) + 1.5; if (camPos.y < gy) camPos.y = gy;
-  camLook.set(t.x + fx * (camMode === 2 ? 20 : 4), y + (camMode === 2 ? 1.4 : 1.6), t.z + fz * (camMode === 2 ? 20 : 4)); camera.position.copy(camPos); if (shake > 0) { camera.position.x += (Math.random() - .5) * shake; camera.position.y += (Math.random() - .5) * shake; shake = Math.max(0, shake - dt * 3) } camera.lookAt(camLook);
+  // v137 相机防穿墙：从车/人往相机拉一条线，碰到比相机高的楼墙就把相机收到墙前 2.6 m（店面遮阳棚伸出 1.7 m，斜墙再留余量；离车最近 1.2 m），收进来时抬高、看点拉近，免得车/人掉出画面；在桥上不管
+  const clipOn = !(camMode === 2 && P.mode === 'car') && (t.y || 0) <= 2.5; const camIn = (q, lift) => { const ox = q.x - t.x, oz = q.z - t.z, L = Math.hypot(ox, oz); if (L < 1.3) return; const M = 2.6, k = (L + M) / L; const c = W.camClip(t.x, t.z, t.x + ox * k, t.z + oz * k, q.y - y - .3); if (c >= 1) return; const keep = Math.max(1.2, c * (L + M) - M) / L; if (keep >= 1) return; q.x = t.x + ox * keep; q.z = t.z + oz * keep; if (lift) q.y += (1 - keep) * 2 };
+  if (clipOn) camIn(want, true);
+  camPos.lerp(want, Math.min(1, dt * (camMode === 2 ? 30 : 6))); if (clipOn) camIn(camPos, false); const gy = ground(camPos.x, camPos.z) + 1.5; if (camPos.y < gy) camPos.y = gy;
+  const la = camMode === 2 ? 20 : clipOn ? 4 * clamp(Math.hypot(camPos.x - t.x, camPos.z - t.z) / dist, .15, 1) : 4; camLook.set(t.x + fx * la, y + (camMode === 2 ? 1.4 : 1.6), t.z + fz * la); camera.position.copy(camPos); if (shake > 0) { camera.position.x += (Math.random() - .5) * shake; camera.position.y += (Math.random() - .5) * shake; shake = Math.max(0, shake - dt * 3) } camera.lookAt(camLook);
   camera.fov += ((P.mode === 'car' ? 62 + sp * .35 : 60) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix() }
 
 // 传送/重生：把自己的车放到车道上、清零速度、停好抢来的车，并让镜头直接跳到车后（不再从城市另一头飞过来穿楼）

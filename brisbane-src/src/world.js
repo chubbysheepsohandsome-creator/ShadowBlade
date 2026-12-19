@@ -95,7 +95,12 @@ export function findPath(s, t, any = false) { if (!s || !t) return []; if (any &
 // ---------- 碰撞：墙段 + 物件 AABB ----------
 export const solids = []; const HG = 20; const hash = new Map(); const WH = new Map();
 export function addSolid(x, z, w, d, h = 10, tag) { const s = { x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h, tag }; solids.push(s); for (let gx = Math.floor(s.x0 / HG); gx <= Math.floor(s.x1 / HG); gx++)for (let gz = Math.floor(s.z0 / HG); gz <= Math.floor(s.z1 / HG); gz++) { const k = gx * 4096 + gz; if (!hash.has(k)) hash.set(k, []); hash.get(k).push(s) } return s }
-function addWall(x1, z1, x2, z2) { const w = [x1, z1, x2, z2]; for (let gx = Math.floor(Math.min(x1, x2) / HG); gx <= Math.floor(Math.max(x1, x2) / HG); gx++)for (let gz = Math.floor(Math.min(z1, z2) / HG); gz <= Math.floor(Math.max(z1, z2) / HG); gz++) { const k = gx * 4096 + gz; let l = WH.get(k); if (!l) WH.set(k, l = []); l.push(w) } }
+function addWall(x1, z1, x2, z2, h = 99) { const w = [x1, z1, x2, z2, h]; for (let gx = Math.floor(Math.min(x1, x2) / HG); gx <= Math.floor(Math.max(x1, x2) / HG); gx++)for (let gz = Math.floor(Math.min(z1, z2) / HG); gz <= Math.floor(Math.max(z1, z2) / HG); gz++) { const k = gx * 4096 + gz; let l = WH.get(k); if (!l) WH.set(k, l = []); l.push(w) } }
+// v137 相机防穿墙：线段 (x0,z0)→(x1,z1) 第一次碰到楼墙（墙高 > hy）的参数 t（0..1，没碰到 = 1）
+let CCS = 0; export function camClip(x0, z0, x1, z1, hy = 0) { let tm = 1; const dx = x1 - x0, dz = z1 - z0; const st = ++CCS;
+  for (let gx = Math.floor(Math.min(x0, x1) / HG); gx <= Math.floor(Math.max(x0, x1) / HG); gx++)for (let gz = Math.floor(Math.min(z0, z1) / HG); gz <= Math.floor(Math.max(z0, z1) / HG); gz++) { const wl = WH.get(gx * 4096 + gz); if (!wl) continue;
+    for (const w of wl) { if (w[4] <= hy || w[5] === st) continue; w[5] = st; const ex = w[2] - w[0], ez = w[3] - w[1]; const den = dx * ez - dz * ex; if (Math.abs(den) < 1e-9) continue; const qx = w[0] - x0, qz = w[1] - z0; const t = (qx * ez - qz * ex) / den, u = (qx * dz - qz * dx) / den; if (t >= 0 && t < tm && u >= 0 && u <= 1) tm = t } }
+  return tm }
 export function solidsNear(x, z) { return hash.get(Math.floor(x / HG) * 4096 + Math.floor(z / HG)) || [] }
 export function collideCircle(p, r) { let hit = null;
   if (p.x < BX0 + 20) { p.x = BX0 + 20; hit = { nx: 1, nz: 0 } } if (p.x > BX1 - 20) { p.x = BX1 - 20; hit = { nx: -1, nz: 0 } } if (p.z < BZ0 + 20) { p.z = BZ0 + 20; hit = { nx: 0, nz: 1 } } if (p.z > BZ1 - 20) { p.z = BZ1 - 20; hit = { nx: 0, nz: -1 } }
@@ -286,7 +291,7 @@ export function buildCity(scene) {
   const ROOF_TIN = [0x8e3b33, 0x5f6b66, 0xd9d9d4, 0x48606b, 0x6d7f5a, 0x9aa0a4, 0x3d4448, 0xb05a3c];
   let bi = 0; eachPoly(BL, 3, (p, [h10, st]) => { bi++; let h = h10 / 10; const n = p.length; let A2 = 0, cx = 0, cz = 0; for (let k = 0; k < n; k++) { const [x1, z1] = p[k], [x2, z2] = p[(k + 1) % n]; A2 += x1 * z2 - x2 * z1; cx += x1; cz += z1 } cx /= n; cz /= n; const area = Math.abs(A2) / 2; const sgn = A2 > 0 ? 1 : -1;
     if (coversRoad(BL0.get(bi) || p)) { SKIPPED++; unRast(p); return }
-    if (isHallFootprint(cx, cz, h)) { for (let k = 0; k < n; k++) { const [x1, z1] = p[k], [x2, z2] = p[(k + 1) % n]; addWall(x1, z1, x2, z2) } return }
+    if (isHallFootprint(cx, cz, h)) { for (let k = 0; k < n; k++) { const [x1, z1] = p[k], [x2, z2] = p[(k + 1) % n]; addWall(x1, z1, x2, z2, h) } return }
     const ch = chunk(cx, cz); const gbw = ch.walls[st]; const tint = st === 3 ? C3(pick(HOUSE_WALL)) : st === 0 ? C3(pick([0xffffff, 0xcfe3f0, 0xe8d6b8, 0xbfe0da, 0xd6d9e0, 0xa9c4dc]), rr(-.04, .03)) : st === 2 ? C3(pick([0xffffff, 0xf0d8c8, 0xe0c8b0, 0xd8d0c8])) : st === 5 ? C3(pick([0xffffff, 0xf2ece0, 0xe6e9ee, 0xf3e6d6])) : st === 1 ? C3([0xffffff, 0xf3ebdf, 0xe9ecee, 0xf4e4d2, 0xe2e6dc][Math.abs(Math.floor(cx * 7.13 + cz * 3.71)) % 5], rr(-.06, .03)) : C3(0xffffff, rr(-.08, .04)); const uo = rnd() * 8;
     // 坡屋顶（房子：近似矩形时用四坡顶）
     const q0 = BL0.get(bi) || p; let qa = 0; for (let k = 0; k < n; k++) { const [x1, z1] = q0[k], [x2, z2] = q0[(k + 1) % n]; qa += x1 * z2 - x2 * z1 } qa = Math.abs(qa) / 2; // v118：坡顶/店面这两个会多抽随机数的判断按原始轮廓 q0 做，推角的楼 rnd 次数不变
@@ -294,7 +299,7 @@ export function buildCity(scene) {
     const wallH = hip ? Math.max(3, h * .68) : h; const shopOK = (st === 0 || st === 2 || st === 5 || st === 1) && Math.hypot(cx - 300, cz + 250) < 1700;
     const shopQ = (k) => { const [x1, z1] = q0[k], [x2, z2] = q0[(k + 1) % n]; const L = Math.hypot(x2 - x1, z2 - z1); if (!(shopOK && L > 5 && wallH > 7)) return false; const nx = sgn * (z2 - z1) / L, nz = -sgn * (x2 - x1) / L, mx = (x1 + x2) / 2, mz = (z1 + z2) / 2; const k1 = rIdx(mx + nx * 6, mz + nz * 6), k2 = rIdx(mx + nx * 10, mz + nz * 10); return (k1 >= 0 && RAST[k1] & 4) || (k2 >= 0 && RAST[k2] & 4) };
     let s = 0; for (let k = 0; k < n; k++) { const [x1, z1] = p[k], [x2, z2] = p[(k + 1) % n]; const dx = x2 - x1, dz = z2 - z1, L = Math.hypot(dx, dz); if (L < .05) { if (q0 !== p && shopQ(k)) rnd(); continue } const nx = sgn * dz / L, nz = -sgn * dx / L; const tw = W_TILE[st]; const vt = st === 3 ? wallH : st === 4 ? 3.2 : tw; const u0 = uo + s / tw, u1 = uo + (s + L) / tw;
-      gbw.quad([x1, 0, z1], [x2, 0, z2], [x2, wallH, z2], [x1, wallH, z1], [nx, 0, nz], [u0, 0], [u1, 0], [u1, wallH / vt], [u0, wallH / vt], tint); addWall(x1, z1, x2, z2);
+      gbw.quad([x1, 0, z1], [x2, 0, z2], [x2, wallH, z2], [x1, wallH, z1], [nx, 0, nz], [u0, 0], [u1, 0], [u1, wallH / vt], [u0, wallH / vt], tint); addWall(x1, z1, x2, z2, hip ? h : wallH);
       if (shopQ(k)) shopFront(ch.shop, x1, z1, x2, z2, nx, nz, L)
       s += L }
     if (hip) hipRoof(ch.tin, hip, wallH, C3(pick(ROOF_TIN), rr(-.05, .05)));
