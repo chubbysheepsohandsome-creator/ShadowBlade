@@ -356,7 +356,7 @@ export function buildCity(scene) {
   for (const e of edges) { if (e.c < 3 || e.c > 7 || e.y > .3) continue; const A = nodes[e.a], B = nodes[e.b]; const nx = -(B.z - A.z) / e.L, nz = (B.x - A.x) / e.L; for (let s = 6; s < e.L - 6; s += rr(10, 16)) for (const sd of [-1, 1]) { if (rnd() > .5) continue; const o = sd * (e.w / 2 + (e.c <= 4 ? 2.2 : 1.6)); const x = A.x + (B.x - A.x) * s / e.L + nx * o, z = A.z + (B.z - A.z) * s / e.L + nz * o; if (okTree(x, z)) trees.push([x, z, rr(.6, 1), e.c >= 5 && rnd() < .3 ? 1 : 0]) } }
   { const sb = LL(-27.4772, 153.0218); for (let i = 0; i < 120; i++) { const x = sb.x + rr(-160, 160), z = sb.z + rr(-260, 260); if (okTree(x, z)) trees.push([x, z, rr(.9, 1.2), 3]) } }
   if (trees.length > 14000) trees.length = 14000;
-  const tg = new THREE.CylinderGeometry(.18, .3, 1, 5); tg.translate(0, .5, 0); const cg = crownGeo(2), cgL = crownGeo(1); TREE_LOD.length = 0; const pg = palmGeo(); const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b5442 }), crownMat = foliageMat(BT.leaves);
+  const tg = new THREE.CylinderGeometry(.18, .3, 1, 5); tg.translate(0, .5, 0); const cg = crownGeo(2), cgL = crownGeo(1); TREE_LOD.length = 0; const pg = palmGeo(); const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b5442 }); trunkMat.onBeforeCompile = sh => treeCutSh(sh, false); trunkMat.customProgramCacheKey = () => 'trunkcut'; const crownMat = foliageMat(BT.leaves);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), V = new THREE.Vector3(), CC = new THREE.Color();
   const TCH = new Map(); for (const t of trees) { const k = Math.floor(t[0] / 400) * 4096 + Math.floor(t[1] / 400); let l = TCH.get(k); if (!l) TCH.set(k, l = []); l.push(t) }
   for (const list of TCH.values()) { const norm = list.filter(t => t[3] !== 3), palms = list.filter(t => t[3] === 3);
@@ -502,7 +502,15 @@ if(vColor.b>vColor.g*1.25){float fjg=smoothstep(.45,.25,fn3(vFo*6.+vFs*1.7+3.));
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 {float fl=texture2D(fLamp,(vFw.xz-fLampB.xy)*fLampB.zw).r*fNight*fLampOn;if(fl>.003){float fu=.42+.58*saturate(.35-normalize(vFn).y*.75);float fhh=smoothstep(13.,5.5,vFw.y);reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.74,.46)*(fl*fu*fhh*2.4);}
 reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.05,.06,.085)*fNight;}`)
-  }; m.customProgramCacheKey = () => 'foliage3'; return m }
+    treeCutSh(sh, true) }; m.customProgramCacheKey = () => 'foliage4'; return m }
+// 树冠/树干挡镜头：离相机 <4.2 m 或挡在相机→主角视线（半径 ~1.5 m）上的片元按屏幕抖动淡出（阴影不变）；TREE_CUT = 主角胸口位置，main.js 每帧写
+export const TREE_CUT = { value: new THREE.Vector3(0, -1e4, 0) };
+function treeCutSh(sh, hasFw) { sh.uniforms.tCut = TREE_CUT;
+  if (!hasFw) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFw;').replace('#include <project_vertex>', '#include <project_vertex>\n{vec4 fw=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nfw=instanceMatrix*fw;\n#endif\nvFw=(modelMatrix*fw).xyz;}');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 tCut;' + (hasFw ? '' : 'varying vec3 vFw;')).replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+{vec3 tq=vFw-cameraPosition;float tdc=length(tq);if(tdc<16.){vec3 tl=tCut-cameraPosition;float tt=clamp(dot(tq,tl)/max(dot(tl,tl),1e-3),0.,1.);
+float ta=min(smoothstep(1.8,4.2,tdc),tt>.93?1.:mix(.04,1.,smoothstep(.7,1.6,length(tq-tl*tt))));
+if(ta<1.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>ta)discard;}}`) }
 function mergeVerts(g) { return mergeVertices(g, 1e-3) }
 // glass=true（玻璃写字楼）：按世界坐标的大尺度天空反射/斜向反光带（跨楼连续，不随 12m 贴图重复），远处把逐格细节淡化为整面平均色，消除远景马赛克/摩尔纹
 const GLASS_FS = `
