@@ -159,6 +159,24 @@ float flick=.82+.18*sin(vQ.y*9.+vQ.x*3.);gl_FragColor=vec4(uCol*(w*l*.85*flick+c
   for (const g of CH.values()) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); geo.setAttribute('aQ', new THREE.Float32BufferAttribute(g.q, 2)); geo.setIndex(g.i); geo.computeBoundingSphere(); geo.boundingSphere.radius += 60;
     const m = new THREE.Mesh(geo, mat); m.renderOrder = 2; scene.add(m) }
   mat.visible = false; WET_STREAK.mat = mat; return mat }
+// v141 路灯夜间光晕：每个灯头一张朝向镜头的加色光斑（暖白核心 + 柔和外晕，下雨时外晕变大变亮 = 雨雾散射），
+// 远处保持至少 ~4 px 的亮点、随雾淡出；全城一个合并网格（每灯 2 个三角），白天 material.visible=false → 0 draw call。
+export const LAMP_GLOW = { mat: null };
+export function lampGlow(scene, LAMPS) {
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true,
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uK: { value: 0 }, uWet: { value: 0 }, uCol: { value: new THREE.Color(1, .8, .52) } }]),
+    vertexShader: `attribute vec2 aQ;uniform float uK;uniform float uWet;uniform float fogNear;uniform float fogFar;varying vec2 vQ;varying float vA;
+void main(){vec4 mv=modelViewMatrix*vec4(position,1.);float D=max(-mv.z,.001);float R=mix(1.5,2.6,uWet);R=max(R,D*.0075);
+mv.xyz+=normalize(-mv.xyz)*.7;mv.xy+=aQ*R;vQ=aQ;
+vA=uK*smoothstep(3.,9.,D)*(1.-smoothstep(fogNear+(fogFar-fogNear)*.35,fogFar*.98,D));gl_Position=projectionMatrix*mv;if(vA<.003)gl_Position=vec4(0.,0.,2.,1.);}`,
+    fragmentShader: `uniform vec3 uCol;uniform float uWet;varying vec2 vQ;varying float vA;
+void main(){float r2=dot(vQ,vQ);if(r2>1.)discard;float core=exp(-r2*38.);float halo=exp(-r2*6.)*(.4+.3*uWet);float rim=(1.-r2)*(1.-r2)*.06*uWet;
+gl_FragColor=vec4((uCol*(halo+rim)+vec3(1.,.95,.85)*core*.9)*vA,1.);}` });
+  const p = [], q = [], ix = [];
+  for (const [x, y, z] of LAMPS) { const n = p.length / 3; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(x, y + 7.42, z); q.push(u, v) } ix.push(n, n + 1, n + 2, n, n + 2, n + 3) }
+  if (!p.length) return null;
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.setAttribute('aQ', new THREE.Float32BufferAttribute(q, 2)); geo.setIndex(ix); geo.computeBoundingSphere(); geo.boundingSphere.radius += 10;
+  mat.uniforms.uWet = ndWet; const m = new THREE.Mesh(geo, mat); m.name = 'lamp-glow'; m.renderOrder = 3; m.frustumCulled = false; scene.add(m); mat.visible = false; LAMP_GLOW.mat = mat; return m }
 // 车灯湿地倒影：给 LAMP.night / LAMP.brake 加一段顶点着色器，aWet.x=1 的四边形在世界空间里朝镜头铺成光带。
 export function wetCarLampMat(m) { m.onBeforeCompile = sh => { sh.uniforms.ndWet = ndWet;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aWet;uniform float ndWet;varying float vWK;').replace('#include <project_vertex>', `#include <project_vertex>

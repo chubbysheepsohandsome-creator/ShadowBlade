@@ -4,7 +4,7 @@ import { KIT, instanceBuildings } from './assets.js';
 import { makeTextures } from './textures.js';
 import { makeBneTex, signAtlas, poolTex } from './bnetex.js';
 import { BNE } from './bnedata.js';
-import { ndWheel, ndStoryBridge, storyBridgeMat, archBridgeMat, ndCityHall, hallFloodPts, isHallFootprint, ndStreetFurniture, wetRoad, riverShade, wetLampStreaks, storyReflect, archReflect, STORY_REFL } from './extras.js';
+import { ndWheel, ndStoryBridge, storyBridgeMat, archBridgeMat, ndCityHall, hallFloodPts, isHallFootprint, ndStreetFurniture, wetRoad, riverShade, wetLampStreaks, storyReflect, archReflect, STORY_REFL, lampGlow, LAMP_GLOW } from './extras.js';
 export let TX = null;
 
 // ---------- 随机 ----------
@@ -171,7 +171,7 @@ export function farChunks(camera, fogFar = 1e9) { let n = 0, sv = 0, nb = 0, xs 
   if (_cand.length) { _cand.sort((a, b) => a.extra / a.gain - b.extra / b.gain); for (const e of _cand) if (xs + e.extra <= FARCH.xb) { xs += e.extra; e.useB = true } }
   for (const g of FARCH.groups) for (const e of g.ents) { const B = e.useB; if (e.bm) e.bm.visible = B; if (B) { n++; nb++; sv += e.vis - 1 }
     for (const sb of e.subs) { const use = !B && sb.use; if (sb.fm) sb.fm.visible = use; for (const k of sb.kids) k.m.visible = !B && !use; if (use) { n++; sv += sb.v - 1 } } }
-  FARCH.merged = n; FARCH.saved = sv; FARCH.big4 = nb; FARCH.extra = xs } export function setNight(v) { const e = Math.max(0, (v - .25) / .75); for (const [m, k] of NIGHT_MATS) m.emissiveIntensity = e * k; if (NIGHT_POOL.mat) NIGHT_POOL.mat.opacity = Math.max(0, v - .15) * .85; for (const m of STORY_REFL.mats) { m.uniforms.uK.value = e * e * Math.sqrt(e); m.visible = e > .01 } }
+  FARCH.merged = n; FARCH.saved = sv; FARCH.big4 = nb; FARCH.extra = xs } export function setNight(v) { const e = Math.max(0, (v - .25) / .75); for (const [m, k] of NIGHT_MATS) m.emissiveIntensity = e * k; if (NIGHT_POOL.mat) NIGHT_POOL.mat.opacity = Math.max(0, v - .15) * .85; if (LAMP_GLOW.mat) { LAMP_GLOW.mat.uniforms.uK.value = e * Math.sqrt(e); LAMP_GLOW.mat.visible = e > .01 } for (const m of STORY_REFL.mats) { m.uniforms.uK.value = e * e * Math.sqrt(e); m.visible = e > .01 } }
 export function windowMat() { return new THREE.MeshLambertMaterial({ vertexColors: true }) }
 export function detailMat() { return new THREE.MeshLambertMaterial({ vertexColors: true }) }
 export function planarMat(tex, scale, kind, std) { const m = std ? new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: .9, metalness: 0, envMapIntensity: .6 }) : new THREE.MeshLambertMaterial({ vertexColors: true, map: tex });
@@ -380,7 +380,7 @@ export function buildCity(scene) {
   { const ptx = poolTex(); const pm = new THREE.MeshBasicMaterial({ map: ptx, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); NIGHT_POOL.mat = pm; const PC = new Map();
     for (const [x, y, z] of LAMPS) { const k = Math.floor(x / 400) * 4096 + Math.floor(z / 400); let g = PC.get(k); if (!g) PC.set(k, g = new GB(false)); const r = 9; g.quad([x - r, y + .1, z - r], [x + r, y + .1, z - r], [x + r, y + .1, z + r], [x - r, y + .1, z + r], up, [0, 0], [1, 0], [1, 1], [0, 1]) }
     for (const g of PC.values()) { const m = new THREE.Mesh(g.build(), pm); m.renderOrder = 2; scene.add(m) } }
-  wetLampStreaks(scene, LAMPS); buildLampLit(LAMPS, hallFloodPts());
+  wetLampStreaks(scene, LAMPS); lampGlow(scene, LAMPS); buildLampLit(LAMPS, hallFloodPts());
   // ===== 红绿灯 =====
   const tlG = ngb(); const tl = [];
   for (const n of lights) { const sp = cornerSpot(n, n.ax + Math.PI / 4); if (!sp) continue; const [x, z] = sp; n.tlc = sp; tlG.box(x, 2.3, z, .16, 4.6, .16, C3(0x3a3d40)); for (const a2 of [n.ax, n.ax + Math.PI / 2]) tlG.box(x + Math.sin(a2) * .22, 4.6, z + Math.cos(a2) * .22, .42, 1.15, .3, C3(0x22262a), a2); addSolid(x, z, .4, .4, 5); n.tlx = x; n.tlz = z; tl.push(n) }
