@@ -37,7 +37,7 @@ async def run(b,name,w,h):
     # 同一句重复只刷新
     await pg.evaluate("toast('灵符不足');toast('灵符不足')");r=await pg.evaluate("document.querySelectorAll('#toast>div').length")
     need(r<=2,'repeat %s'%r)
-    await pg.wait_for_timeout(3000)
+    await pg.wait_for_timeout(3300)  # v54: #bnt 等提示条淡出完（+0.28s）再显形
     need(await pg.evaluate("!$('toast').classList.contains('on')&&!$('hud').classList.contains('toasting')&&getComputedStyle($('bnt')).opacity>.9"),'toast gone, bnt back')
     # 4 长句：换行、不出屏
     await pg.evaluate("toast('血月再战 · 讨平「剑圣·白鬓」· 用时 3:42（新纪录）· 首次讨平今日残魂 +1050 魂玉 · 明日可再领 · 这是一条特别长的提示，用来测试小屏幕上的换行')");await pg.wait_for_timeout(300)

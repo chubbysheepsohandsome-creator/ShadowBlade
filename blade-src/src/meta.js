@@ -24,7 +24,13 @@ function toastPlace(t){const H=innerHeight,W=innerWidth,hb=$('hub'),hub=toastVis
  if(ov){t.classList.remove('sm');let a=toastOvPlace(t,ov,H,W);if(a>0){t.classList.add('sm');const a2=toastOvPlace(t,ov,H,W);if(a2<a)a=a2;else{t.classList.remove('sm');a=toastOvPlace(t,ov,H,W)}}return a}
  if(toastVis(hud)){let y=0;for(const id of ['wave','obj','boss','pl','rt']){const e=$(id);if(toastVis(e)){const b=e.getBoundingClientRect();if(b.right>l&&b.left<r)y=Math.max(y,b.bottom)}}
   if(y){hud.classList.add('toasting');t.style.top=Math.min(y+6,H*.45)+'px'}}return 0}
-function toastHide(){const t=$('toast');clearInterval(t._w);clearTimeout(t._t);t.classList.remove('on');const hud=$('hud');if(hud)hud.classList.remove('toasting')}
+// v54：战斗/大世界里提示条按「目标栏底边 + 6」定位，但它常在目标栏还没填字时就出现（进入大世界瞬间解锁成就、换区刷新目标……），
+// 之后目标栏长出一两行，提示条就压在「◇ 目标 / ▶ 步数」上整整 2.6 秒。每 200ms 量一次 HUD 中栏底边，变了就重新定位。
+function toastHudY(){const hud=$('hud');if(!toastVis(hud))return -1;const t=$('toast'),W=innerWidth,w=t.offsetWidth,l=(W-w)/2,r=(W+w)/2;let y=0;
+ for(const id of ['wave','obj','boss','pl','rt']){const e=$(id);if(toastVis(e)){const b=e.getBoundingClientRect();if(b.right>l&&b.left<r)y=Math.max(y,b.bottom)}}return y?Math.round(Math.min(y+6,innerHeight*.45)):0}
+function toastHudFit(t){const y=toastHudY();if(y<0)return;const cur=t.style.top?Math.round(parseFloat(t.style.top)):0;if(Math.abs(y-cur)>1)toastPlace(t)}
+// v54：提示条淡出要 0.25 秒；以前一淡出就让目标栏下的军令行（#bnt）立刻显形，半透明的提示条叠在它上面闪一下。等淡出结束再放出来。
+function toastHide(){const t=$('toast');clearInterval(t._w);clearTimeout(t._t);clearTimeout(t._hd);t.classList.remove('on');const hud=$('hud');if(hud&&hud.classList.contains('toasting'))t._hd=setTimeout(()=>{if(!t.classList.contains('on'))hud.classList.remove('toasting')},280)}
 // 提示条出现后才打开的覆盖层（六境图、参悟秘卷、暂停……）：立刻（同一帧）挪位，不等 200ms 轮询；
 // 若这张覆盖层上实在没有空处，这条旧提示提前淡出，不挡住刚打开的内容。
 function toastRe(){const t=$('toast');if(!t||!t.classList.contains('on'))return;const c2=toastCx(),ch=c2!==t._cx,now=performance.now();if(!ch&&now-(t._rp||0)<250)return;t._rp=now;t._cx=c2;
@@ -39,7 +45,7 @@ function toast(html){const t=$('toast'),now=performance.now();toastObs();
  const cx=toastCx();
  const prev=t.classList.contains('on')&&now-(t._at||0)<1400&&t._h&&t._h!==html&&t._cx===cx?t._h:null;t._cx=cx;t._ocx=cx;
  t.innerHTML=`<div>${html}</div>`+(prev?`<div class="tp">${prev}</div>`:'');t._h=html;t._at=now;
- t.classList.add('on');toastPlace(t);clearInterval(t._w);t._w=setInterval(()=>{if(toastCx()!==t._cx)toastRe()},200);clearTimeout(t._t);t._t=setTimeout(toastHide,2600)}
+ t.classList.add('on');toastPlace(t);clearInterval(t._w);t._w=setInterval(()=>{if(toastCx()!==t._cx)toastRe();else if(t._cx==='game')toastHudFit(t)},200);clearTimeout(t._t);t._t=setTimeout(toastHide,2600)}
 // 同一次检查解锁多个成就（如老存档首次进入 v52 的六境成就）时合成一条提示，不连弹几条互相顶掉。
 function checkAch(){const got=[];for(const a of ACH){if(SV.ach[a.id])continue;let ok=false;try{ok=a.f(SV.stats,SV)}catch(e){}if(ok){SV.ach[a.id]=1;SV.soul+=a.r;got.push(a)}}
  if(got.length){const r=got.reduce((t,a)=>t+a.r,0);toast(got.length===1?`🏆 成就达成：<b>${got[0].n}</b> · +${r} 魂玉`:`🏆 成就达成 ×${got.length}：<b>${got.slice(0,2).map(a=>a.n).join('、')}</b>${got.length>2?' 等':''} · +${r} 魂玉`);AU.awaken()}saveSV();return got.length}
