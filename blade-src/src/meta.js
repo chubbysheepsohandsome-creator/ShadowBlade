@@ -28,7 +28,11 @@ function toastHide(){const t=$('toast');clearInterval(t._w);clearTimeout(t._t);t
 // 提示条出现后才打开的覆盖层（六境图、参悟秘卷、暂停……）：立刻（同一帧）挪位，不等 200ms 轮询；
 // 若这张覆盖层上实在没有空处，这条旧提示提前淡出，不挡住刚打开的内容。
 function toastRe(){const t=$('toast');if(!t||!t.classList.contains('on'))return;const c2=toastCx(),ch=c2!==t._cx,now=performance.now();if(!ch&&now-(t._rp||0)<250)return;t._rp=now;t._cx=c2;
- const left=toastPlace(t);if(ch&&left>0&&c2!=='game'&&c2!=='hub'&&t._ocx!==c2){clearTimeout(t._t);t._t=setTimeout(toastHide,650)}}
+ let left=toastPlace(t);if(ch&&left>0&&c2!=='game'&&c2!=='hub'&&t._ocx!==c2){
+  // v53：两行（新 + 上一条）找不到空处时，先收起旧的那一行再找一次（单行常能放进标题栏下的空隙）；
+  // 仍然没有空处就立刻淡出，不再在刚打开的面板中间停留 0.65 秒挡住卡片。
+  const tp=t.querySelector('.tp');if(tp){tp.remove();left=toastPlace(t)}
+  if(left>0){clearTimeout(t._t);toastHide()}}}
 function toastObs(){if(toastObs.on||typeof MutationObserver!=='function')return;toastObs.on=1;let q=0;const mo=new MutationObserver(()=>{if(q)return;q=1;Promise.resolve().then(()=>{q=0;toastRe()})});
  for(const id of ['hub',...TOASTOV]){const e=$(id);if(e)mo.observe(e,{attributes:true,attributeFilter:['class'],childList:true,subtree:true})}}
 function toast(html){const t=$('toast'),now=performance.now();toastObs();
