@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { KIT, kitCar, FCBASE } from './assets.js';
 import { wetCarLampMat } from './extras.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { MeshoptSimplifier } from 'meshoptimizer/meshopt_simplifier.module.js';
 import { box, cyl, merge, colorGeo, nodes, edges, CELL, HALF, ROADW, rnd, rr, pick, clamp, collideCircle, ground, onBridge, inRiver, inBuilding, N, edgeOf, roadAt, surfaceY, edgesNear } from './world.js';
 
 // ---------- 车型 ----------
@@ -162,10 +163,45 @@ function fcReg(g, node, wheels, wl) { const inW = new Set(); for (const w of whe
     const mk = Array.isArray(base) ? base.map(m => m.uuid).join(',') : base.uuid; parts.push({ o, mat: o.material, base, paint, key: o.geometry.uuid + '|' + (paint ? 'p' : '') + mk, mask: o.layers.mask, hid: false }) };
   node.traverse(o => { if (o.isMesh && !inW.has(o)) add(o) }); add(wl); g.userData.fc = { parts, r: Math.max(g.userData.T.len, g.userData.T.w) * .6 + .5 }; FARCAR.set.add(g) }
 const FCF = new THREE.Frustum(), FCM = new THREE.Matrix4(), FCS = new THREE.Sphere(), FCC = new THREE.Color();
+// v143 far-car LOD: the far batches drew the full HQ geometry (~88k of ~345k tris per frame at the spawn, ~5k per car although a
+// far car (> WL_FAR 62 m) is < ~50 px long on a phone). Each batch now draws a meshopt-simplified copy of its geometry (same
+// vertex buffers, new index buffer per material group; seams kept by the simplifier; error .006 of the part's extent, i.e. a
+// few mm–cm at > 62 m = sub-pixel). Built once per geometry on first use (simplifier wasm is bundled, no network);
+// until it is ready, or if a part does not shrink >= 15 %, the full geometry is used. At most FCLOD.per new LODs are built per
+// frame (5–30 ms each on a desktop CPU), so the first far cars do not all cost one long frame. FCLOD.on=false -> full geometry.
+export const FCLOD = { on: true, ready: false, left: 0, per: 1, ratio: .3, err: .006, map: new Map(), tris: [0, 0] };
+try { MeshoptSimplifier.ready.then(() => { FCLOD.ready = true }).catch(() => { }) } catch (e) { }
+export const fcLodOf = g => { FCLOD.left = 1e9; const r = fcLod(g); FCLOD.left = 0; return r };
+function fcLod(g) { if (!FCLOD.on || !FCLOD.ready) return g; let r = FCLOD.map.get(g.uuid); if (r !== undefined) return r || g; if (FCLOD.left <= 0) return g; FCLOD.left--; r = null;
+  try { const pa = g.attributes.position, ca = g.attributes.color, ix = g.index; if (pa && !g.morphAttributes.position && !g.attributes.uv) {
+    // the HQ parts are faceted (own vertices per face), so weld by position (+ colour) first, or every edge is a locked seam
+    const n = pa.count, P = new Float32Array(n * 3), rep = new Uint32Array(n), nx = new Uint32Array(n), map = new Uint32Array(n), key = new Map(); let m = 0;
+    for (let i = 0; i < n; i++) { const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i), k = x + ',' + y + ',' + z + (ca ? ',' + ca.getX(i).toFixed(3) + ',' + ca.getY(i).toFixed(3) + ',' + ca.getZ(i).toFixed(3) : '');
+      let w = key.get(k); if (w === undefined) { w = m++; key.set(k, w); P[w * 3] = x; P[w * 3 + 1] = y; P[w * 3 + 2] = z; rep[w] = i; nx[i] = n } else { nx[i] = rep[w]; rep[w] = i } map[i] = w }
+    const len = ix ? ix.count : n, all = new Uint32Array(len); for (let i = 0; i < len; i++) all[i] = map[ix ? ix.getX(i) : i];
+    const dr = g.drawRange, s0 = dr.start, e0 = Math.min(len, dr.count === Infinity ? len : s0 + dr.count);
+    const grp = g.groups.length ? g.groups : [{ start: s0, count: e0 - s0, materialIndex: 0 }], out = [], ng = []; let tot = 0, was = 0;
+    for (const q of grp) { const sub = all.slice(q.start, Math.min(len, q.start + q.count)); was += sub.length;
+      let [d] = sub.length >= 60 ? MeshoptSimplifier.simplify(sub, P.subarray(0, m * 3), 3, Math.max(12, Math.floor(sub.length * FCLOD.ratio / 3) * 3), FCLOD.err) : [sub];
+      if (!d.length) d = sub; ng.push({ start: tot, count: d.length, materialIndex: q.materialIndex }); out.push(d); tot += d.length }
+    if (tot <= was * .85) { // non-indexed output; each corner takes the normal (and colour) of the original vertex at that spot whose
+      // normal is closest to the new face's, so smooth panels stay smooth and creases stay hard
+      const na = g.attributes.normal, pos = new Float32Array(tot * 3), nor = new Float32Array(tot * 3), col = ca ? new Float32Array(tot * 3) : null; let o = 0;
+      const A = new THREE.Vector3(), Bv = new THREE.Vector3(), C = new THREE.Vector3(), F = new THREE.Vector3();
+      for (const d of out) for (let j = 0; j + 2 < d.length; j += 3) { A.fromArray(P, d[j] * 3); Bv.fromArray(P, d[j + 1] * 3); C.fromArray(P, d[j + 2] * 3); F.subVectors(C, Bv).cross(A.sub(Bv)).normalize();
+        for (let t = 0; t < 3; t++, o++) { const w = d[j + t]; let v = rep[w], best = v, bd = -9; if (na) for (let q = v; q < n; q = nx[q]) { const dd = na.getX(q) * F.x + na.getY(q) * F.y + na.getZ(q) * F.z; if (dd > bd) { bd = dd; best = q } }
+          pos[o * 3] = P[w * 3]; pos[o * 3 + 1] = P[w * 3 + 1]; pos[o * 3 + 2] = P[w * 3 + 2];
+          if (na && bd > .2) { nor[o * 3] = na.getX(best); nor[o * 3 + 1] = na.getY(best); nor[o * 3 + 2] = na.getZ(best) } else { nor[o * 3] = F.x; nor[o * 3 + 1] = F.y; nor[o * 3 + 2] = F.z }
+          if (col) { col[o * 3] = ca.getX(best); col[o * 3 + 1] = ca.getY(best); col[o * 3 + 2] = ca.getZ(best) } } }
+      r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.BufferAttribute(pos, 3)); r.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); if (col) r.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      if (g.groups.length) for (const q of ng) r.addGroup(q.start, q.count, q.materialIndex);
+      if (!g.boundingSphere) g.computeBoundingSphere(); r.boundingSphere = g.boundingSphere.clone(); if (g.boundingBox) r.boundingBox = g.boundingBox.clone();
+      FCLOD.tris[0] += was / 3; FCLOD.tris[1] += tot / 3 } } } catch (e) { r = null }
+  FCLOD.map.set(g.uuid, r); return r || g }
 function fcBatch(scene, p, need) { let b = FARCAR.B.get(p.key); if (b && b.cap >= need) return b; if (b) { scene.remove(b.im); b.im.dispose() }
   const cap = Math.max(16, Math.ceil(need * 1.5)); let mat = p.base; if (p.paint) { mat = p.base.clone(); mat.color.setRGB(1, 1, 1) }
-  const im = new THREE.InstancedMesh(p.o.geometry, mat, cap); im.name = 'farcar'; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = p.o.receiveShadow; im.renderOrder = p.o.renderOrder; im.count = 0; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  if (p.paint) im.setColorAt(0, FCC.setRGB(1, 1, 1)); scene.add(im); b = { im, cap, n: 0, col: p.paint }; FARCAR.B.set(p.key, b); return b }
+  const im = new THREE.InstancedMesh(fcLod(p.o.geometry), mat, cap); im.name = 'farcar'; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = p.o.receiveShadow; im.renderOrder = p.o.renderOrder; im.count = 0; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  if (p.paint) im.setColorAt(0, FCC.setRGB(1, 1, 1)); scene.add(im); b = { im, cap, n: 0, col: p.paint, src: p.o.geometry }; FARCAR.B.set(p.key, b); return b }
 const fcHide = (p, h) => { if (p.hid === h) return; p.hid = h; if (h) p.o.layers.disableAll(); else p.o.layers.mask = p.mask };
 // call once per frame right before the main render (after carLOD)
 export function farCarSync(scene, camera, inShadow) { const on = FARCAR.on; camera.updateMatrixWorld(); FCF.setFromProjectionMatrix(FCM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -178,7 +214,7 @@ export function farCarSync(scene, camera, inShadow) { const on = FARCAR.on; came
       if (w && shown) { if (!upd) { g.updateMatrixWorld(true); upd = true } use.push(p) } } if (shown && upd) n++ }
   const cnt = new Map(); for (const p of use) cnt.set(p.key, (cnt.get(p.key) || 0) + 1);
   for (const p of use) { const b = fcBatch(scene, p, cnt.get(p.key)), i = b.n++; b.im.setMatrixAt(i, p.o.matrixWorld); if (b.col) b.im.setColorAt(i, p.o.material.color) }
-  let k = 0; for (const b of FARCAR.B.values()) { b.im.count = b.n; b.im.visible = b.n > 0; if (b.n) { k++; b.im.instanceMatrix.clearUpdateRanges(); b.im.instanceMatrix.addUpdateRange(0, b.n * 16); b.im.instanceMatrix.needsUpdate = true; if (b.col) { const a = b.im.instanceColor; a.clearUpdateRanges(); a.addUpdateRange(0, b.n * 3); a.needsUpdate = true } } }
+  FCLOD.left = FCLOD.per; let k = 0; for (const b of FARCAR.B.values()) { if (b.n && b.im.geometry === b.src) b.im.geometry = fcLod(b.src); b.im.count = b.n; b.im.visible = b.n > 0; if (b.n) { k++; b.im.instanceMatrix.clearUpdateRanges(); b.im.instanceMatrix.addUpdateRange(0, b.n * 16); b.im.instanceMatrix.needsUpdate = true; if (b.col) { const a = b.im.instanceColor; a.clearUpdateRanges(); a.addUpdateRange(0, b.n * 3); a.needsUpdate = true } } }
   FARCAR.n = n; FARCAR.keys = k }
 export class Vehicle {
   constructor(scene, type, color, x, z, h = 0) { this.mesh = makeCar(type, color); scene.add(this.mesh); this.T = this.mesh.userData.T; this.type = type; this.color = color; this.x = x; this.z = z; this.y = 0; this.h = h; this.vx = 0; this.vz = 0; this.speed = 0; this.steer = 0; this.r = Math.max(this.T.w, this.T.len) * .5; this.dmg = 0; this.wheelRot = 0; this.skid = 0; this.place() }
