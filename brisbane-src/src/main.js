@@ -609,8 +609,9 @@ function startSteal() { const [type, base] = pick(STEAL); const c = P.mode === '
   const A = nodes[e.a], B = nodes[e.b]; const [x, z, h] = lanePos(A, B, .5, e.w / 2 - 1.1); const v = new Vehicle(scene, type, pick(PAINTS), x, z, h); v.parked = true; parked.push(v);
   const D = LL(-27.46420, 153.03580); const dn = nearestNode(D.x, D.z); mission = { id: 'steal', stage: 'find', car: v, base, dest: { x: dn.x, z: dn.z, n: '霍华德史密斯码头 仓库' } }; setGoal(x, z, '目标：' + v.T.n); big('🗝️ 车辆回收订单', `找到那辆${v.T.n}，开到码头仓库。车越完好赏金越高（$${base}）`) }
 function updSteal(dt) { const m = mission; if (!m || m.id !== 'steal') return; const c = P.mode === 'car' ? P.car : P;
-  if (m.stage === 'find' && P.mode === 'car' && P.car === m.car) { m.stage = 'deliver'; setGoal(m.dest.x, m.dest.z, m.dest.n); addHeat(.6); toast('上车了！开去码头仓库') }
-  if (m.stage === 'deliver' && P.car !== m.car && P.mode === 'car') { m.stage = 'find'; setGoal(m.car.x, m.car.z, '目标：' + m.car.T.n); toast('你换车了，要开回那辆' + m.car.T.n) }
+  if (m.stage === 'find' && P.mode === 'car' && P.car === m.car) { m.stage = 'deliver'; setGoal(m.dest.x, m.dest.z, m.dest.n); if (!m.got) { m.got = 1; addHeat(.6) } toast(m.got > 1 ? '回到车上了，继续开去码头仓库' : '上车了！开去码头仓库'); m.got = 2 }
+  // 交货必须人在目标车里：下车走去仓库不算（以前下车后 P.car 还指着目标车，走到仓库就能远程交货、车凭空消失）
+  if (m.stage === 'deliver' && (P.mode !== 'car' || P.car !== m.car)) { m.stage = 'find'; setGoal(m.car.x, m.car.z, '目标：' + m.car.T.n); toast(P.mode === 'car' ? '你换车了，要开回那辆' + m.car.T.n : '下车了 · 要开着那辆' + m.car.T.n + '去交货') }
   if (m.stage === 'deliver' && Math.hypot(m.dest.x - c.x, m.dest.z - c.z) < 14 && Math.abs(P.car.speed) < 3) { const pay = Math.round(m.base * (1 - (m.car.dmg || 0) * .7)); money(pay, '回收赏金'); big('交货完成', `车况 ${Math.round((1 - (m.car.dmg || 0)) * 100)}% · $${pay}`); SV.stats.stolen = (SV.stats.stolen || 0) + 1; P.mode = 'foot'; P.x = c.x + 3; P.z = c.z; person.visible = true; m.car.remove(scene); const pi = parked.indexOf(m.car); if (pi >= 0) parked.splice(pi, 1); P.car = myCar; mission = null; clearGoal(); save() } }
 
 
