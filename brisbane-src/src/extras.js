@@ -1,6 +1,7 @@
 // 布里斯班地标精模 + 街道家具 + 路面湿润/河面反光（来自交接包，改写为可读源码）
 import * as THREE from 'three';
 import { originalScenery } from './scenery.js';
+import { MeshoptSimplifier } from 'meshoptimizer/meshopt_simplifier.module.js';
 
 export const ndWet = { value: 0 };
 let ART = null;
@@ -77,7 +78,23 @@ float side=smoothstep(9.,13.5,abs(vSb.x));float fl=(pool+wash)*mix(.55,1.,side);
 vec3 tint=mix(vec3(1.,.97,.9),vec3(.72,.8,1.15),smoothstep(6.,34.,y));
 totalEmissiveRadiance*=fl*tint*(diffuseColor.rgb*.9+.03);}`) };
   m.customProgramCacheKey = () => 'storybridge'; BRIDGE_MAT = m; return m }
-export function ndCityHall(scene) { const h = art().model('brisbane-city-hall', art().cityHall); h.material = hallMat(); h.position.set(-157.6, 0, -92.4); h.rotation.y = 2.285; h.scale.set(1.22, 1, 1.52); h.receiveShadow = h.castShadow = true; scene.add(h); return h.material }
+export function ndCityHall(scene) { const h = art().model('brisbane-city-hall', art().cityHall); h.material = hallMat(); h.position.set(-157.6, 0, -92.4); h.rotation.y = 2.285; h.scale.set(1.22, 1, 1.52); h.receiveShadow = h.castShadow = true; scene.add(h); hallShadowProxy(h); return h.material }
+// v149 City Hall shadow proxy: the hall (12.8k tris, faceted) was drawn in full in the shadow depth pass too (~10 % of the spawn
+// frame's triangles). Once the bundled meshopt simplifier is ready, a position-only welded + simplified copy (error HALLSH.err of
+// the hall's extent, ~10 cm, below the 1024² shadow texel of ~14 cm) becomes the shadow caster and the hall itself stops casting.
+// The proxy is a child of the hall and is never drawn in the colour pass: its drawRange count is -1 (renderBufferDirect returns
+// before any GL call) and is opened only between onBeforeShadow / onAfterShadow. HALLSH.on=false or any failure -> old behaviour.
+export const HALLSH = { on: true, err: .002, tris: [0, 0], proxy: null };
+function hallShadowProxy(h) { try { MeshoptSimplifier.ready.then(() => { if (!HALLSH.on) return; try {
+  const g = h.geometry, pa = g.attributes.position, n = pa.count, P = [], map = new Uint32Array(n), key = new Map();
+  for (let i = 0; i < n; i++) { const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i), k = x.toFixed(4) + ',' + y.toFixed(4) + ',' + z.toFixed(4); let w = key.get(k); if (w === undefined) { w = P.length / 3; key.set(k, w); P.push(x, y, z) } map[i] = w }
+  const ix = g.index, len = ix ? ix.count : n, all = new Uint32Array(len); for (let i = 0; i < len; i++) all[i] = map[ix ? ix.getX(i) : i];
+  const PF = new Float32Array(P); const [d] = MeshoptSimplifier.simplify(all, PF, 3, 12, HALLSH.err); HALLSH.tris = [len / 3, d ? d.length / 3 : 0]; if (!d || d.length < 12 || d.length > len * .7) return;
+  const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(PF, 3)); pg.setIndex(new THREE.BufferAttribute(PF.length / 3 > 65535 ? d : new Uint16Array(d), 1));
+  if (!g.boundingSphere) g.computeBoundingSphere(); pg.boundingSphere = g.boundingSphere.clone(); pg.setDrawRange(0, -1);
+  const m = new THREE.Mesh(pg, h.material); m.name = 'hall-shadow'; m.castShadow = true; m.receiveShadow = false;
+  m.onBeforeShadow = () => { pg.drawRange.count = Infinity }; m.onAfterShadow = () => { pg.drawRange.count = -1 };
+  h.add(m); h.castShadow = false; HALLSH.proxy = m } catch (e) { HALLSH.why = String(e) } }).catch(() => { }) } catch (e) { } }
 // 市政厅砂岩：世界坐标的方石砌缝（远处淡出防摩尔纹）+ 每块色差 + 底部污渍；窗玻璃按唯一颜色识别，夜里随机亮灯 + 立面暖色泛光：墙脚每 5.6 m 一盏上照灯，扇形光斑随高度变宽变暗，乘砂岩底色保留砌缝（emissiveIntensity 由 setNight 控制）
 function hallMat() { const g = new THREE.Color(0x2f4650), G = `vec3(${g.r.toFixed(4)},${g.g.toFixed(4)},${g.b.toFixed(4)})`;
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffcf96, emissiveIntensity: 0 });
