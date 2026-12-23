@@ -147,7 +147,7 @@ function buzz(p, force) { if (!CAN_VIB || !SV.set.vib) return; const t = perform
 // 只在框内容变化 / 窗口尺寸变化时读一次布局（offsetTop 不受 body.rot 旋转影响）
 let pbTop = null, jpbOn = false; const pbTopKey = () => innerWidth + 'x' + innerHeight;
 function pbPlace(pb) { pbTop = pbTopKey(); document.body.style.setProperty('--pbB', (pb.offsetTop + pb.offsetHeight + 8) + 'px'); document.body.classList.add('pbx') }
-function toast(t, ms = 2400) { const e = $('toast'); e.innerHTML = t; if (pbTop !== null) pbPlace($('propBox')); e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), ms) }
+function toast(t, ms = 2400) { const e = $('toast'); e.innerHTML = t; document.body.classList.add('tst'); if (pbTop !== null) pbPlace($('propBox')); e.classList.add('on'); clearTimeout(e._t); clearTimeout(e._t2); e._t = setTimeout(() => { e.classList.remove('on'); e._t2 = setTimeout(() => { document.body.classList.remove('tst'); if (pbTop !== null) pbPlace($('propBox')) }, 350) }, ms) }
 function big(t, sub = '', c = '#fde047') { const e = $('big'); e.innerHTML = `<b style="color:${c}">${t}</b><small>${sub}</small>`; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on') }
 function money(d, why) { SV.money = Math.max(0, SV.money + d); save(); const e = document.createElement('div'); e.className = 'mpop ' + (d >= 0 ? 'g' : 'r'); e.textContent = (d >= 0 ? '+$' : '-$') + Math.abs(d) + (why ? ' ' + why : ''); $('mpops').appendChild(e); setTimeout(() => e.remove(), 1800); if (d > 0) AU.cash() }
 
