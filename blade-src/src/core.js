@@ -236,8 +236,12 @@ class Game{
   if(this.skills.has('light_1')||this.awaken==='LIGHTNING')this.bolt(e.x);this.hud()}
  jump(){const p=this.p;if(this.busy())return false;if(p.ground||p.coyote>0){p.vy=-660;p.ground=false;p.coyote=0;p.jumps=1;p.inv=Math.max(p.inv,.18);AU.play('swing4',.5,1.3);this.dust(p.x,8);if(this.awaken==='LIGHTNING'){const t=this.nearest();if(t)this.bolt(t.x)}return true}
   if(p.jumps===1){p.jumps=2;const t=this.en.find(e=>Math.abs(e.x-p.x)<110&&p.y<GY-10&&!e.tele);
-   if(t){p.x=t.x;p.y=GY-t.h-4;p.vy=-560;p.vx=-p.face*200;p.st='STOMP';p.stD=p.stT=.38;p.inv=.5;t.parried=true;if(t.st==='WINDUP'&&t.atk==='SWEEP')this.score+=200;if(!t.broken){t.st='STUN';t.stT=.9}
-    let sp=t.boss?50:85;if(this.skills.has('light_1'))sp*=1.7;if(this.skills.has('gale_3'))p.phantom=3.5;if(this.school==='LIGHTNING')sp*=1.4;this.posture(t,sp);this.counters++;SV.stats.stomp++;this.rc.stomp=(this.rc.stomp||0)+1;this.addCombo();this.score+=280;
+   // v56 权六的回旋木人（world.js stStomp）：试炼里空中二段跳靠近木人 = 踏头，同一套弹起/踏字/震屏
+   const tq=!t&&this.mode==='world'&&p.y<GY-10&&typeof stStomp==='function'?stStomp(this):null;
+   if(tq){p.x=tq.x;p.y=GY-tq.h-4;p.vy=-560;p.vx=-p.face*200;p.st='STOMP';p.stD=p.stT=.38;p.inv=.5;SV.stats.stomp++;this.addCombo();this.score+=280;
+    AU.counter();this.hitstop=.09;this.shake=14;this.punch(tq.x,GY-tq.h,1.06);this.sparks(tq.x,GY-tq.h,'#fde68a',24,500);this.ring(tq.x,GY-tq.h,'#fbbf24',90,4);this.stamp('踏',tq.x,GY-tq.h-50,'#fbbf24',50)}
+   else if(t){p.x=t.x;p.y=GY-t.h-4;p.vy=-560;p.vx=-p.face*200;p.st='STOMP';p.stD=p.stT=.38;p.inv=.5;t.parried=true;if(t.st==='WINDUP'&&t.atk==='SWEEP')this.score+=200;if(!t.broken){t.st='STUN';t.stT=.9}
+    let sp=t.boss?50:85;if(this.skills.has('light_1'))sp*=1.7;if(this.skills.has('gale_3'))p.phantom=3.5;if(this.school==='LIGHTNING')sp*=1.4;if(this.CH.has('crow')){sp*=1.6;p.em=Math.min(p.maxEm,p.em+1)}this.posture(t,sp);this.counters++;SV.stats.stomp++;this.rc.stomp=(this.rc.stomp||0)+1;this.addCombo();this.score+=280;
     AU.counter();this.hitstop=.09;this.shake=18;this.punch(t.x,GY-t.h,1.06);this.sparks(t.x,GY-t.h,'#fde68a',24,500);this.ring(t.x,GY-t.h,'#fbbf24',90,4);this.stamp('踏',t.x,GY-t.h-50,'#fbbf24',50);
     if(this.skills.has('light_1')||this.skills.has('light_2')||this.awaken==='LIGHTNING')this.bolt(t.x)}
    else{p.vy=-560;AU.play('swing4',.45,1.5);for(let i=0;i<10;i++){const a=i/10*Math.PI*2;this.parts.push({x:p.x,y:p.y-10,vx:Math.cos(a)*120,vy:Math.sin(a)*40,l:.35,ml:.35,c:'rgba(220,230,255,.6)',s:3,g:0})}
