@@ -299,7 +299,7 @@ export function buildCity(scene) {
     const wallH = hip ? Math.max(3, h * .68) : h; const shopOK = (st === 0 || st === 2 || st === 5 || st === 1) && Math.hypot(cx - 300, cz + 250) < 1700;
     const shopQ = (k) => { const [x1, z1] = q0[k], [x2, z2] = q0[(k + 1) % n]; const L = Math.hypot(x2 - x1, z2 - z1); if (!(shopOK && L > 5 && wallH > 7)) return false; const nx = sgn * (z2 - z1) / L, nz = -sgn * (x2 - x1) / L, mx = (x1 + x2) / 2, mz = (z1 + z2) / 2; const k1 = rIdx(mx + nx * 6, mz + nz * 6), k2 = rIdx(mx + nx * 10, mz + nz * 10); return (k1 >= 0 && RAST[k1] & 4) || (k2 >= 0 && RAST[k2] & 4) };
     let s = 0; for (let k = 0; k < n; k++) { const [x1, z1] = p[k], [x2, z2] = p[(k + 1) % n]; const dx = x2 - x1, dz = z2 - z1, L = Math.hypot(dx, dz); if (L < .05) { if (q0 !== p && shopQ(k)) rnd(); continue } const nx = sgn * dz / L, nz = -sgn * dx / L; const tw = W_TILE[st]; const vt = st === 3 ? wallH : st === 4 ? 3.2 : tw; const u0 = uo + s / tw, u1 = uo + (s + L) / tw;
-      gbw.quad([x1, 0, z1], [x2, 0, z2], [x2, wallH, z2], [x1, wallH, z1], [nx, 0, nz], [u0, 0], [u1, 0], [u1, wallH / vt], [u0, wallH / vt], tint); addWall(x1, z1, x2, z2, hip ? h : wallH);
+      const v0 = st === 0 ? (bi * 37) % 61 : 0; gbw.quad([x1, 0, z1], [x2, 0, z2], [x2, wallH, z2], [x1, wallH, z1], [nx, 0, nz], [u0, v0], [u1, v0], [u1, v0 + wallH / vt], [u0, v0 + wallH / vt], tint); addWall(x1, z1, x2, z2, hip ? h : wallH);
       if (shopQ(k)) shopFront(ch.shop, x1, z1, x2, z2, nx, nz, L)
       s += L }
     if (hip) hipRoof(ch.tin, hip, wallH, C3(pick(ROOF_TIN), rr(-.05, .05)));
@@ -522,7 +522,23 @@ diffuseColor.rgb=mix(diffuseColor.rgb,gavg,gf*.72);
 float gs=smoothstep(.55,1.,sin((vWg.x*.62+vWg.z*.78)*.045+vWg.y*.06))*.14+smoothstep(.7,1.,sin((vWg.x*.78-vWg.z*.62)*.07-vWg.y*.05))*.08;
 diffuseColor.rgb=diffuseColor.rgb*(1.+gs)+vec3(.035,.05,.065)*gs*(1.-gf*.5);
 diffuseColor.rgb*=mix(.92,1.08,smoothstep(0.,160.,vWg.y));`;
-function aoWall(mat, key, glass) { mat.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vYw;' + (glass ? '\nvarying vec3 vWg;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvYw=position.y;' + (glass ? '\nvWg=(modelMatrix*vec4(position,1.)).xyz;' : '')); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vYw;' + (glass ? '\nvarying vec3 vWg;' : '')).replace('#include <map_fragment>', '#include <map_fragment>' + (glass ? GLASS_FS : '') + '\ndiffuseColor.rgb*=mix(.58,1.,smoothstep(0.,4.5,vYw));') }; mat.customProgramCacheKey = () => 'ao' + key + (glass ? 'g' : '') }
+// v146：写字楼夜景窗灯改由着色器逐窗决定（原来 12m 贴图每 4 层×6 格重复一次 → 夜里整片同一棋盘格）。
+// 窗格 = 贴图 UV ×(6 列,4 层)；写字楼墙的 v 起点按楼号错开整数格（贴图不变，哈希按楼不同；顶点色做种子会在楼面上闪噪点），按层 + 列哈希：约 3 成楼层成片亮（14m 一段），其余零星亮；灯色暖/中性/冷白分层，天花板一侧更亮，部分窗帘半拉；远处按屏幕导数淡化为平均亮度防摩尔纹
+const OFFICE_WIN_FS = `
+#ifdef USE_EMISSIVEMAP
+{vec2 wq=vEmissiveMapUv*vec2(6.,4.);vec2 wi=floor(wq),wf=fract(wq);
+float sd=0.;
+float hF=owh(vec2(wi.y+sd*13.1,floor((wi.x+sd*3.)/7.)+sd)),hW=owh(wi+vec2(sd*3.1,sd*7.7)),hC=owh(vec2(wi.y+.37,sd)),hB=owh(wi*1.71+sd);
+float lit=hF<.3?step(.16,hW):step(.93,hW);
+vec3 lc=hC<.6?vec3(1.,.82,.56):hC<.88?vec3(.92,.94,1.):vec3(.62,.75,1.);
+float bl=hB>.62?mix(.35,1.,step(wf.y,mix(.9,.55,fract(hB*7.)))):1.;
+float br=(.28+.34*owh(wi*2.3+sd+5.))*(.72+.28*smoothstep(.3,.95,wf.y))*bl;
+float wm=smoothstep(.04,.075,wf.x)*smoothstep(.96,.925,wf.x)*smoothstep(.26,.295,wf.y)*smoothstep(.955,.92,wf.y);
+float aa=smoothstep(.2,.7,max(fwidth(wq.x),fwidth(wq.y)));wm=mix(wm,.58,aa);
+vec3 dm=vec3(.035,.05,.075)*step(.7,hW)*(1.-lit);
+totalEmissiveRadiance*=(lc*br*lit+dm)*wm;}
+#endif`;
+function aoWall(mat, key, glass) { mat.onBeforeCompile = sh => { if (glass) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', OFFICE_WIN_FS).replace('#include <common>', '#include <common>\nfloat owh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}'); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vYw;' + (glass ? '\nvarying vec3 vWg;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvYw=position.y;' + (glass ? '\nvWg=(modelMatrix*vec4(position,1.)).xyz;' : '')); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vYw;' + (glass ? '\nvarying vec3 vWg;' : '')).replace('#include <map_fragment>', '#include <map_fragment>' + (glass ? GLASS_FS : '') + '\ndiffuseColor.rgb*=mix(.58,1.,smoothstep(0.,4.5,vYw));') }; mat.customProgramCacheKey = () => 'ao' + key + (glass ? 'g2' : '') }
 function palmGeo() { const g = []; const tr = new THREE.CylinderGeometry(.16, .3, 7.4, 7, 6); const tp = tr.attributes.position; for (let i = 0; i < tp.count; i++) { const y = tp.getY(i) + 3.7; tp.setX(i, tp.getX(i) + Math.pow(y / 7.4, 2) * .9); tp.setY(i, y) } g.push(colorGeo(tr, 0x8a7458));
   for (let a = 0; a < 11; a++) { const L = rr(3.4, 4.6); const f = new THREE.PlaneGeometry(L, .9, 6, 1); const fp = f.attributes.position; for (let i = 0; i < fp.count; i++) { const x = fp.getX(i) + L / 2, u = x / L; fp.setX(i, x); fp.setY(i, fp.getY(i) * (1 - u * .7)); fp.setZ(i, -u * u * 1.8) } f.rotateX(Math.PI / 2); f.rotateZ(rr(-.35, .25)); f.rotateY(a / 11 * Math.PI * 2 + rr(-.2, .2)); f.translate(.9, 7.3, 0); const c = colorGeo(f, pick([0x4f8f3a, 0x5a9a42, 0x467f34, 0x6a9a48])); g.push(c) }
   const m = merge(g); const back = m.clone(); const idx = back.attributes.position; for (let i = 0; i < idx.count; i += 3) { const ax = idx.getX(i), ay = idx.getY(i), az = idx.getZ(i); idx.setXYZ(i, idx.getX(i + 1), idx.getY(i + 1), idx.getZ(i + 1)); idx.setXYZ(i + 1, ax, ay, az) } back.computeVertexNormals(); return merge([m, back]) }
