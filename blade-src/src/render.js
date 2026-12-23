@@ -6,10 +6,15 @@ Object.assign(Game.prototype,{
   return this._hudR=out},
  // 敌人头顶的提示（首领招式名、「危」警示）避开顶部 HUD：矩形 [sx-hw,y-up,sx+hw,y+dn]（画布单位，sx 为屏幕横坐标）压住 HUD 时下移到它下方
  // （小幅横移 ≤64 也可），不越过 GY-20；extra 为还要避开的矩形；结果按对象/键缓和移动并粘住，返回 [dx,dy]
+ // v58 同一种「危」叠在一起：几名杂兵（不含首领与分身）同时出同一类招、头顶标签会互相压住时，只画一个「危」，放在他们中间，标签后加「×N」（不同类的标签、首领的「危」与招式名在 drawEnemy 里经 _lbF 互相避让）
+ dgLab(e){return e.st==='FUSE'?'自爆 · 快闪开':e.st==='AIM'?'铁炮 · 闪避/跳':e.atk==='SWEEP'?'下段 · 跳起':e.atk==='GRAB'?'擒拿 · 闪开':'突刺 · 弹刀见切'},
+ dgGroup(){const L=[];for(const e of this.en){e._dgSk=0;e._dgN=0;const d=(e.st==='WINDUP'&&(e.atk==='THRUST'||e.atk==='SWEEP'||e.atk==='GRAB'))||(e.st==='AIM'&&e.ranged==='gun')||e.st==='FUSE';if(d&&!e.boss&&!e.clone&&e.x>this.camX-20&&e.x<this.camX+this.W+20)L.push(e)}if(L.length<2)return;
+  const used=new Set();for(const a of L){if(used.has(a))continue;const lab=this.dgLab(a),g=[a];used.add(a);let grow=true;while(grow){grow=false;for(const b of L){if(used.has(b)||this.dgLab(b)!==lab)continue;if(g.some(o=>Math.abs(o.x-b.x)<84&&Math.abs(o.h-b.h)<40)){g.push(b);used.add(b);grow=true}}}
+   if(g.length>1){a._dgN=g.length;a._dgX=g.reduce((m,o)=>m+o.x,0)/g.length;for(const o of g)if(o!==a)o._dgSk=1}}},
  hudDodge(o,k,sx,y,hw,up,dn,extra){if(this.zoom>=1.01){o[k]=null;return [0,0]}const R=extra&&extra.length?this.hudRects().concat(extra):this.hudRects(),now=performance.now(),st=o[k]||(o[k]={x:0,y:0,tg:null,n:now});
   const hit=(dx,dy)=>R.find(r=>sx+dx+hw>r[0]&&sx+dx-hw<r[2]&&y+dy+dn>r[1]&&y+dy-up<r[3]),ok=(dx,dy)=>!(sx+dx-hw<0||sx+dx+hw>this.W||y+dy+dn>GY-20||hit(dx,dy));let tx=0,ty=0;
   if(R.length&&hit(0,0)){let best=st.tg&&(st.tg[0]||st.tg[1])&&ok(st.tg[0],st.tg[1])?[st.tg[0],st.tg[1],0]:null,dy0=0;
-   if(!best)for(let i=0;i<5;i++){const h=hit(0,dy0);if(!h){best=[0,dy0];break}const dn2=h[3]+up+3-y;for(const [dx,dy] of [[h[0]-hw-3-sx,dy0],[h[2]+hw+3-sx,dy0],[0,dn2]]){if(Math.abs(dx)>64||!ok(dx,dy))continue;const d=Math.abs(dx)+Math.abs(dy)*1.3;if(!best||d<best[2])best=[dx,dy,d]}if(best)break;dy0=dn2}
+   if(!best)for(let i=0;i<5;i++){const h=hit(0,dy0);if(!h){best=[0,dy0];break}const dn2=h[3]+up+3-y;const C=[[h[0]-hw-3-sx,dy0],[h[2]+hw+3-sx,dy0],[0,dn2]];if(h.length>4&&!dy0)C.push([0,h[1]-dn-3-y,1]);for(const [dx,dy,u] of C){if(Math.abs(dx)>64||!ok(dx,dy)||u&&y+dy-up<4)continue;const d=Math.abs(dx)+Math.abs(dy)*(u?1:1.3);if(!best||d<best[2])best=[dx,dy,d]}if(best)break;dy0=dn2}
    if(best){tx=best[0];ty=best[1]}else{ty=Math.max(0,Math.min(GY-20-dn-y,R.reduce((m,r)=>sx+hw>r[0]&&sx-hw<r[2]&&y-up<r[3]?Math.max(m,r[3]+up+3-y):m,0)))}}
   st.tg=[tx,ty];const a=1-Math.exp(-Math.min(.1,(now-st.n)/1000)*16);st.n=now;if(st.fresh!==false){st.x=tx;st.y=ty;st.fresh=false}else{st.x+=(tx-st.x)*a;st.y+=(ty-st.y)*a}return [st.x,st.y]},
  drawBG(c){const W=this.W,t=this.time,wd=this.wd;const sky=c.createLinearGradient(0,0,0,GY);const pal={'meadow-day':['#07030a','#2a0710','#3d0c14'],'forest-dusk':['#05040c','#160c22','#24112a'],'snow-mountains':['#04060c','#0d1424','#1a2236']}[wd.sc];sky.addColorStop(0,pal[0]);sky.addColorStop(.6,pal[1]);sky.addColorStop(1,pal[2]);c.fillStyle=sky;c.fillRect(0,0,W,LH);
