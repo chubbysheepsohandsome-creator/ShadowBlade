@@ -317,11 +317,13 @@ export function buildCity(scene) {
   BENDFILL = 0; for (const N of nodes) { if (N.edges.length !== 2 || N.y > .3) continue; const es = N.edges.map(k => edgeOf(N.id, k)); if (es.some(e => !e || e.c < 2 || e.c > 7 || e.y > .3 || nodes[e.a].y > .5 || nodes[e.b].y > .5)) continue;
     const arm = es.map(e => { const f = e.b === N.id ? 1 : -1, O = nodes[f > 0 ? e.a : e.b], L = Math.hypot(N.x - O.x, N.z - O.z) || 1, sp = spans(e, 0, 1); return { e, f, dx: (N.x - O.x) / L, dz: (N.z - O.z) / L, hw: e.w / 2, sw: e.c <= 4 ? 3.2 : 2.4, end: f > 0 ? sp.length && sp[sp.length - 1][1] > .999 : sp.length && sp[0][0] < .001 } });
     const [p, q] = arm; if (!p.end || !q.end) continue; const cr = p.dx * -q.dz - p.dz * -q.dx, dt = p.dx * -q.dx + p.dz * -q.dz; // q 反向 = 离开节点的方向
-    if (es[0] === es[1] || Math.abs(cr) < .05 || dt < -.5) continue; // 几乎直线（<3°）或急转弯 >120° 不补
+    if (es[0] === es[1] || Math.abs(cr) < .05) continue; // 几乎直线（<3°）不补；v146：急转弯 >120°（匝道掉头尖）改用扇形环补，不再让圆头沥青伸进草地
     const s = cr > 0 ? -1 : 1; // 外侧（世界坐标，相对行进方向左 = +1）
     const has = (a, fo) => !a.e.ow || s * fo < 0; if (!has(p, p.f) || !has(q, -q.f)) continue; // 单行道只有边方向的右侧有人行道
     const nP = [-p.dz * s, p.dx * s], nQ = [q.dz * s, -q.dx * s]; // q 的行进方向是 (-q.dx, -q.dz)
     const y = N.y + .045, P = (n, o) => [N.x + n[0] * o, y, N.z + n[1] * o];
+    if (dt < -.5) { const wr = a => Math.atan2(Math.sin(a), Math.cos(a)), aP = Math.atan2(nP[0], nP[1]), aF = Math.atan2(p.dx, p.dz), aQ = Math.atan2(nQ[0], nQ[1]); const tot = wr(aF - aP) + wr(aQ - aF); const K = Math.max(2, Math.ceil(Math.abs(tot) / (Math.PI / 10))); const R = (a, r) => [N.x + Math.sin(a) * r, y, N.z + Math.cos(a) * r];
+      for (let k = 0; k < K; k++) { const a0 = aP + tot * k / K, a1 = aP + tot * (k + 1) / K, h0 = p.hw + (q.hw - p.hw) * k / K, h1 = p.hw + (q.hw - p.hw) * (k + 1) / K, w0 = p.sw + (q.sw - p.sw) * k / K, w1 = p.sw + (q.sw - p.sw) * (k + 1) / K; chunk(N.x, N.z).walk.quad(R(a0, h0), R(a0, h0 + w0), R(a1, h1 + w1), R(a1, h1), up) } BENDFILL++; continue }
     chunk(N.x, N.z).walk.quad(P(nP, p.hw), P(nP, p.hw + p.sw), P(nQ, q.hw + q.sw), P(nQ, q.hw), up); BENDFILL++ }
   // ===== 街道小品：垃圾桶 / 消防栓 / 停车牌 =====
   { let pi = 0; for (const e of edges) { if (e.c < 2 || e.c > 6 || e.y > .3 || e.L < 22) continue; const A = nodes[e.a], B = nodes[e.b]; const mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2; if (Math.hypot(mx - 300, mz + 250) > 1800) continue; const nx = -(B.z - A.z) / e.L, nz = (B.x - A.x) / e.L;
