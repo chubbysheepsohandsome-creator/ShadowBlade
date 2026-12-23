@@ -19,14 +19,14 @@ AUTO="""((mode)=>{clearInterval(window.__bt);let last=-1;const tap=id=>{const b=
  },10)})"""
 RECTS="""(()=>{const sx=innerWidth/G.W,sy=innerHeight/LH,X=x=>(x-G.camX)*sx;const out={};const T=W_.trial,s=T&&T.s;
  if(s){out.post=[X(s.x-14),(GY-ST.H-2)*sy,X(s.x+14),(GY-ST.H+20)*sy];out.danger=[X(s.x-40),(GY-ST.H-64)*sy,X(s.x+40),(GY-ST.H-16)*sy]}
- out.gon=[X(ST.x-22),(GY-96)*sy,X(ST.x+22),GY*sy];
+ const gx=T&&T.kind==='stomp'&&typeof stGonPos==='function'?stGonPos(T):ST.x;const gy=T&&T.kind==='stomp'&&T.gy<GY?T.gy:GY,gx2=gy<GY?T.gx:gx;out.gon=[X(gx2-22),(gy-96)*sy,X(gx2+22),gy*sy];if(T&&T.clk>.8&&s){const g2=out.gon,p2=out.post;if(p2&&Math.min(g2[2],p2[2])-Math.max(g2[0],p2[0])>6)out.gonPost=1}
  const btn=['bSlash','bParry','bJump','bDash','bArt','bTool','bHeal','bSwap','stickBase'].map(i=>[i,$(i)]).filter(([i,e])=>e&&e.offsetWidth&&!e.classList.contains('hide')).map(([i,e])=>{const r=e.getBoundingClientRect();return[i,[r.left,r.top,r.right,r.bottom]]});
- const hit=[];for(const k of ['danger','post'])if(out[k])for(const[i,r]of btn){const a=out[k];let o;
+ const hit=[];for(const k of ['danger','post',...(T&&T.clk>.8?['gon']:[])])if(out[k])for(const[i,r]of btn){const a=out[k];let o;
   if(i==='stickBase'){const cx=(r[0]+r[2])/2,cy=(r[1]+r[3])/2,rad=(r[2]-r[0])/2,nx=Math.max(a[0],Math.min(cx,a[2])),ny=Math.max(a[1],Math.min(cy,a[3]));o=Math.hypot(nx-cx,ny-cy)<rad-4}
   else{const ox=Math.min(a[2],r[2])-Math.max(a[0],r[0]),oy=Math.min(a[3],r[3])-Math.max(a[1],r[1]);o=ox>4&&oy>4}
   if(o)hit.push(k+'/'+i)}
  const hud=['plRow','postRow','mid','stats','pauseB','bMap'].map(i=>$(i)).filter(e=>e&&e.offsetWidth).map(e=>[e.id,e.getBoundingClientRect()]);for(const k of ['danger']){const d=out[k];if(!d)continue;for(const[id,r]of hud){const ox=Math.min(d[2],r.right)-Math.max(d[0],r.left),oy=Math.min(d[3],r.bottom)-Math.max(d[1],r.top);if(ox>2&&oy>2)hit.push(k+'/hud:'+id)}}
- const off=Object.entries(out).filter(([k,a])=>a[0]<0||a[2]>innerWidth||a[1]<0||a[3]>innerHeight).map(([k])=>k);return{hit,off,btn:btn.length}})()"""
+ const off=Object.entries(out).filter(([k,a])=>a[0]<0||a[2]>innerWidth||a[1]<0||a[3]>innerHeight).map(([k])=>k);if(out.gonPost)hit.push('gon/post');delete out.gonPost;return{hit,off,btn:btn.length}})()"""
 async def finish_talk(pg):
   for k in range(40):
     if await pg.evaluate("G.state")!='TALK':break

@@ -773,13 +773,20 @@ CHARMS.splice(CHARMS.findIndex(c=>c.id==='undying'),0,{id:'crow',n:'鸦踏',icon
 function stDay(w){const d=todayKey();if(!w.stD||w.stD.d!==d)w.stD={d,won:0};return w.stD}
 function stStart(g){const p=g.p,x0=ST.x0;g.lock=[x0,x0+g.W];
  for(const e of g.en.slice())if(!e.boss){const id=e.camp||e.named;if(id)delete W_.active[id];g.en.splice(g.en.indexOf(e),1)}g.proj=[];g.hz=[];
- const bd=stBounds(g,x0);p.x=(bd[0]+bd[1])/2;p.y=GY;p.vy=0;p.face=1;p.vx=0;p.st='IDLE';g.camX=x0;W_.fade=.5;W_.bamRest=null;
- W_.trial={kind:'stomp',x0,bd,st:[],clk:0,go:-1.5,si:-1,ph:'wait',pt:0,cur:null,s:null,ok:0,miss:0,run:0,best:0,end:0,bits:[]};
+ const bd=stBounds(g,x0),gp=stGonSpot(g,x0,bd),gx=gp.x,gy=gp.y;p.x=(bd[0]+bd[1])/2;p.y=GY;p.vy=0;p.face=1;p.vx=0;p.st='IDLE';g.camX=x0;W_.fade=.5;W_.bamRest=null;
+ W_.trial={kind:'stomp',x0,bd,gx,gy,gx0:ST.x,st:[],clk:0,go:-1.5,si:-1,ph:'wait',pt:0,cur:null,s:null,ok:0,miss:0,run:0,best:0,end:0,bits:[]};
  g.stamp('踏头',g.cx(),LH*.3,'#fbbf24',50);AU.play('draw',.8);g.hud()}
 // 木人能升起的范围：摇杆右边到右侧按钮群左边之间（手机上木人不会藏在按钮/摇杆下面）；按真实按钮位置算，按钮布局不对时退回整屏
 function stBounds(g,x0){let lo=x0+70,hi=x0+g.W-70;try{const sx=innerWidth/g.W,sy=innerHeight/LH,y0=(GY-ST.H-66)*sy,y1=(GY-ST.H+24)*sy,R=id=>{const e=$(id);if(!e||!e.offsetWidth||e.classList.contains('hide'))return null;const r=e.getBoundingClientRect();return r.top<y1&&r.bottom>y0?r:null};
  // 只看与木人头部、「危」字同高的按钮：身子在小屏上难免被按钮挡一点，头和「危」必须露出来
  const st=R('stickBase'),bl=['bHeal','bArt','bParry','bSlash','bTool','bDash','bJump','bSwap'].map(R).filter(Boolean);const a=st?x0+st.right/sx+46:lo,b=bl.length?x0+Math.min(...bl.map(r=>r.left))/sx-46:hi;if(b-a>=190){lo=Math.max(lo,a);hi=Math.min(hi,b)}}catch(e){}return[lo,hi]}
+// 试炼中权六不再站在原地（会整个藏在摇杆下面）：摇杆右侧有空地就退到那里看着（场地左界相应右移），
+// 屏幕太窄（SE）就站上摇杆上方的木台；找不到摇杆就留在原地
+function stGonSpot(g,x0,bd){const no={x:ST.x,y:GY};try{const e=$('stickBase');if(!e||!e.offsetWidth||e.classList.contains('hide'))return no;const r=e.getBoundingClientRect(),sx=innerWidth/g.W,sy=innerHeight/LH;if(r.right<=0||r.right>innerWidth*.5)return no;
+ const gx=x0+r.right/sx+24;if(bd[1]-Math.max(bd[0],gx+38)>=190){bd[0]=Math.max(bd[0],gx+38);return{x:gx,y:GY}}
+ const top=r.top/sy-6,x=clamp(Math.min(bd[0]-38,x0+(r.left+r.right)/2/sx),x0+26,x0+g.W*.4);if(top<GY-150||top>GY-30)return no;return{x,y:top,stand:1}}catch(e){return no}}
+function stGonPos(T){if(!T||T.gx==null)return ST.x;const k=clamp(T.clk/.7,0,1),e=k*k*(3-2*k);return T.gx0+(T.gx-T.gx0)*e}
+function stStand(c,x,y){const b=GY+4;c.fillStyle='#3b2a1c';c.fillRect(x-26,y,4,b-y);c.fillRect(x+22,y,4,b-y);c.save();c.strokeStyle='#3b2a1c';c.lineWidth=3;c.beginPath();c.moveTo(x-24,y+8);c.lineTo(x+24,b-6);c.moveTo(x+24,y+8);c.lineTo(x-24,b-6);c.stroke();c.restore();c.fillStyle='#5b4330';c.fillRect(x-32,y,64,6);c.fillStyle='#7a5c40';c.fillRect(x-32,y,64,2)}
 // 木人升起的位置：玩家面前（b:1 时在背后）约 95 px；出界就翻到另一侧；太贴身就放到另一头
 function stSpot(g,T,back){const p=g.p,lo=T.bd[0],hi=T.bd[1];let d=(back?-1:1)*p.face;let x=p.x+d*95;if(x<lo||x>hi){d=-d;x=p.x+d*95}x=clamp(x,lo,hi);if(Math.abs(x-p.x)<60)x=p.x-lo>hi-p.x?lo:hi;return x}
 function stNext(g,T){T.si++;if(T.si>=ST_TOT){stEnd(g,T);return}T.cur=STS[T.si];const r=STR.indexOf(T.si);
@@ -832,11 +839,11 @@ function stPost(c,x,up,sink,arm,dir,t,warn){const H=ST.H*up*(1-sink*.9),b=GY+4,t
  c.fillStyle='#c8a85a';c.beginPath();c.ellipse(x,top+9,13,11-sink*3,0,0,7);c.fill();c.strokeStyle='rgba(120,90,40,.7)';c.lineWidth=1;c.beginPath();for(let i=-2;i<=2;i++){c.moveTo(x+i*4,top+1);c.lineTo(x+i*5,top+18)}c.stroke();
  c.fillStyle='#b91c1c';c.fillRect(x-13,top+6,26,3);c.restore()}
 function stSweepFx(c,x,dir,k){const ay=GY-14;c.save();c.globalCompositeOperation='lighter';c.strokeStyle=`rgba(255,220,180,${.5*(1-k)})`;c.lineWidth=14;c.beginPath();c.moveTo(x-dir*ST.L*.6,ay);c.quadraticCurveTo(x,ay+10,x+dir*ST.L,ay);c.stroke();c.restore()}
-function stDraw(c,g,t){const T=W_.trial&&W_.trial.kind==='stomp'?W_.trial:null,n=WORLD.npcs.find(o=>o.id==='gon');
+function stDraw(c,g,t){const T=W_.trial&&W_.trial.kind==='stomp'?W_.trial:null,n=WORLD.npcs.find(o=>o.id==='gon'),stand=T&&T.gy<GY,nx=T?stand?T.gx:stGonPos(T):n.x,ny=stand?T.gy:GY;if(stand)stStand(c,nx,ny);
  // 平时：权六身旁立着两根歇着的木人
  if(!T){stPost(c,n.x+56,1,0,.35*Math.sin(t*.7),1,t,0);stPost(c,n.x+104,.86,0,-.3,1,t,0)}
- const face=g.p.x>=n.x?1:-1;c.fillStyle='rgba(0,0,0,.5)';c.beginPath();c.ellipse(n.x,GY+2,20,4,0,0,7);c.fill();
- c.strokeStyle='#4a3626';c.lineWidth=3;c.beginPath();c.moveTo(n.x-face*12,GY);c.lineTo(n.x-face*16,GY-92);c.stroke();drawFrame(c,'_1','n_gon~',n.x,GY,face,.95);
+ const face=T?1:g.p.x>=nx?1:-1;c.fillStyle='rgba(0,0,0,.5)';c.beginPath();c.ellipse(nx,ny+2,20,4,0,0,7);c.fill();
+ c.strokeStyle='#4a3626';c.lineWidth=3;c.beginPath();c.moveTo(nx-face*12,ny);c.lineTo(nx-face*16,ny-92);c.stroke();drawFrame(c,'_1','n_gon~',nx,ny,face,.95);
  if(!T)return;const s=T.s;
  if(s){const warn=s.ph==='wind';stPost(c,s.x,s.up,s.sink,s.ph==='rise'?0:s.arm,s.dir,t,warn);if(s.ph==='sweep')stSweepFx(c,s.x,s.dir,s.pt/.16);
   if(warn||s.ph==='sweep'){const y=GY-ST.H-34,sc=1+Math.sin(t*30)*.06;c.save();c.translate(s.x,y);c.scale(sc,sc);c.font='900 30px SBSerif,serif';c.textAlign='center';c.lineWidth=5;c.strokeStyle='#1a0003';c.strokeText('危',0,0);c.fillStyle='#ff2a2a';c.fillText('危',0,0);
