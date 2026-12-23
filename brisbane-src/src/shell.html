@@ -111,6 +111,12 @@ body.jpb #propBox{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8p
 body.jpb #job{max-height:calc(100% - max(90px,calc(var(--sb) + 80px)) - var(--pbB));box-sizing:border-box}body.jpb #job small{overflow:auto;min-height:0;touch-action:pan-y}body.jpb #job{grid-template-rows:auto minmax(0,1fr)}
 @media (max-height:430px){body:not(.rot).jpb #propBox{top:max(6px,var(--st))}body:not(.rot).jpb #job{max-height:calc(100% - var(--sb) - 160px - var(--pbB))}}
 @media (max-width:430px){body.rot.jpb #propBox{top:max(6px,var(--st))}body.rot.jpb #job{max-height:calc(100% - var(--sb) - 160px - var(--pbB))}}
+/* 2026-12-24: property box + job card + toast (jpb) on short screens: the toast at --pbB covered the card's top (i5 568x320, and 740x300, se duty card) -> while a toast is up the card folds its description, title + start button stay */
+@media (max-height:430px){body:not(.rot).jpb.tst #job small{display:none}}
+@media (max-width:430px){body.rot.jpb.tst #job small{display:none}}
+/* <=330 px tall (and 740x300, i5 568x320): no room for three stacked boxes -> the toast takes the property box's slot for its ~2.4 s, the box comes back after */
+@media (max-height:330px){body:not(.rot).jpb.tst #propBox{visibility:hidden}body:not(.rot).jpb.tst #toast{top:max(6px,var(--st))}}
+@media (max-width:330px){body.rot.jpb.tst #propBox{visibility:hidden}body.rot.jpb.tst #toast{top:max(6px,var(--st))}}
 </style></head><body>
 <div id="app"><canvas id="cv"></canvas>
 <div id="hud"><div id="cash">$0</div><div id="stars"></div><div id="clock">09:00</div></div>
