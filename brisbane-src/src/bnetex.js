@@ -239,9 +239,38 @@ function concrete() { const W = 512, H = 512; const [c, x] = cv(W, H); const [e,
   return [T(c), T(e)] }
 
 // 屋顶：波纹铁皮（白底，用顶点颜色染色）
-function tin() { const W = 256, H = 256; const [c, x] = cv(W, H); x.fillStyle = '#e6e6e6'; x.fillRect(0, 0, W, H);
-  for (let X = 0; X < W; X += 8) { const g = x.createLinearGradient(X, 0, X + 8, 0); g.addColorStop(0, 'rgba(0,0,0,.22)'); g.addColorStop(.5, 'rgba(255,255,255,.3)'); g.addColorStop(1, 'rgba(0,0,0,.22)'); x.fillStyle = g; x.fillRect(X, 0, 8, H) }
-  for (let Y = 0; Y < H; Y += 64) { x.fillStyle = 'rgba(0,0,0,.12)'; x.fillRect(0, Y, W, 2) } noise(x, W, H, 14, 3000); return T(c) }
+// 波纹铁皮屋顶（v151）：512² = 1.6 m 坡顶瓦片；两张 0.8 m 宽的板，每张 10 道波纹（~8 cm），烘焙的侧光、搭接阴影、
+// 檩条螺钉行、螺钉锈迹、顺坡的雨水污迹和轻微氧化斑。用自己的随机数，不动 R()，后面的贴图不变。
+function tin() { for (let i = 0; i < 18000; i++) R(); /* 旧版 noise(…,3000) 的 R() 次数，后面贴图的随机序列保持不变 */ const W = 512, H = 512; const [c, x] = cv(W, H); let q = 913; const L = () => (q = (q * 16807) % 2147483647) / 2147483647;
+  const im = x.createImageData(W, H), d = im.data, P = W / 20, sh = [1 + (L() - .5) * .07, 1 + (L() - .5) * .07];
+  for (let X = 0; X < W; X++) { const ph = 2 * Math.PI * X / P, v = (.86 - .1 * Math.sin(ph) + .035 * Math.cos(ph)) * sh[X < 256 ? 0 : 1] * 255;
+    for (let Y = 0; Y < H; Y++) { const i = (Y * W + X) * 4; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255 } }
+  x.putImageData(im, 0, 0);
+  const wrap = (f) => { for (const o of [-W, 0, W]) f(o) };
+  for (let k = 0; k < 26; k++) { const cx = L() * W, cy = L() * H, rx = 30 + L() * 90, ry = 20 + L() * 60, a = .025 + L() * .04, warm = L() < .5;
+    wrap(o => { const g = x.createRadialGradient(cx + o, cy, 0, cx + o, cy, rx); g.addColorStop(0, warm ? `rgba(120,90,60,${a})` : `rgba(0,0,0,${a})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.save(); x.translate(cx + o, cy); x.scale(1, ry / rx); x.translate(-(cx + o), -cy); x.fillRect(cx + o - rx, cy - rx, rx * 2, rx * 2); x.restore() }) }
+  for (const X0 of [0, 256]) { x.fillStyle = 'rgba(0,0,0,.38)'; x.fillRect(X0, 0, 2, H); x.fillStyle = 'rgba(0,0,0,.14)'; x.fillRect(X0 + 2, 0, 3, H); x.fillStyle = 'rgba(255,255,255,.22)'; x.fillRect((X0 + W - 3) % W, 0, 2, H) }
+  for (const Y0 of [128, 384]) { x.fillStyle = 'rgba(0,0,0,.05)'; x.fillRect(0, Y0 - 1, W, 3);
+    for (let r = 0; r < 40; r += 2) { const X = (r + .25) * P + (L() - .5) * 1.5;
+      if (L() < .55) { const len = 10 + L() * 70, g = x.createLinearGradient(0, Y0, 0, Y0 + len); g.addColorStop(0, `rgba(130,70,35,${.12 + L() * .16})`); g.addColorStop(1, 'rgba(130,70,35,0)'); x.fillStyle = g; x.fillRect(X - 1.5, Y0, 3, len) }
+      x.fillStyle = 'rgba(0,0,0,.45)'; x.beginPath(); x.arc(X + .6, Y0 + .8, 2.4, 0, 7); x.fill(); x.fillStyle = 'rgba(235,235,230,.9)'; x.beginPath(); x.arc(X, Y0, 2, 0, 7); x.fill() } }
+  for (let k = 0; k < 70; k++) { const X = Math.floor(L() * 40) * P + P * (.1 + L() * .3), Y = L() * H, len = 30 + L() * 180, a = .03 + L() * .07;
+    wrap(o => { const g = x.createLinearGradient(0, Y, 0, Y + len); g.addColorStop(0, `rgba(40,35,30,0)`); g.addColorStop(.3, `rgba(40,35,30,${a})`); g.addColorStop(1, 'rgba(40,35,30,0)'); x.fillStyle = g; x.fillRect(X, Y + o, 2 + L() * 4, len) }) }
+  for (let k = 0; k < 2500; k++) { const v = L() < .5 ? 0 : 255; x.fillStyle = `rgba(${v},${v},${v},${L() * .05})`; x.fillRect(L() * W, L() * H, 1 + L() * 2, 1 + L() * 2) }
+  return T(c) }
+// 平屋顶（v151，只给 flat 屋顶用；gravel() 还给地面用，不动）：6 m 瓦片，防水卷材条 1.5 m、搭接线只沿一个方向，
+// 低频斑驳、积水渍、修补块、细裂缝和细骨料颗粒。平均亮度 ≈ 旧沙砾。
+function roofFlat() { const W = 512, H = 512; const [c, x] = cv(W, H); let q = 4211; const L = () => (q = (q * 16807) % 2147483647) / 2147483647;
+  x.fillStyle = '#bfbbb3'; x.fillRect(0, 0, W, H); const wrap = (f) => { for (const ox of [-W, 0, W]) for (const oy of [-H, 0, H]) f(ox, oy) };
+  for (let k = 0; k < 60; k++) { const cx = L() * W, cy = L() * H, r = 25 + L() * 110, dk = L() < .5, a = .02 + L() * .03;
+    wrap((ox, oy) => { const g = x.createRadialGradient(cx + ox, cy + oy, 0, cx + ox, cy + oy, r); g.addColorStop(0, dk ? `rgba(60,56,50,${a})` : `rgba(255,252,245,${a})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(cx + ox - r, cy + oy - r, r * 2, r * 2) }) }
+  for (let k = 0; k < 2; k++) { const cx = L() * W, cy = L() * H, rx = 25 + L() * 50, ry = rx * (.4 + L() * .4); wrap((ox, oy) => { x.save(); x.translate(cx + ox, cy + oy); x.scale(1, ry / rx);
+    x.fillStyle = 'rgba(70,66,58,.045)'; x.beginPath(); x.arc(0, 0, rx, 0, 7); x.fill(); x.strokeStyle = 'rgba(70,62,50,.08)'; x.lineWidth = 2; for (const f of [1, .7]) { x.beginPath(); x.arc(0, 0, rx * f, 0, 7); x.stroke() } x.restore() }) }
+  for (let k = 0; k < 6; k++) { const X = L() * W, Y = L() * H, w = 20 + L() * 50, h = 14 + L() * 40, t = L() < .5 ? 'rgba(40,40,40,.09)' : 'rgba(255,255,250,.08)'; wrap((ox, oy) => { x.fillStyle = t; x.fillRect(X + ox, Y + oy, w, h); x.strokeStyle = 'rgba(0,0,0,.1)'; x.lineWidth = 1; x.strokeRect(X + ox + .5, Y + oy + .5, w, h) }) }
+  for (let k = 0; k < 9; k++) { let X = L() * W, Y = L() * H; x.strokeStyle = 'rgba(30,28,25,.16)'; x.lineWidth = 1; x.beginPath(); x.moveTo(X, Y); for (let j = 0; j < 8; j++) { X += (L() - .5) * 26; Y += (L() - .5) * 26; x.lineTo(X, Y) } x.stroke() }
+  for (let Y0 = 0; Y0 < H; Y0 += 128) { x.fillStyle = 'rgba(0,0,0,.13)'; x.fillRect(0, Y0, W, 2); x.fillStyle = 'rgba(255,255,255,.1)'; x.fillRect(0, Y0 + 2, W, 3); x.fillStyle = 'rgba(0,0,0,.03)'; x.fillRect(0, Y0 + 5, W, 10) }
+  for (let k = 0; k < 40000; k++) { const v = L() < .5 ? 0 : 255; x.fillStyle = `rgba(${v},${v},${v},${L() * .12})`; x.fillRect(L() * W, L() * H, 1 + L() * 1.5, 1 + L() * 1.5) }
+  return T(c) }
 // 平屋顶：沙砾 + 接缝
 function gravel() { const W = 256, H = 256; const [c, x] = cv(W, H); x.fillStyle = '#bdbab2'; x.fillRect(0, 0, W, H); noise(x, W, H, 50, 30000);
   x.strokeStyle = 'rgba(0,0,0,.15)'; x.lineWidth = 2; for (let k = 0; k < W; k += 64) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k, H); x.stroke(); x.beginPath(); x.moveTo(0, k); x.lineTo(W, k); x.stroke() } return T(c) }
@@ -296,7 +325,7 @@ function shopfronts() { const W = 512, H = 512, CW = 256, CH = 120; const [c, x]
     const kg = x.createLinearGradient(0, Y + CH - kp, 0, Y + CH); kg.addColorStop(0, '#8d8a84'); kg.addColorStop(1, '#5e5b56'); x.fillStyle = kg; x.fillRect(X, Y + CH - kp, CW, kp); x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(X, Y + CH - kp, CW, 1) }
   noise(x, W, 480, 7, 2500); const a = T(c), b = T(e); for (const t of [a, b]) { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping } return [a, b] }
 export function makeBneTex() { s = 77; const o = office(), a = apartment(), b = brick(), h = house(), sh = shed(), co = concrete();
-  return { walls: [o, a, b, h, sh, co], tin: tin(), gravel: gravel(), pavers: pavers(), asphalt: asphalt(), sidewalk: sidewalk(), leaves: leaves(), grass: grass(), shop: shopfronts() } }
+  return { walls: [o, a, b, h, sh, co], tin: tin(), gravel: gravel(), pavers: pavers(), asphalt: asphalt(), sidewalk: sidewalk(), leaves: leaves(), grass: grass(), shop: shopfronts(), roofFlat: roofFlat() } }
 
 // 路牌图集（2048×2048，256 个格子）
 export function signAtlas(names) { const [c, x] = cv(2048, 2048); const map = {}; let i = 0;
