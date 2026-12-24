@@ -19,7 +19,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-f
 #mini{position:fixed;top:max(8px,var(--st));right:max(10px,var(--sr));width:120px;height:120px;border-radius:50%;box-shadow:0 0 12px rgba(0,0,0,.6)}
 #topBtns{position:fixed;top:max(132px,calc(var(--st) + 128px));right:max(10px,var(--sr));display:flex;gap:6px}
 .sb{width:44px;height:44px;border-radius:11px;border:1px solid rgba(255,255,255,.25);background:rgba(15,23,42,.6);color:#fff;font-size:19px;display:flex;align-items:center;justify-content:center;padding:0}
-#district{position:fixed;top:max(14px,var(--st));left:50%;transform:translateX(-50%);font-size:15px;font-weight:700;letter-spacing:2px;opacity:0;text-shadow:0 2px 6px #000;pointer-events:none;white-space:nowrap}
+#district{position:fixed;top:max(14px,var(--st));left:50%;transform:translateX(-50%);font-size:15px;font-weight:700;letter-spacing:2px;opacity:0;text-shadow:0 0 2px #000,0 0 2px #000,0 1px 3px #000,0 2px 8px rgba(0,0,0,.8);pointer-events:none;white-space:nowrap}
 #district.on{animation:dn 3.5s}@keyframes dn{0%{opacity:0;transform:translate(-50%,-8px)}15%,75%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
 #mtext{position:fixed;top:max(44px,calc(var(--st) + 38px));left:50%;transform:translateX(-50%);background:rgba(15,23,42,.72);padding:6px 14px;border-radius:16px;font-size:13px;white-space:nowrap;pointer-events:none;border:1px solid rgba(255,255,255,.15)}
 #spdBox{position:fixed;bottom:max(14px,var(--sb));left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;text-shadow:0 2px 6px #000}
