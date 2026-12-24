@@ -1,5 +1,7 @@
 # v149 City Hall shadow proxy A/B (same session, traffic hidden): hall casting itself (old) vs simplified proxy (new).
-# PASS: proxy built and < 45 % of the hall's tris, triangles per frame drop, calls not up, pixel diff <= 0.5 % at every view, no page errors.
+# PASS: proxy built and < 45 % of the hall's tris, triangles per frame drop, calls not up, no page errors, and at every view
+#   raw pixel diff <= 1.2 % and 'solid' diff (diff mask after a 3x3 erosion, so 1-2 px shadow-edge speckles at window
+#   reveals don't count but a missing or extra shadow patch does) <= 0.3 %. THALLSH_NEG=1 = negative control (no hall shadow at all, must FAIL).
 import asyncio,os,math,json
 from playwright.async_api import async_playwright
 from PIL import Image
@@ -11,7 +13,12 @@ CNT="""(async()=>{const r=__G.renderer;let c=0,t=0,sc=0,st=0;const o0=r.renderBu
 await new Promise(res=>requestAnimationFrame(res));r.renderBufferDirect=o0;return JSON.stringify({calls:c,triangles:Math.round(t),shc:sc,sht:Math.round(st)})})()"""
 VIEWS=[('near',0,58,9),('side',80,60,15.5),('sq',-30,45,8),('tower',120,40,17.3)]
 OLD="(()=>{const h=__G.scene.getObjectByName('brisbane-city-hall');h.castShadow=true;__G.HALLSH.proxy.castShadow=false})()"
-NEW="(()=>{const h=__G.scene.getObjectByName('brisbane-city-hall');h.castShadow=false;__G.HALLSH.proxy.castShadow=true})()"
+NEW="(()=>{const h=__G.scene.getObjectByName('brisbane-city-hall');h.castShadow=false;__G.HALLSH.proxy.castShadow=%s})()"%('false' if os.environ.get('THALLSH_NEG') else 'true')
+def ero(m):
+  r=m.copy()
+  for dy in (-1,0,1):
+    for dx in (-1,0,1): r&=np.roll(np.roll(m,dy,0),dx,1)
+  return r
 async def main():
   async with async_playwright() as p:
     b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
@@ -29,9 +36,9 @@ async def main():
         await pg.evaluate(OLD if mo=='old' else NEW); await pg.evaluate("__G.setTime(%s)"%t); await pg.wait_for_timeout(1500)
         await pg.screenshot(path=f'/tmp/thallsh_{name}_{mo}.png'); r[mo]=json.loads(await pg.evaluate(CNT))
       A=np.asarray(Image.open(f'/tmp/thallsh_{name}_old.png').convert('RGB')).astype(int); B=np.asarray(Image.open(f'/tmp/thallsh_{name}_new.png').convert('RGB')).astype(int)
-      d=float((np.abs(A-B).sum(2)>30).mean()); o,n=r['old'],r['new']
-      print(name,'old',o,'new',n,'diff %.4f'%d)
-      if d>.005: bad.append(name+' diff')
+      m=np.abs(A-B).sum(2)>30; d=float(m.mean()); de=float(ero(m).mean()); o,n=r['old'],r['new']
+      print(name,'old',o,'new',n,'diff %.4f solid %.4f'%(d,de))
+      if d>.012 or de>.003: bad.append(name+' diff')
       if n['calls']>o['calls'] or n['triangles']>=o['triangles']: bad.append(name+' no saving')
     print('ERR',errs[:3]); print('RESULT','FAIL' if bad or errs else 'PASS',bad)
     await b.close()

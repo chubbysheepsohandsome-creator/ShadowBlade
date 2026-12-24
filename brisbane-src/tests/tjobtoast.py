@@ -23,7 +23,13 @@ with sync_playwright() as p:
     pg.evaluate("(()=>{const j=__G.JOBS.find(j=>j.id==='taxi');const c=__G.P.car;c.x=j.x+1;c.z=j.z;c.vx=c.vz=0;c.speed=0;c.place&&c.place()})()");pg.wait_for_timeout(1200)
     for sn in ('car','foot'):
       if sn=='foot': pg.evaluate("__G.toggleCar()");pg.wait_for_timeout(1200)
+      # poll (150 ms steps, up to 3 s) until job card + toast are both visible: under swiftshader at big viewports the .3 s
+      # opacity fade can still be < .05 after a fixed 700 ms wait (2026-12-25 'tab toast@notshown' flake, also on live v156)
       pg.evaluate(f"__G.toast('{MSG}',6000)");pg.wait_for_timeout(700)
+      for _ in range(16):
+        sh=pg.evaluate(SHOWN)
+        if all(sh): break
+        pg.wait_for_timeout(150)
       o=pg.evaluate(OV);sh=pg.evaluate(SHOWN)
       if not sh[0]: o=o+['job@notshown']
       if not sh[1]: o=o+['toast@notshown']
