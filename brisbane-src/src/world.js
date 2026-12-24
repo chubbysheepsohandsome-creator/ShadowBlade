@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { KIT, instanceBuildings } from './assets.js';
+import { KIT, instanceBuildings, lampPoleMat } from './assets.js';
 import { makeTextures } from './textures.js';
 import { makeBneTex, signAtlas, poolTex } from './bnetex.js';
 import { BNE } from './bnedata.js';
@@ -377,7 +377,7 @@ export function buildCity(scene) {
   let carry = 0; for (const e of edges) { if (e.c > 3 || e.c === 10 || e.L < 20) continue; const A = nodes[e.a], B = nodes[e.b]; const nx = -(B.z - A.z) / e.L, nz = (B.x - A.x) / e.L; for (let s = 14 + (carry++ % 3) * 9; s < e.L - 12; s += 64) { const sd = (li++ % 2) ? 1 : -1; const t = s / e.L; const o = sd * (e.w / 2 + .9); const x = A.x + (B.x - A.x) * t + nx * o, z = A.z + (B.z - A.z) * t + nz * o, y = A.y + (B.y - A.y) * t; if (y < .5 && (inBuilding(x, z) || W_onRoadOther(x, z, e))) continue; if (lampNear(x, z)) continue; { const k = Math.floor(x / 30) * 4096 + Math.floor(z / 30); let l = LH.get(k); if (!l) LH.set(k, l = []); l.push([x, z]) } const ry = Math.atan2(-nx * sd, -nz * sd);
       if (KIT.ok && y < .5) LP.push({ name: 'road_light-curved', x, z, sx: 12, sy: 12, sz: 12, ry: ry - Math.PI / 2 }); else lampPole.box(x, y + 3.5, z, .25, 7, .25, C3(0x555a60));
       lampHead.box(x - nx * sd * 1.7, y + 7.55, z - nz * sd * 1.7, .8, .18, .8, C3(0xfff2c0)); LAMPS.push([x - nx * sd * 1.7, y, z - nz * sd * 1.7]); if (y < .5) addSolid(x, z, .4, .4, 7) } }
-  nearGB(scene, lampPole, lam); const lampKit = LP.length ? instanceBuildings(scene, LP) : []; lampKit.forEach(nearPack); const lh = new THREE.Mesh(lampHead.build(), new THREE.MeshBasicMaterial({ vertexColors: true })); lh.userData.lamp = 1; scene.add(lh);
+  nearGB(scene, lampPole, lam); const lampKit = LP.length ? instanceBuildings(scene, LP) : []; if (lampKit.length) { const pm = lampPoleMat(lampKit[0].material); lampKit.forEach(m => m.material = pm) } lampKit.forEach(nearPack); const lh = new THREE.Mesh(lampHead.build(), new THREE.MeshBasicMaterial({ vertexColors: true })); lh.userData.lamp = 1; scene.add(lh);
   // ===== 夜间路灯光池（加色贴花，按块合并）=====
   { const ptx = poolTex(); const pm = new THREE.MeshBasicMaterial({ map: ptx, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); NIGHT_POOL.mat = pm; const PC = new Map();
     for (const [x, y, z] of LAMPS) { const k = Math.floor(x / 400) * 4096 + Math.floor(z / 400); let g = PC.get(k); if (!g) PC.set(k, g = new GB(false)); const r = 9; g.quad([x - r, y + .1, z - r], [x + r, y + .1, z - r], [x + r, y + .1, z + r], [x - r, y + .1, z + r], up, [0, 0], [1, 0], [1, 1], [0, 1]) }

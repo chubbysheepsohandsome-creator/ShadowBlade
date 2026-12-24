@@ -23,6 +23,23 @@ function nightify(mat) {
   return mat
 }
 
+// v153 Kenney street-lamp poles: own material without nightify's window glow (the pole's blue-grey colormap texel passed the
+// "window" test, so ~half the poles lit up near-white at night). Night: same .35 darkening + a warm bulb spill on the arm / top of the pole.
+export function lampPoleMat(src) {
+  const m = new THREE.MeshLambertMaterial({ map: src.map || null, color: src.color ? src.color.clone() : 0xffffff });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uNight = U.night;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vLy;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvLy=position.y;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;varying float vLy;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      {float ly=vLy*12.;diffuseColor.rgb*=1.-uNight*.35;
+       totalEmissiveRadiance+=uNight*diffuseColor.rgb*vec3(1.,.84,.58)*(.06+.5*smoothstep(5.,7.4,ly));}`);
+  };
+  m.customProgramCacheKey = () => 'lampPole';
+  return m
+}
+
 export async function loadKit(b64) {
   if (!b64) return KIT;
   const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;
