@@ -59,8 +59,9 @@ const M = { paint: new Mesh(), glass: new Mesh(), wheel: new Mesh(), matte: new 
 // (alpha blend), the pillars/roof get a dark inner liner (so you cannot see out through them from the far side), and a
 // simple low-poly cabin sits under the glass (dark deck over the belt, dashboard, right-hand-drive steering wheel,
 // front seat backs + headrests, rear bench + headrests). Other variants keep the old opaque black glass.
-const CABIN = ['sedan', 'taxi', 'police', 'hatch', 'ute', 'suv', 'sport'].includes(VAR); // v127: + hatch, v134: + ute (dual cab only; own seat/deck positions below), v140: + suv (not lux), v147: + sport (2 seats)
+const CABIN = ['sedan', 'taxi', 'police', 'hatch', 'ute', 'suv', 'sport', 'lux'].includes(VAR); // v153: + lux (luxury SUV, own positions via LUXC); v127: + hatch, v134: + ute (dual cab only; own seat/deck positions below), v140: + suv (not lux), v147: + sport (2 seats)
 const SUVC = VAR === 'suv'; // mid-size SUV cabin: own seat / deck / cargo-cover positions
+const LUXC = VAR === 'lux'; // luxury SUV cabin (v153): SUV layout shifted for the longer lux greenhouse (windscreen base 1.14, B-pillar -.25…-.11, C-pillar -1.59…-1.45, backlight -2.18)
 Object.assign(COL, { cab: [.028, .028, .032], seat: [.05, .048, .05], lin: [.09, .088, .085], dash: [.02, .02, .022] }); // matte: ute tray liner (own fully rough 'liner' material)
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], norm = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] };
@@ -149,8 +150,8 @@ if (CABIN) {
   // dark deck over the painted top of the lower body, inside the greenhouse (y follows the belt)
   // ute (v134): short dual cab (greenhouse z -.625…1.06, cab back wall at CB) → dash/wheel .08 forward, front seats just behind the B-pillar, rear bench against the back wall, seats .04 higher (taller cab)
   // sport (v147): 2-seat coupe — raked windscreen base at .82 → dash/wheel .2 back, seats under the roof peak (z -.5) and .04 lower (low seating), no rear bench, dark luggage shelf under the fastback glass
-  const DZ = UTE ? .08 : SUVC ? .06 : SPORT ? -.2 : 0, FZ = UTE ? -.04 : SUVC ? -.14 : SPORT ? -.5 : -.2, SY = UTE ? .04 : SUVC ? .07 : SPORT ? -.04 : 0;
-  const dz = SPORT ? [.8, .6, .35, .1, -.2, -.5, -.8, -1.1, -1.4, -1.65] : HATCH ? [1.0, .8, .6, .35, .1, -.2, -.5, -.8, -1.1, -1.4, -1.65, -1.88] : SUVC ? [1.05, .8, .55, .3, 0, -.35, -.7, -1.05, -1.4, -1.75, -2.05, -2.28] : UTE ? [1.0, .8, .6, .35, .1, -.2, -.42, -.585] : [1.0, .8, .6, .35, .1, -.2, -.5, -.8, -1.1, -1.35, -1.5], m = M.glass, ids = dz.map(z => { const x = hw(z) - .085, y = top(z) + .026; return [m.v([x, y, z], [0, 1, 0], COL.cab), m.v([-x, y, z], [0, 1, 0], COL.cab)] });
+  const DZ = UTE ? .08 : LUXC ? .12 : SUVC ? .06 : SPORT ? -.2 : 0, FZ = UTE ? -.04 : LUXC ? -.18 : SUVC ? -.14 : SPORT ? -.5 : -.2, SY = UTE ? .04 : SUVC || LUXC ? .07 : SPORT ? -.04 : 0;
+  const dz = SPORT ? [.8, .6, .35, .1, -.2, -.5, -.8, -1.1, -1.4, -1.65] : HATCH ? [1.0, .8, .6, .35, .1, -.2, -.5, -.8, -1.1, -1.4, -1.65, -1.88] : LUXC ? [1.1, .85, .6, .3, 0, -.35, -.7, -1.05, -1.4, -1.75, -2.05, -2.38] : SUVC ? [1.05, .8, .55, .3, 0, -.35, -.7, -1.05, -1.4, -1.75, -2.05, -2.28] : UTE ? [1.0, .8, .6, .35, .1, -.2, -.42, -.585] : [1.0, .8, .6, .35, .1, -.2, -.5, -.8, -1.1, -1.35, -1.5], m = M.glass, ids = dz.map(z => { const x = hw(z) - .085, y = top(z) + .026; return [m.v([x, y, z], [0, 1, 0], COL.cab), m.v([-x, y, z], [0, 1, 0], COL.cab)] });
   for (let i = 0; i < dz.length - 1; i++) { const [a, b] = ids[i], [c, d] = ids[i + 1]; m.i.push(a, c, b, b, c, d) }
   // dashboard: two stepped slabs under the windscreen + instrument hood on the driver's (right, -X) side
   const DS = UTE ? [0, 1, 5] : [5]; // ute: the dash slab ends sit against the doors (unseen) → dropped to stay within 6k
@@ -165,10 +166,11 @@ if (CABIN) {
   // front seats: backs leaning back + headrests
   for (const sx of [-.37, .37]) { obox([sx, top(FZ) + .12 + SY, FZ], tiltX(-.2), [.24, .15, .055], 'seat'); obox([sx, top(FZ - .05) + .33 + SY, FZ - .055], tiltX(-.15), [.125, .07, .045], 'seat', [5]) }
   // rear bench back + two headrests
-  const RZ = HATCH ? -.98 : UTE ? -.5 : SUVC ? -1.12 : -1.02; // hatch: shorter cabin, bench just ahead of the boot; narrower body. ute: bench back against the cab wall
-  if (!SPORT) { obox([0, top(RZ) + .07 + SY, RZ], tiltX(UTE ? -.12 : -.25), [HATCH ? .6 : SUVC ? .68 : .66, SUVC ? .13 : .1, .06], 'seat'); for (const sx of HATCH ? [-.38, .38] : [-.4, .4]) obox([sx, top(RZ - .04) + .225 + SY, RZ - .04], tiltX(UTE ? -.08 : -.2), [.12, .06, .045], 'seat') }
+  const RZ = HATCH ? -.98 : UTE ? -.5 : LUXC ? -1.22 : SUVC ? -1.12 : -1.02; // hatch: shorter cabin, bench just ahead of the boot; narrower body. ute: bench back against the cab wall
+  if (!SPORT) { obox([0, top(RZ) + .07 + SY, RZ], tiltX(UTE ? -.12 : -.25), [HATCH ? .6 : SUVC || LUXC ? .68 : .66, SUVC || LUXC ? .13 : .1, .06], 'seat'); for (const sx of HATCH ? [-.38, .38] : [-.4, .4]) obox([sx, top(RZ - .04) + .225 + SY, RZ - .04], tiltX(UTE ? -.08 : -.2), [.12, .06, .045], 'seat') }
   if (SPORT) obox([0, top(-1.15) + .05, -1.15], tiltX(0), [.56, .012, .38], 'cab', [5]); // luggage shelf behind the seats (hides the empty boot under the fastback / quarter windows)
   if (HATCH) obox([0, top(-1.5) + .05, -1.5], tiltX(0), [.6, .012, .3], 'cab', [5]); // parcel shelf over the boot
+  if (LUXC) obox([0, top(-1.85) + .12, -1.84], tiltX(0), [.66, .012, .5], 'cab', [5]); // lux: cargo cover under the quarter glass / tailgate
   if (SUVC) obox([0, top(-1.75) + .12, -1.74], tiltX(0), [.64, .012, .48], 'cab', [5]); // cargo cover behind the rear bench (hides the empty load space)
 }
 
@@ -463,7 +465,7 @@ if (VAR === 'police') {
 }
 
 // ---------- wheel (left: outer face +X) ----------
-function wheel(sg) { const m = new Mesh(), S = HATCH || SUVC || (SPORT && CABIN) ? 14 : CABIN && VAR !== 'sedan' ? 16 : 18, f = TR / .33; // taxi/police: 16 sides, hatch (smaller wheels, v127 cabin): 14 sides keep the cabin within the 6k budget
+function wheel(sg) { const m = new Mesh(), S = HATCH || SUVC || LUXC || (SPORT && CABIN) ? 14 : CABIN && VAR !== 'sedan' ? 16 : 18, f = TR / .33; // taxi/police: 16 sides, hatch (smaller wheels, v127 cabin): 14 sides keep the cabin within the 6k budget
   const ring = (prof0, ck, flat) => { // prof: [[r, x]...] revolved round X
     const prof = HATCH || SUV || UTE || SPORT ? prof0.map(([r, x]) => [r * f, x]) : prof0;
     for (let s = 0; s < prof.length - 1; s++) { const [r0, x0] = prof[s], [r1, x1] = prof[s + 1]; const pn = norm([-(r1 - r0), x1 - x0]); // (nx, nr)
