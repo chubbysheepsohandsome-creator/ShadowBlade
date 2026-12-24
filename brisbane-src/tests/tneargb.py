@@ -1,4 +1,5 @@
 # v136 gate: map-wide merged small props (traffic-light poles+heads, boundary barriers, sign posts, non-Kenney lamp poles; world.js NEARGB)
+# v156: also the lamp heads (radius fog.far+30, they glow at night) and the street-name sign plates (12 vertices per name, k.vn).
 # only draw the boxes within NEARKIT.R / fog.far+30 of the camera. Same frame rendered with NEARGB off and on (traffic hidden):
 # PASS when calls never rise, triangles drop in total, images near-identical (diff <= 0.3 %), every box within 200 m is still drawn, no page errors.
 import asyncio,os,base64
@@ -7,7 +8,7 @@ URL=os.environ.get('B3D','file://'+os.path.abspath('dist/index.html'))
 SPOTS=[('cbd',None),('mall','-27.4689,153.0235,1.2'),('valley','-27.4570,153.0345,0.6'),('southbank','-27.4790,153.0225,2.0'),('edge','-27.4390,153.0480,0.6')]
 AB="""(async()=>{const G=__G,R=G.renderer,c=G.camera,B=G.NEARGB,out={},img={};for(const on of [false,true]){B.on=on;G.W.nearKit(c,G.scene.fog.far);G.W.farChunks(c,G.scene.fog.far);
 G.FOGCULL.begin(G.scene,c,false);R.render(G.scene,c);G.FOGCULL.end();const i=R.info.render;out[on?'on':'off']={calls:i.calls,tris:i.triangles};img[on]=R.domElement.toDataURL('image/png')}
-let miss=0,near=0;const cx=c.position.x,cz=c.position.z;for(const m of B.list){const k=m.userData.ng,it=k.it,a=m.geometry.index.array,dr=m.geometry.drawRange.count,inc=new Set();for(let j=0;j<dr;j+=36)inc.add(a[j]);
+let miss=0,near=0;const cx=c.position.x,cz=c.position.z;for(const m of B.list){const k=m.userData.ng,it=k.it,a=m.geometry.index.array,dr=m.geometry.drawRange.count,inc=new Set();for(let j=0;j<dr;j+=k.vn)inc.add(a[j]);
  for(let i=0;i<it.length;i+=5){if(Math.hypot(it[i]-cx,it[i+2]-cz)<200){near++;if(!inc.has(it[i+4]))miss++}}}
 out.near=near;out.miss=miss;out.drawn=B.list.map(m=>m.userData.ng.n+'/'+m.userData.ng.all).join(' ');
 const ld=s=>new Promise(r=>{const m=new Image();m.onload=()=>r(m);m.src=s});const [a,b]=[await ld(img[false]),await ld(img[true])];const w=a.width,h=a.height;

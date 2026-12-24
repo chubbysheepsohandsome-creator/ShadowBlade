@@ -142,18 +142,19 @@ const _bd = (b, cp) => Math.hypot(Math.max(b.min.x - cp.x, 0, cp.x - b.max.x), M
 export const NEARKIT = { on: true, R: 420, m: 30, list: [] };
 export const NEARGB = { on: true, list: [] };
 const ngb = () => { const g = new GB(); g.it = []; return g };
-function nearGB(scene, g, mat) { if (g.empty) return null; const geo = g.build(), nv = geo.attributes.position.count; geo.setIndex(new THREE.BufferAttribute(nv > 65535 ? new Uint32Array(nv) : new Uint16Array(nv), 1)); const m = new THREE.Mesh(geo, mat); m.userData.ng = { it: new Float32Array(g.it), R: -1, x: 0, z: 0, n: 0, all: g.it.length / 5 }; geo.setDrawRange(0, 0); m.visible = false; NEARGB.list.push(m); scene.add(m); return m }
+function nearGB(scene, g, mat, rf) { if (g.empty) return null; const geo = g.build(), nv = geo.attributes.position.count; geo.setIndex(new THREE.BufferAttribute(nv > 65535 ? new Uint32Array(nv) : new Uint16Array(nv), 1)); const m = new THREE.Mesh(geo, mat); m.userData.ng = { it: new Float32Array(g.it), R: -1, x: 0, z: 0, n: 0, all: g.it.length / 5, vn: g.vn || 36, rf: rf || 0 }; geo.setDrawRange(0, 0); m.visible = false; NEARGB.list.push(m); scene.add(m); return m }
 function nearPack(im) { const a = im.instanceMatrix.array, n = im.count, xz = new Float32Array(n * 2); for (let i = 0; i < n; i++) { xz[i * 2] = a[i * 16 + 12]; xz[i * 2 + 1] = a[i * 16 + 14] } im.userData.nk = { all: a.slice(), xz, n, R: -1, x: 0, z: 0 }; NEARKIT.list.push(im) }
 export function nearKit(cam, fogFar) {
   const cx = cam.position.x, cz = cam.position.z, R = NEARKIT.on ? Math.min(NEARKIT.R, fogFar + NEARKIT.m) : 1e9, R2 = R * R;
   // v136: 全图合并的细小件（红绿灯杆+灯箱、界线路障、路牌杆、非 Kenney 灯杆）以前每帧整块画出（~8 万面，从不被视锥/雾剔除）。
   // 改成同一个顶点缓冲 + 一个索引缓冲：相机移动 > 25 m 才把半径 R 内的盒子（每个 36 顶点）写进索引前段并设 drawRange，包围球只包这些盒子。
-  const RG = NEARGB.on ? Math.min(NEARKIT.R, fogFar + NEARKIT.m) : 1e9, RG2 = RG * RG;
-  for (const m of NEARGB.list) { const k = m.userData.ng; if (k.R === RG && Math.abs(cx - k.x) + Math.abs(cz - k.z) <= 25) continue; k.R = RG; k.x = cx; k.z = cz;
+  // v156: also the lamp heads (vn 36, radius rf = fog.far + 30 because they glow at night) and the street-name sign plates (2 two-sided quads = 12 vertices per name)
+  const RG0 = NEARGB.on ? Math.min(NEARKIT.R, fogFar + NEARKIT.m) : 1e9;
+  for (const m of NEARGB.list) { const k = m.userData.ng, RG = k.rf && NEARGB.on ? fogFar + NEARKIT.m : RG0, RG2 = RG * RG, vn = k.vn; if (k.R === RG && Math.abs(cx - k.x) + Math.abs(cz - k.z) <= 25) continue; k.R = RG; k.x = cx; k.z = cz;
     const it = k.it, ix = m.geometry.index, a = ix.array; let c = 0, x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
-    for (let i = 0; i < it.length; i += 5) { const dx = it[i] - cx, dz = it[i + 2] - cz, r = it[i + 3]; if (dx * dx + dz * dz >= RG2) continue; const v = it[i + 4]; for (let j = 0; j < 36; j++) a[c++] = v + j;
+    for (let i = 0; i < it.length; i += 5) { const dx = it[i] - cx, dz = it[i + 2] - cz, r = it[i + 3]; if (dx * dx + dz * dz >= RG2) continue; const v = it[i + 4]; for (let j = 0; j < vn; j++) a[c++] = v + j;
       x0 = Math.min(x0, it[i] - r); x1 = Math.max(x1, it[i] + r); y0 = Math.min(y0, it[i + 1] - r); y1 = Math.max(y1, it[i + 1] + r); z0 = Math.min(z0, it[i + 2] - r); z1 = Math.max(z1, it[i + 2] + r) }
-    m.geometry.setDrawRange(0, c); m.visible = c > 0; ix.clearUpdateRanges(); ix.addUpdateRange(0, Math.max(36, c)); ix.needsUpdate = true; k.n = c / 36;
+    m.geometry.setDrawRange(0, c); m.visible = c > 0; ix.clearUpdateRanges(); ix.addUpdateRange(0, Math.max(vn, c)); ix.needsUpdate = true; k.n = c / vn;
     if (c) { const bs = m.geometry.boundingSphere || (m.geometry.boundingSphere = new THREE.Sphere()); bs.center.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); bs.radius = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 } }
   for (const im of NEARKIT.list) { const k = im.userData.nk; if (k.R === R && Math.abs(cx - k.x) + Math.abs(cz - k.z) <= 25) continue; k.R = R; k.x = cx; k.z = cz;
     const a = im.instanceMatrix.array; let c = 0; for (let i = 0; i < k.n; i++) { const dx = k.xz[i * 2] - cx, dz = k.xz[i * 2 + 1] - cz; if (dx * dx + dz * dz < R2) { if (c !== i) a.set(k.all.subarray(i * 16, i * 16 + 16), c * 16); c++ } }
@@ -372,12 +373,12 @@ export function buildCity(scene) {
       TREE_LOD.push({ hi: crown, lo, n: norm.length, MA: crown.instanceMatrix.array.slice(), CA: crown.instanceColor.array.slice(), px, x0, x1, z0, z1, mode: 'hi' }) }
     if (palms.length) { const palm = new THREE.InstancedMesh(pg, lam, palms.length); palms.forEach(([x, z, s], i) => { Q.setFromAxisAngle(V.set(0, 1, 0), rnd() * 6); M.compose(V.set(x, 0, z), Q, S.set(s, s, s)); palm.setMatrixAt(i, M); addSolid(x, z, .5, .5, 3) }); palm.castShadow = true; palm.computeBoundingSphere(); scene.add(palm) } }
   // ===== 路灯 =====
-  const lampHead = new GB(), lampPole = ngb(), LP = []; let li = 0;
+  const lampHead = ngb(), lampPole = ngb(), LP = []; let li = 0;
   const LH = new Map(); const lampNear = (x, z) => { const gx = Math.floor(x / 30), gz = Math.floor(z / 30); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of LH.get((gx + i) * 4096 + gz + j) || []) if (Math.hypot(q[0] - x, q[1] - z) < 34) return true; return false };
   let carry = 0; for (const e of edges) { if (e.c > 3 || e.c === 10 || e.L < 20) continue; const A = nodes[e.a], B = nodes[e.b]; const nx = -(B.z - A.z) / e.L, nz = (B.x - A.x) / e.L; for (let s = 14 + (carry++ % 3) * 9; s < e.L - 12; s += 64) { const sd = (li++ % 2) ? 1 : -1; const t = s / e.L; const o = sd * (e.w / 2 + .9); const x = A.x + (B.x - A.x) * t + nx * o, z = A.z + (B.z - A.z) * t + nz * o, y = A.y + (B.y - A.y) * t; if (y < .5 && (inBuilding(x, z) || W_onRoadOther(x, z, e))) continue; if (lampNear(x, z)) continue; { const k = Math.floor(x / 30) * 4096 + Math.floor(z / 30); let l = LH.get(k); if (!l) LH.set(k, l = []); l.push([x, z]) } const ry = Math.atan2(-nx * sd, -nz * sd);
       if (KIT.ok && y < .5) LP.push({ name: 'road_light-curved', x, z, sx: 12, sy: 12, sz: 12, ry: ry - Math.PI / 2 }); else lampPole.box(x, y + 3.5, z, .25, 7, .25, C3(0x555a60));
       lampHead.box(x - nx * sd * 1.7, y + 7.55, z - nz * sd * 1.7, .8, .18, .8, C3(0xfff2c0)); LAMPS.push([x - nx * sd * 1.7, y, z - nz * sd * 1.7]); if (y < .5) addSolid(x, z, .4, .4, 7) } }
-  nearGB(scene, lampPole, lam); const lampKit = LP.length ? instanceBuildings(scene, LP) : []; if (lampKit.length) { const pm = lampPoleMat(lampKit[0].material); lampKit.forEach(m => m.material = pm) } lampKit.forEach(nearPack); const lh = new THREE.Mesh(lampHead.build(), new THREE.MeshBasicMaterial({ vertexColors: true })); lh.userData.lamp = 1; scene.add(lh);
+  nearGB(scene, lampPole, lam); const lampKit = LP.length ? instanceBuildings(scene, LP) : []; if (lampKit.length) { const pm = lampPoleMat(lampKit[0].material); lampKit.forEach(m => m.material = pm) } lampKit.forEach(nearPack); const lh = nearGB(scene, lampHead, new THREE.MeshBasicMaterial({ vertexColors: true }), 1); if (lh) lh.userData.lamp = 1;
   // ===== 夜间路灯光池（加色贴花，按块合并）=====
   { const ptx = poolTex(); const pm = new THREE.MeshBasicMaterial({ map: ptx, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); NIGHT_POOL.mat = pm; const PC = new Map();
     for (const [x, y, z] of LAMPS) { const k = Math.floor(x / 400) * 4096 + Math.floor(z / 400); let g = PC.get(k); if (!g) PC.set(k, g = new GB(false)); const r = 9; g.quad([x - r, y + .1, z - r], [x + r, y + .1, z - r], [x + r, y + .1, z + r], [x - r, y + .1, z + r], up, [0, 0], [1, 0], [1, 1], [0, 1]) }
@@ -402,11 +403,11 @@ export function buildCity(scene) {
   // ===== 路牌（图集）=====
   { const jn = nodes.filter(n => n.edges.length >= 3 && n.y < .5 && Math.hypot(n.x, n.z) < 2300).map(n => { const nm = [...new Set(n.edges.map(j => edgeOf(n.id, j)).filter(e => e.name && e.car).map(e => e.name))]; return [n, nm] }).filter(([, nm]) => nm.length >= 2);
     const want = []; const seen = []; for (const [n, nm] of jn) { if (seen.some(m => Math.hypot(m.x - n.x, m.z - n.z) < 60)) continue; seen.push(n); want.push([n, nm.slice(0, 2)]) }
-    const atlas = signAtlas(want.flatMap(w => w[1])); const sg = new GB(false), post = ngb();
+    const atlas = signAtlas(want.flatMap(w => w[1])); const sg = new GB(false), post = ngb(); sg.it = []; sg.vn = 12;
     for (const [n, nm] of want) { if (!nm.every(s => atlas.map[s] != null)) continue; const sp = cornerSpot(n, n.ax - Math.PI / 4 + Math.PI, .8, n.tlc); if (!sp) continue; const [x, z] = sp; post.box(x, 1.7, z, .12, 3.4, .12, C3(0x6b7075)); addSolid(x, z, .3, .3, 3);
-      nm.forEach((s, k) => { const e = n.edges.map(j => edgeOf(n.id, j)).find(e => e.name === s); const m = nodes[e.a === n.id ? e.b : e.a]; const ang = Math.atan2(m.x - n.x, m.z - n.z); const ux = Math.sin(ang), uz = Math.cos(ang); const y = 3.25 - k * .7, hw = 1.3; const i = atlas.map[s]; const u0 = (i % 8) / 8, u1 = u0 + 1 / 8, v1 = 1 - Math.floor(i / 8) / 32, v0 = v1 - 1 / 32; const cxs = x + ux * hw, czs = z + uz * hw; const nx = -uz, nz = ux;
+      nm.forEach((s, k) => { const e = n.edges.map(j => edgeOf(n.id, j)).find(e => e.name === s); const m = nodes[e.a === n.id ? e.b : e.a]; const ang = Math.atan2(m.x - n.x, m.z - n.z); const ux = Math.sin(ang), uz = Math.cos(ang); const y = 3.25 - k * .7, hw = 1.3; const i = atlas.map[s]; const u0 = (i % 8) / 8, u1 = u0 + 1 / 8, v1 = 1 - Math.floor(i / 8) / 32, v0 = v1 - 1 / 32; const cxs = x + ux * hw, czs = z + uz * hw; const nx = -uz, nz = ux; sg.it.push(cxs, y, czs, 1.4, sg.p.length / 3);
         for (const sd of [1, -1]) { const a1 = [cxs - ux * hw * sd + nx * .03 * sd, y - .32, czs - uz * hw * sd + nz * .03 * sd], b1 = [cxs + ux * hw * sd + nx * .03 * sd, y - .32, czs + uz * hw * sd + nz * .03 * sd]; sg.quad(a1, b1, [b1[0], y + .32, b1[2]], [a1[0], y + .32, a1[2]], [nx * sd, 0, nz * sd], [u0, v0], [u1, v0], [u1, v1], [u0, v1]) } }) }
-    scene.add(new THREE.Mesh(sg.build(), new THREE.MeshBasicMaterial({ map: atlas.tex }))); nearGB(scene, post, lam) }
+    nearGB(scene, sg, new THREE.MeshBasicMaterial({ map: atlas.tex })); nearGB(scene, post, lam) }
   // ===== 桥 + 地标 =====
   for (const b of BRIDGES) { const o = buildBridge(b, lam); scene.add(o); if (b.style === 'story' && o.geometry) storyReflect(scene, o, inRiver, U); else if (b.style === 'arch') archReflect(scene, b, inRiver, U) } if (storyBridgeMat()) NIGHT_MATS.push([storyBridgeMat(), 1]);
   ndStreetFurniture(scene, { edges, nodes, inBuilding, inRiver, onRoad, addSolid }, GB, C3);
