@@ -71,6 +71,22 @@ Object.assign(Game.prototype,{
     const fs=15*tx.s*(1+(tx.pop||0)),R=hudR,sx=X-this.camX;let ox=0,oy=0;if(R.length){const hitAt=(dx,dy)=>R.find(r=>sx+dx+hw>r[0]&&sx+dx-hw<r[2]&&Y+dy+fs*.3>r[1]&&Y+dy-fs*.85<r[3]);const okAt=(dx,dy)=>!(sx+dx-hw<0||sx+dx+hw>this.W||Y+dy>GY-20||hitAt(dx,dy));if(hitAt(0,0)){let best=tx.tg&&(tx.tg[0]||tx.tg[1])&&okAt(tx.tg[0],tx.tg[1])?[tx.tg[0],tx.tg[1],0]:null,dy0=0;if(!best)for(let k=0;k<4;k++){const h=hitAt(0,dy0);if(!h){if(Y+dy0<=GY-20)best=[0,dy0];break}const dn=h[3]+fs*.85+3-Y;for(const [dx,dy] of [[h[0]-hw-3-sx,dy0],[h[2]+hw+3-sx,dy0],[0,dn]]){if(!okAt(dx,dy))continue;const d=Math.abs(dx)+Math.abs(dy)*1.3;if(!best||d<best[2])best=[dx,dy,d]}if(best)break;dy0=dn}if(best){ox=best[0];oy=best[1]}}}tx.tg=[ox,oy];
     tx.ox=tx.ox===undefined?ox:tx.ox+(ox-tx.ox)*txA;tx.oy=tx.oy===undefined?oy:tx.oy+(oy-tx.oy)*txA;X+=tx.ox;Y+=tx.oy;tx._r=[X-this.camX-hw,Y-fs*.85,X-this.camX+hw,Y+fs*.3]}
    c.lineWidth=4;c.strokeStyle='rgba(0,0,0,.85)';c.strokeText(tx.t,X,Y);c.fillStyle=tx.c;c.fillText(tx.t,X,Y)}c.globalAlpha=1},
+ /* v61 前景遮挡淡出：前景竹林（关卡左右两侧的大竹影）和大世界的近景道具（竹/松/木桩，1.5 倍视差）挡住自己或敌人身体时，
+  那一块前景平滑淡到很浅（约 0.25 s），人走开 0.35 s 后再淡回来。只按精灵真实不透明的像素算（不是整块外框），竹缝里站着不会误淡。 */
+ fgMask(cv){if(cv._am)return cv._am;const w=cv.width,h=cv.height,s=4,mw=Math.ceil(w/s),mh=Math.ceil(h/s),a=new Uint8Array(mw*mh);
+  try{const d=cv.getContext('2d').getImageData(0,0,w,h).data;for(let y=0;y<mh;y++)for(let x=0;x<mw;x++)a[y*mw+x]=d[((y*s)*w+x*s)*4+3]>110?1:0}catch(e){}
+  return cv._am={w:mw,h:mh,s,a}},
+ // 本帧要露出来的身体（自己 + 活着的敌人）。world=true 给世界坐标，否则给屏幕逻辑坐标（含镜头推近）
+ fgBodies(world){const out=[],z=this.zoom>1.001?this.zoom:1,zx=(this.zx||0)-this.camX,zy=this.zy||0;
+  const T=(x,y)=>{if(world)return[x,y];let X=x-this.camX,Y=y;if(z>1){X=zx+(X-zx)*z;Y=zy+(Y-zy)*z}return[X,Y]};
+  const add=(x,y,hw,hh,me)=>{if(x+hw<this.camX||x-hw>this.camX+this.W)return;const a=T(x-hw,y-hh),b=T(x+hw,y);out.push([a[0],a[1],b[0],b[1],me])};
+  const p=this.p;if(p&&!p.dead&&this.state!=='TITLE')add(p.x,Math.min(GY,p.y||GY),18,92,1);
+  for(const e of this.en||[]){if(e.dead||e.hp<=0)continue;add(e.x,GY,Math.max(16,(e.w||40)*.42),(e.h||100)*.92,0)}
+  return out},
+ // 一块前景（精灵 mask 以 (dx,dy) 起、宽 dw 高 dh 画；flip=画时 scale(-1,1)）挡住身体的比例 ≥ 18% 就算遮挡。返回透明度系数（平滑、带滞后）
+ fgOcc(key,m,dx,dy,dw,dh,flip,bodies){const now=this.time,F=this._fo||(this._fo={}),o=F[key]||(F[key]={a:1,h:0,t:now});let dt=now-o.t;o.t=now;if(!(dt>=0&&dt<.2))dt=.016;
+  let hit=false;if(m&&m.w&&bodies.length){for(const r of bodies){let n=0,k=0;for(let i=0;i<4;i++)for(let j=0;j<7;j++){const sx=r[0]+(r[2]-r[0])*(i+.5)/4,sy=r[1]+(r[3]-r[1])*(j+.5)/7;const lx=flip?-sx:sx,u=(lx-dx)/dw,v=(sy-dy)/dh;n++;if(u<0||u>=1||v<0||v>=1)continue;if(m.a[Math.floor(v*m.h)*m.w+Math.floor(u*m.w)])k++}if(k/n>=.18){hit=true;break}}}
+  if(hit)o.h=.35;else o.h-=dt;const tg=o.h>0?.26:1;o.a+=(tg-o.a)*Math.min(1,dt*(tg<o.a?12:5));if(Math.abs(o.a-tg)<.01)o.a=tg;o.hit=hit;return o.a},
  drawFront(c){const W=this.W,t=this.time,wd=this.wd;
   // 贴地薄雾（远近层次）
   if(SV.set.fx){for(let i=0;i<3;i++){const x=((t*(14+i*7)+i*400-this.camX*.3)%(W+600))-300,y=GY-6+i*4;const g=c.createRadialGradient(x,y,10,x,y,320);g.addColorStop(0,this.wd.moon==='red'?'rgba(120,40,50,.13)':'rgba(150,160,190,.11)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(x-320,y-60,640,90)}}
@@ -80,8 +96,10 @@ Object.assign(Game.prototype,{
    else if(wd.wx==='embers'){c.fillStyle=`rgba(255,${110+a.s*90},40,${.4+.4*Math.sin(t*4+a.r)})`;c.fillRect(x,y,1.5+a.s*1.5,1.5+a.s*1.5)}
    else{c.save();c.translate(x+Math.sin(t+a.r)*20,y);c.rotate(t*2+a.r);c.fillStyle=wd.wx==='leaves'?`rgba(120,140,90,${.5+a.s*.3})`:`rgba(255,160,180,${.45+a.s*.35})`;c.beginPath();c.ellipse(0,0,3+a.s*2,1.5+a.s,0,0,7);c.fill();c.restore()}}
   // 前景竹林
-  if(F.bamboo&&(wd.deco.includes('bamboo')||wd.wx==='leaves'||wd.deco.includes('lantern'))){const f=F.bamboo,cv=frameCv('bamboo','base');const h=LH*1.05,w=h*f[2]/f[3];c.globalAlpha=.95;c.drawImage(cv,-w*.35+Math.sin(t*.7)*3,LH-h+20,w,h);c.save();c.scale(-1,1);c.drawImage(cv,-W-w*.4+Math.sin(t*.6)*3,LH-h+30,w*.9,h*.95);c.restore();c.globalAlpha=1}
-  else if(F.bamboo){const f=F.bamboo,cv=frameCv('bamboo','base');const h=LH*.8,w=h*f[2]/f[3];c.globalAlpha=.9;c.drawImage(cv,-w*.55,LH-h+40,w,h);c.globalAlpha=1}},
+  if(F.bamboo&&(wd.deco.includes('bamboo')||wd.wx==='leaves'||wd.deco.includes('lantern'))){const f=F.bamboo,cv=frameCv('bamboo','base'),m=this.fgMask(cv),bd=this.fgBodies(false);const h=LH*1.05,w=h*f[2]/f[3];
+   {const dx=-w*.35+Math.sin(t*.7)*3,dy=LH-h+20;c.globalAlpha=.95*this.fgOcc('bL',m,dx,dy,w,h,false,bd);c.drawImage(cv,dx,dy,w,h)}
+   {const dx=-W-w*.4+Math.sin(t*.6)*3,dy=LH-h+30;c.globalAlpha=.95*this.fgOcc('bR',m,dx,dy,w*.9,h*.95,true,bd);c.save();c.scale(-1,1);c.drawImage(cv,dx,dy,w*.9,h*.95);c.restore()}c.globalAlpha=1}
+  else if(F.bamboo){const f=F.bamboo,cv=frameCv('bamboo','base'),m=this.fgMask(cv);const h=LH*.8,w=h*f[2]/f[3],dx=-w*.55,dy=LH-h+40;c.globalAlpha=.9*this.fgOcc('bS',m,dx,dy,w,h,false,this.fgBodies(false));c.drawImage(cv,dx,dy,w,h);c.globalAlpha=1}},
  drawCuts(c){if(!this.cuts.length)return;c.save();c.globalCompositeOperation='lighter';for(const k of this.cuts){const a=k.l/k.ml,L=k.L*(1.15-a*.4);c.strokeStyle=k.c;c.globalAlpha=a;c.lineWidth=5*a+1;c.beginPath();c.moveTo(k.x-Math.cos(k.a)*L,k.y-Math.sin(k.a)*L);c.lineTo(k.x+Math.cos(k.a)*L,k.y+Math.sin(k.a)*L);c.stroke();c.strokeStyle='#fff';c.lineWidth=1.5*a;c.stroke()}c.restore()},
  // v60 关卡开场横幅给「危」让路：横幅（如「血月真源·4·天狗陨月」）约 2 秒，若这一帧有敌人的「危」/首领招式名（_lbF）压在横幅范围里，横幅在 0.3 秒内淡出、不再回来，免得开场就出招时看不清
  bnYield(c,s,sx){if(s._yt==null){const L=this._lbF;if(L&&L.length){c.save();c.font=`900 ${s.size}px SBSerif,serif`;const hw=Math.max(this.W*.3,c.measureText(s.t).width*.5+8)+6,hh=s.size*.85+6;c.restore();const y0=s.y-hh,y1=s.y+hh;if(this.zoom>=1.01||L.some(r=>r[2]>sx-hw&&r[0]<sx+hw&&r[3]>y0&&r[1]<y1))s._yt=this.time}}if(s._yt==null)return 1;const k=Math.max(0,1-(this.time-s._yt)/.3);if(k<=0)s.life=Math.min(s.life,.01);return k},
