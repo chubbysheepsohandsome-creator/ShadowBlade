@@ -4278,16 +4278,21 @@ if(vColor.b>vColor.g*1.25){float fjg=smoothstep(.45,.25,fn3(vFo*6.+vFs*1.7+3.));
 }`).replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
 {vec3 fd=vec3(fn3(vFo*3.1+vFs+7.)-.5,fn3(vFo*3.1+vFs+13.)-.5,fn3(vFo*3.1+vFs+19.)-.5);normal=normalize(normal+(mat3(viewMatrix)*(fd*.9+vec3(0.,1.1*fDay,0.))));}`).replace("#include <lights_lambert_pars_fragment>",ge.lights_lambert_pars_fragment.replace("float dotNL = saturate( dot( geometryNormal, directLight.direction ) );","float dotNL = saturate( ( dot( geometryNormal, directLight.direction ) + .6 * fDay ) / ( 1. + .6 * fDay ) ) + pow( saturate( dot( -geometryViewDir, directLight.direction ) ), 4. ) * .3;").replace("reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );","reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor ) * ( 1. + .55 * fDay );")).replace("#include <lights_fragment_end>",`#include <lights_fragment_end>
 {float fl=texture2D(fLamp,(vFw.xz-fLampB.xy)*fLampB.zw).r*fNight*fLampOn;if(fl>.003){float fu=.42+.58*saturate(.35-normalize(vFn).y*.75);float fhh=smoothstep(13.,5.5,vFw.y);reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.74,.46)*(fl*fu*fhh*2.4);}
-reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.05,.06,.085)*fNight;}`),qB(e,!0)},t.customProgramCacheKey=()=>"foliage4",t}var i0={value:new k(0,-1e4,0)};function qB(n,t){n.uniforms.tCut=i0,t||(n.vertexShader=n.vertexShader.replace("#include <common>",`#include <common>
+reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.05,.06,.085)*fNight;}`),qB(e,!0)},t.customProgramCacheKey=()=>"foliage4",t}var i0={value:new k(0,-1e4,0)};function qB(n,t){n.uniforms.tCut=i0,n.vertexShader=n.vertexShader.replace("#include <common>",`#include <common>
+varying float vTd;`).replace("#include <project_vertex>",`#include <project_vertex>
+vTd=1e3;
+#ifdef USE_INSTANCING
+{mat4 tim=modelMatrix*instanceMatrix;vec2 tr=vec2(length(tim[0].xyz)*1.15,length(tim[1].xyz));vec3 tdq=cameraPosition-tim[3].xyz;`+(t?"vTd=(length(vec3(tdq.x/tr.x,tdq.y/tr.y,tdq.z/tr.x))-1.)*min(tr.x,tr.y);":"float ts=tr.x/1.495,tcr=(tr.y/ts>4.?4.2:2.9)*ts;tdq.y-=tr.y+tcr*.6;tr=vec2(tcr*1.15,tcr*.85);vTd=(length(vec3(tdq.x/tr.x,tdq.y/tr.y,tdq.z/tr.x))-1.)*min(tr.x,tr.y);")+`}
+#endif`),t||(n.vertexShader=n.vertexShader.replace("#include <common>",`#include <common>
 varying vec3 vFw;`).replace("#include <project_vertex>",`#include <project_vertex>
 {vec4 fw=vec4(transformed,1.);
 #ifdef USE_INSTANCING
 fw=instanceMatrix*fw;
 #endif
 vFw=(modelMatrix*fw).xyz;}`)),n.fragmentShader=n.fragmentShader.replace("#include <common>",`#include <common>
-uniform vec3 tCut;`+(t?"":"varying vec3 vFw;")).replace("#include <clipping_planes_fragment>",`#include <clipping_planes_fragment>
+uniform vec3 tCut;varying float vTd;`+(t?"":"varying vec3 vFw;")).replace("#include <clipping_planes_fragment>",`#include <clipping_planes_fragment>
 {vec3 tq=vFw-cameraPosition;float tdc=length(tq);if(tdc<16.){vec3 tl=tCut-cameraPosition;float tt=clamp(dot(tq,tl)/max(dot(tl,tl),1e-3),0.,1.);
-float ta=min(smoothstep(1.8,4.2,tdc),tt>.93?1.:mix(.04,1.,smoothstep(.7,1.6,length(tq-tl*tt))));
+float ta=min(smoothstep(1.8,4.2,tdc),tt>.93?1.:mix(.04,1.,smoothstep(.7,1.6,length(tq-tl*tt))));ta=min(ta,smoothstep(2.6,3.2,vTd));
 if(ta<1.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>ta)discard;}}`)}function Hw(n){return XE(n,.001)}var Kw=`
 float gd=length(vWg-cameraPosition), gf=smoothstep(70.,240.,gd);
 vec3 gavg=textureLod(map,vMapUv,9.).rgb*diffuse;

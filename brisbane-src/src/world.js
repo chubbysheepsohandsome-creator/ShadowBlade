@@ -507,11 +507,13 @@ reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.05,.06,.085)*fNight;}`)
     treeCutSh(sh, true) }; m.customProgramCacheKey = () => 'foliage4'; return m }
 // 树冠/树干挡镜头：离相机 <4.2 m 或挡在相机→主角视线（半径 ~1.5 m）上的片元按屏幕抖动淡出（阴影不变）；TREE_CUT = 主角胸口位置，main.js 每帧写
 export const TREE_CUT = { value: new THREE.Vector3(0, -1e4, 0) };
+// 另按实例整体淡出：相机离这棵树冠椭球表面（树干按同一棵树的树冠位置估算，与树冠一起消失）<3.2 m 时整团/整根抖动消失（<2.6 m 全无），不再出现贴脸的大片网点"罩子"
 function treeCutSh(sh, hasFw) { sh.uniforms.tCut = TREE_CUT;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTd;').replace('#include <project_vertex>', '#include <project_vertex>\nvTd=1e3;\n#ifdef USE_INSTANCING\n{mat4 tim=modelMatrix*instanceMatrix;vec2 tr=vec2(length(tim[0].xyz)*1.15,length(tim[1].xyz));vec3 tdq=cameraPosition-tim[3].xyz;' + (hasFw ? 'vTd=(length(vec3(tdq.x/tr.x,tdq.y/tr.y,tdq.z/tr.x))-1.)*min(tr.x,tr.y);' : 'float ts=tr.x/1.495,tcr=(tr.y/ts>4.?4.2:2.9)*ts;tdq.y-=tr.y+tcr*.6;tr=vec2(tcr*1.15,tcr*.85);vTd=(length(vec3(tdq.x/tr.x,tdq.y/tr.y,tdq.z/tr.x))-1.)*min(tr.x,tr.y);') + '}\n#endif');
   if (!hasFw) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFw;').replace('#include <project_vertex>', '#include <project_vertex>\n{vec4 fw=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nfw=instanceMatrix*fw;\n#endif\nvFw=(modelMatrix*fw).xyz;}');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 tCut;' + (hasFw ? '' : 'varying vec3 vFw;')).replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 tCut;' + 'varying float vTd;' + (hasFw ? '' : 'varying vec3 vFw;')).replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
 {vec3 tq=vFw-cameraPosition;float tdc=length(tq);if(tdc<16.){vec3 tl=tCut-cameraPosition;float tt=clamp(dot(tq,tl)/max(dot(tl,tl),1e-3),0.,1.);
-float ta=min(smoothstep(1.8,4.2,tdc),tt>.93?1.:mix(.04,1.,smoothstep(.7,1.6,length(tq-tl*tt))));
+float ta=min(smoothstep(1.8,4.2,tdc),tt>.93?1.:mix(.04,1.,smoothstep(.7,1.6,length(tq-tl*tt))));ta=min(ta,smoothstep(2.6,3.2,vTd));
 if(ta<1.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>ta)discard;}}`) }
 function mergeVerts(g) { return mergeVertices(g, 1e-3) }
 // glass=true（玻璃写字楼）：按世界坐标的大尺度天空反射/斜向反光带（跨楼连续，不随 12m 贴图重复），远处把逐格细节淡化为整面平均色，消除远景马赛克/摩尔纹
