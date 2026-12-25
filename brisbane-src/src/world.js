@@ -445,7 +445,9 @@ function hipRoof(gb, r, y, col) { const ov = .5, a = r.L / 2 + ov, b = r.W / 2 +
   const c1 = P(-a, -b, 0), c2 = P(a, -b, 0), c3 = P(a, b, 0), c4 = P(-a, b, 0), r1 = P(-ra, 0, H), r2 = P(ra, 0, H); const sl = Math.hypot(b, H) / 1.6;
   const nrm = (p, q, s) => { const e1 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], e2 = [s[0] - p[0], s[1] - p[1], s[2] - p[2]]; let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]; const l = Math.hypot(...n) || 1; n = n.map(v => v / l); return n[1] < 0 ? n.map(v => -v) : n };
   gb.quad(c1, c2, r2, r1, nrm(c1, c2, r2), [0, 0], [2 * a / 1.6, 0], [(a + ra) / 1.6, sl], [(a - ra) / 1.6, sl], col); gb.quad(c3, c4, r1, r2, nrm(c3, c4, r1), [0, 0], [2 * a / 1.6, 0], [(a + ra) / 1.6, sl], [(a - ra) / 1.6, sl], col);
-  gb.tri(c2, c3, r2, nrm(c2, c3, r2), [0, 0], [2 * b / 1.6, 0], [b / 1.6, sl], col); gb.tri(c4, c1, r1, nrm(c4, c1, r1), [0, 0], [2 * b / 1.6, 0], [b / 1.6, sl], col) }
+  gb.tri(c2, c3, r2, nrm(c2, c3, r2), [0, 0], [2 * b / 1.6, 0], [b / 1.6, sl], col); gb.tri(c4, c1, r1, nrm(c4, c1, r1), [0, 0], [2 * b / 1.6, 0], [b / 1.6, sl], col);
+  // v158：檐口封檐板（.28 m 深色竖条，4 边 8 面）。以前屋面是零厚度的纸片，从低处斜看只剩一条悬在天上的细刀片
+  const fc = col.map(v => v * .62), fh = .28; for (const [p, q] of [[c1, c2], [c2, c3], [c3, c4], [c4, c1]]) { const mx = (p[0] + q[0]) / 2 - r.cx, mz = (p[2] + q[2]) / 2 - r.cz, l = Math.hypot(mx, mz) || 1; gb.quad([p[0], y - fh, p[2]], [q[0], y - fh, q[2]], q, p, [mx / l, 0, mz / l], [0, 0], [.1, 0], [.1, .05], [0, .05], fc) } }
 // ===== 树冠 LOD =====
 // 每个 400 m 树块有高模(320 面, 投影子)和低模(80 面, 不投影子)两个 InstancedMesh。离相机 < TREE_LOD_CFG.d 的树用高模，
 // 其余用低模；整块都近/都远时只切可见性，跨界的块按树重排实例（近的写进高模、远的写进低模）。相机移动 > 8 m 才重算。
