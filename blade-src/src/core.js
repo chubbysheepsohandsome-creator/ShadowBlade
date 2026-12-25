@@ -542,9 +542,9 @@ this.en.splice(i,1);if(e.clone)return;if(!silent)this.smAdd(e.boss?10:e.named?6:
   this.drawGround(c);if(this.mode==='world'&&window.drawWorld)drawWorld(c,this,false);this.drawHazards(c,false);
   for(const cl of this.clouds){const g=c.createRadialGradient(cl.x,GY-30,5,cl.x,GY-30,cl.r*1.2);g.addColorStop(0,`rgba(90,200,90,${.25*Math.min(1,cl.life)})`);g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(cl.x-cl.r*1.2,GY-130,cl.r*2.4,140)}
   for(const k of this.corpses){const fr=k.t<.12?'_31':k.t<.3?'_38':k.t<.5?'_32':'_33';drawFrame(c,fr,k.v,k.x,GY,k.face,k.sc,k.t>1.8?Math.max(0,1-(k.t-1.8)/.8):1)}
-  if(this.vill){const v=this.vill;drawFrame(c,'_1',v.flash>0?'flash~':'villager~',v.x,GY,-1,.9);c.fillStyle='rgba(10,8,14,.85)';c.fillRect(v.x-26,GY-112,52,6);c.fillStyle='#86efac';c.fillRect(v.x-25,GY-111,50*Math.max(0,v.hp/v.max),4);c.fillStyle='#fff';c.font='900 10px SBSerif,serif';c.textAlign='center';c.fillText('村人',v.x,GY-117)}
+  if(this.vill){const v=this.vill;drawFrame(c,'_1',v.flash>0?'flash~':'villager~',v.x,GY,-1,.9)}
   c.globalCompositeOperation='lighter';for(const a of this.after)drawFrame(c,a.f,a.c,a.x,a.y,a.face,1,a.a*.6);c.globalCompositeOperation='source-over';
-  if(this.mode==='world'&&window.drawWorld)drawWorld(c,this,'mid');this._lbF=[];this.dgGroup();this._dQ=[];for(const e of this.en)this.drawEnemy(c,e);
+  if(this.mode==='world'&&window.drawWorld)drawWorld(c,this,'mid');this._lbF=[];this.dgGroup();this._dQ=[];if(this.vill)this.villTag(c);for(const e of this.en)this.drawEnemy(c,e);
   this.drawPlayer(c);{const q=this._dQ;this._dQ=null;for(const f of q)f()}
   this.drawFX(c);this.drawCuts(c);this.drawHazards(c,true);if(this.mode==='world'&&window.drawWorld)drawWorld(c,this,true);c.restore();
   this.drawFront(c);if(this.mode==='world'&&window.drawNpcTags)drawNpcTags(c,this);if(this.texts.length){c.save();c.translate(ox,oy);if(this.zoom>1.001){const zx=this.zx-this.camX;c.translate(zx,this.zy);c.scale(this.zoom,this.zoom);c.translate(-zx,-this.zy)}c.translate(-this.camX,0);this.drawTexts(c);c.restore()}this.drawOverlay(c);if(this.drawEdge)this.drawEdge(c);if(this.mode==='world')drawWorldHUD(c,this);if(this.ghostBtns)this.ghostBtns()}
@@ -579,6 +579,14 @@ this.en.splice(i,1);if(e.clone)return;if(!silent)this.smAdd(e.boss?10:e.named?6:
  ribbon(c,p,t){if(p.dead)return;const hx=p.x-p.face*6,hy=p.y-84+(p.st==='ATTACK'?4:0);const sp=clamp(-p.vx/300,-1.4,1.4)-p.face*.55;c.save();c.strokeStyle='#c81e3a';c.lineCap='round';for(let k=0;k<2;k++){const L=26+k*8,ph=t*(9+k*2)+k;c.lineWidth=3-k;c.beginPath();c.moveTo(hx,hy);const x1=hx+sp*L*.5,y1=hy+4+Math.sin(ph)*3,x2=hx+sp*L,y2=hy+8+k*4+Math.sin(ph+1.3)*5+(Math.abs(p.vx)<40?10:0);c.quadraticCurveTo(x1,y1,x2,y2);c.stroke()}c.restore()}
  // v59 敌人的「危」与招式名在玩家之后再画：挤在一起时避让出来的标签不会被玩家身体挡住
  dq(f){if(this._dQ)this._dQ.push(f);else f()}
+ /* v63 护送村人：村人的名牌 + 血条放进本帧标签表（_lbF），敌人的「危」/招式名会让开，不再盖住你要保护的人；
+    名牌改在敌人和玩家之后绘制（_dQ 队列最前），不会被冲上来的足轻身体挡住。挨打时血条闪红 + 轻微抖动，♥≤5 时名牌变红。 */
+ villTag(c){const v=this.vill,cx=v.x-this.camX,r=[cx-29,GY-130,cx+29,GY-101,v];if(!v.dead)this._lbF.push(r);v._tgR=r;
+  this.dq(()=>{if(v.dead)return;c.save();const hf=v.flash>0?Math.min(1,v.flash/.3):0,j=hf?Math.sin(this.time*70)*1.6*hf:0,low=v.hp<=5;c.translate(j,0);
+   c.fillStyle='rgba(10,8,14,.88)';c.beginPath();c.roundRect?c.roundRect(v.x-28,GY-129,56,27,5):c.rect(v.x-28,GY-129,56,27);c.fill();
+   c.strokeStyle=hf?`rgba(248,113,113,${.5+.5*hf})`:low?'rgba(248,113,113,.55)':'rgba(134,239,172,.45)';c.lineWidth=1;c.stroke();
+   c.fillStyle='rgba(255,255,255,.12)';c.fillRect(v.x-24,GY-110,48,4);c.fillStyle=hf?'#fca5a5':low?'#f87171':'#86efac';c.fillRect(v.x-24,GY-110,48*Math.max(0,v.hp/v.max),4);
+   c.fillStyle=low?'#fecaca':'#f0fdf4';c.font='900 11px SBSerif,serif';c.textAlign='center';c.textBaseline='alphabetic';c.fillText('村人 ❤'+Math.max(0,v.hp),v.x,GY-114);c.restore()})}
  drawEnemy(c,e){const t=this.time;let fr;const sp=e.set==='spear';
   if(e.st==='BROKEN')fr='_8';else if(e.st==='STUN'||e.st==='HURT')fr='_31';
   else if(e.st==='WINDUP'){const k=e.atk;fr=k==='ACT'?(sp?'_27':'_37'):sp?(k==='SWEEP'?'_8':'_27'):k==='SWEEP'?'_8':k==='THRUST'?'_37':k==='GRAB'?'_14':'_24'}
