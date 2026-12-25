@@ -116,6 +116,10 @@ body.jpb #job{max-height:calc(100% - max(90px,calc(var(--sb) + 80px)) - var(--pb
 @media (max-width:430px){body.rot.jpb.tst #job small{display:none}}
 /* <=330 px tall (and 740x300, i5 568x320): no room for three stacked boxes -> the toast takes the property box's slot for its ~2.4 s, the box comes back after */
 @media (max-height:330px){body:not(.rot).jpb.tst #propBox{visibility:hidden}body:not(.rot).jpb.tst #toast{top:max(6px,var(--st))}}
+/* 2026-12-26: the story/ped dialog sat at the bottom centre over the handbrake/horn/gun buttons (every size, tab 1024x768 too), the 🗺/⏸ row and (i5) the HUD + minimap, and took their taps -> it moves to the free top band between the HUD and the minimap (covers only the district/objective pill while it is up); short screens get a compact font */
+#dlg{top:max(6px,var(--st));bottom:auto;left:calc((var(--sl) + 140px + 100% - max(10px,var(--sr)) - 214px)/2);width:min(620px,calc(100% - var(--sl) - 140px - max(10px,var(--sr)) - 222px));box-sizing:border-box}
+@media (max-height:430px){body:not(.rot) #dlg{padding:6px 12px}body:not(.rot) #dlg b{font-size:13px}body:not(.rot) #dlg p{margin:2px 0;font-size:13px;line-height:1.45}body:not(.rot) #dlg small{font-size:11px}}
+@media (max-width:430px){body.rot #dlg{padding:6px 12px}body.rot #dlg b{font-size:13px}body.rot #dlg p{margin:2px 0;font-size:13px;line-height:1.45}body.rot #dlg small{font-size:11px}}
 @media (max-width:330px){body.rot.jpb.tst #propBox{visibility:hidden}body.rot.jpb.tst #toast{top:max(6px,var(--st))}}
 </style></head><body>
 <div id="app"><canvas id="cv"></canvas>
