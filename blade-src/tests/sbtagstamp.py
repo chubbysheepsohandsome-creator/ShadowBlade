@@ -1,5 +1,6 @@
 # v50: the big canvas stamp of 神闪 (and 斩/崩/踏…) used to print over an NPC name tag and its quest 「!」 for ~0.5 s.
 # Now a tag whose rect (incl. the 「!/?」 mark) overlaps a live stamp eases to faint and comes back after.
+# v62: the 斩 stamp goes on the rightmost tag (tags under the touch buttons now slide left, so a fixed +400 can miss them).
 # Floating texts are cleared so only the stamp can cause the fade. usage: python3 tests/sbtagstamp.py [outdir]
 import asyncio,json,sys,os
 from playwright.async_api import async_playwright
@@ -16,7 +17,7 @@ async def run(b,name,w,h):
     for nid in ['sayo','smith','elder']:
         mk=await pg.evaluate(f"(()=>{{const n=WORLD.npcs.find(n=>n.id==='{nid}');G.p.x=n.x;return questMark('{nid}')}})()");await pg.wait_for_timeout(1500)
         # a real 神闪 right under the tag, then drop the floating texts so only the stamp is left
-        await pg.evaluate("G.p.inv=0;G.p.dodgeAt=G.time;G.p.nmAt=null;G.nearMiss('NORMAL',{x:G.p.x+60});G.texts.length=0;G.stamp('斩',G.p.x+400,GY-150,'#e11d48',78)")
+        await pg.evaluate("G.p.inv=0;G.p.dodgeAt=G.time;G.p.nmAt=null;G.nearMiss('NORMAL',{x:G.p.x+60});G.texts.length=0;(()=>{const R=(G._tagR||[]).slice().sort((a,b)=>b[2]-a[2])[0];G.stamp('斩',R&&R[2]>G.W*.55?G.camX-(G.kx||0)+(R[0]+R[2])/2:G.p.x+400,GY-150,'#e11d48',78)})()")
         await pg.wait_for_timeout(90);await pg.evaluate("G.texts.length=0")
         await pg.wait_for_timeout(150);r0=await pg.evaluate(ST%'.55')
         await pg.screenshot(path=f'{OUT}/ts_{name}_{nid}.png')

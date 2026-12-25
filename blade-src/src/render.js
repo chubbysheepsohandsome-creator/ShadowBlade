@@ -4,6 +4,10 @@ Object.assign(Game.prototype,{
   if($('hud').classList.contains('hide'))return this._hudR=out;
   for(const id of ['pl','stats','bMap','pauseB','wave','obj','bnt','boss','combo']){const e=$(id);if(!e||!e.offsetWidth||e.classList.contains('hide'))continue;if(id==='combo'&&!cbOn)continue;if((id==='wave'||id==='obj'||id==='bnt')&&!e.textContent.trim())continue;const r=e.getBoundingClientRect();if(r.width<2||r.height<2)continue;out.push([r.left/S-2,-999,r.right/S+2,r.bottom/S+2])}
   return this._hudR=out},
+ // v62 触控按钮（含「交谈」）在画布上的矩形 [l,t,r,b]（画布单位），给名牌避让用；.25 秒缓存，按钮显隐立即生效
+ ctlRects(){const ids=['bSlash','bParry','bJump','bDash','bArt','bTool','bHeal','bAct','bSwap'],k=ids.map(i=>{const e=$(i);return e&&e.offsetWidth&&!e.classList.contains('hide')?1:0}).join('');
+  if(this._ctR&&this.time-this._ctT<.25&&this._ctK===k)return this._ctR;this._ctT=this.time;this._ctK=k;const S=this.S,out=[];
+  if(!$('ctl').classList.contains('hide'))ids.forEach((i,n)=>{if(k[n]!=='1')return;const r=$(i).getBoundingClientRect();if(r.width>2)out.push([r.left/S,r.top/S,r.right/S,r.bottom/S])});return this._ctR=out},
  // 敌人头顶的提示（首领招式名、「危」警示）避开顶部 HUD：矩形 [sx-hw,y-up,sx+hw,y+dn]（画布单位，sx 为屏幕横坐标）压住 HUD 时下移到它下方
  // （小幅横移 ≤64 也可），不越过 GY-20；extra 为还要避开的矩形；结果按对象/键缓和移动并粘住，返回 [dx,dy]
  // v58 同一种「危」叠在一起：几名杂兵（不含首领与分身）同时出同一类招、头顶标签会互相压住时，只画一个「危」，放在他们中间，标签后加「×N」（不同类的标签、首领的「危」与招式名在 drawEnemy 里经 _lbF 互相避让）
