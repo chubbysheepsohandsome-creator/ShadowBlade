@@ -159,6 +159,8 @@ vec2 sp=wr*1.7+vec2(uT*.45,uT*.27);float sn=rvN(sp)*rvN(sp*1.63+vec2(3.3,7.1));f
   material.customProgramCacheKey = () => 'river-v2'; return material }
 // 雨夜湿路面倒影：路灯在湿沥青上拉出的竖向光带（朝向镜头、位于镜面反射点附近），只在 ndWet>0 且夜里画。
 // 每个 400 m 块一个合并网格；不下雨或白天 material.visible=false → 0 draw call。
+// v159: a reflection only shows on a surface below eye level — streaks of lamps above the camera (Story Bridge deck seen from the
+// park below) used to lie flat overhead and read as tall yellow sky beams; they now fade out when the lamp base is < 1.2 m below the eye.
 export const WET_STREAK = { mat: null };
 export function wetLampStreaks(scene, LAMPS) {
   const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: false,
@@ -166,7 +168,7 @@ export function wetLampStreaks(scene, LAMPS) {
     vertexShader: `attribute vec2 aQ;uniform float uK;varying vec2 vQ;varying float vA;
 void main(){vec3 a=position;vec2 d=cameraPosition.xz-a.xz;float D=max(length(d),.001);d/=D;vec2 s=vec2(-d.y,d.x);float hl=7.4;float hc=max(cameraPosition.y-a.y,.4);
 float c0=D*hl/(hl+hc);float L=clamp(D*.2,1.4,24.);vec3 p=a;p.xz+=d*(c0+aQ.y*L)+s*aQ.x*(1.05+D*.004);p.y+=.12;
-vA=uK*smoothstep(4.,12.,D)*(1.-smoothstep(130.,300.,D));if(vA<.003)p=a;vQ=aQ;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+vA=uK*smoothstep(4.,12.,D)*(1.-smoothstep(130.,300.,D))*smoothstep(.3,1.2,cameraPosition.y-a.y);if(vA<.003)p=a;vQ=aQ;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
     fragmentShader: `uniform vec3 uCol;varying vec2 vQ;varying float vA;
 void main(){float w=exp(-vQ.x*vQ.x*4.5);float l=1.-smoothstep(.15,1.,abs(vQ.y));float core=exp(-vQ.x*vQ.x*30.)*(1.-smoothstep(0.,.8,abs(vQ.y+.25)));
 float flick=.82+.18*sin(vQ.y*9.+vQ.x*3.);gl_FragColor=vec4(uCol*(w*l*.85*flick+core*.75)*vA,1.);}` });
@@ -199,9 +201,9 @@ export function wetCarLampMat(m) { m.onBeforeCompile = sh => { sh.uniforms.ndWet
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aWet;uniform float ndWet;varying float vWK;').replace('#include <project_vertex>', `#include <project_vertex>
 vWK=1.;if(aWet.x>.5){vec3 a=(modelMatrix*vec4(transformed,1.)).xyz;vec2 d=cameraPosition.xz-a.xz;float D=max(length(d),.001);d/=D;vec2 s=vec2(-d.y,d.x);float hl=aWet.y;float hc=max(cameraPosition.y-a.y,.3);
 vec2 q=uv*2.-1.;float c0=D*hl/(hl+hc);float L=clamp(D*.18,.5,aWet.w);vec3 p=a;p.xz+=d*(c0+q.y*L)+s*q.x*aWet.z;p.y+=.05;
-vWK=ndWet*smoothstep(1.5,5.,D)*(1.-smoothstep(110.,220.,D));if(vWK<.003)p=a;mvPosition=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mvPosition;}`);
+vWK=ndWet*smoothstep(1.5,5.,D)*(1.-smoothstep(110.,220.,D))*smoothstep(.3,1.2,cameraPosition.y-a.y);if(vWK<.003)p=a;mvPosition=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mvPosition;}`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWK;').replace('#include <opaque_fragment>', 'outgoingLight*=vWK;\n#include <opaque_fragment>') };
-  m.customProgramCacheKey = () => 'carlamp-wet-v1'; return m }
+  m.customProgramCacheKey = () => 'carlamp-wet-v2'; return m }
 // 故事桥夜间河面倒影：每个节间两侧一条冷白光带（桥面高度 → 桁架顶高度的镜像落在水面上，从桥脚朝镜头铺开），
 // 外加一条暖色的桥面灯带；波纹随时间打碎光带。只在河面上画（桥周边 1.6 km 的 4 m/格水面遮罩），夜里才可见，1 个 draw call。
 export const STORY_REFL = { mats: [] };
