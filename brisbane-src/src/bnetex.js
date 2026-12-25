@@ -283,10 +283,36 @@ function asphalt() { const W = 512, H = 512; const [c, x] = cv(W, H); x.fillStyl
   for (let i = 0; i < 18; i++) { x.fillStyle = `rgba(30,30,32,${rr(.04, .1)})`; x.beginPath(); x.ellipse(R() * W, R() * H, rr(30, 120), rr(20, 70), R() * 3, 0, 7); x.fill() }
   x.strokeStyle = 'rgba(25,25,25,.35)'; x.lineWidth = 1.2; for (let i = 0; i < 6; i++) { let px = R() * W, py = R() * H; x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 8; k++) { px += rr(-18, 18); py += rr(-18, 18); x.lineTo(px, py) } x.stroke() }
   for (let i = 0; i < 8; i++) { x.fillStyle = `rgba(20,20,20,${rr(.05, .12)})`; x.fillRect(0, R() * H, W, rr(2, 6)) } return T(c) }
-function sidewalk() { const W = 512, H = 512; const [c, x] = cv(W, H); x.fillStyle = '#b5b0a6'; x.fillRect(0, 0, W, H); noise(x, W, H, 26, 30000);
-  for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) { const t2 = rr(-10, 10); x.fillStyle = `rgba(${170 + t2},${165 + t2},${155 + t2},.35)`; x.fillRect(k * 128 + 2, r * 128 + 2, 124, 124) }
-  x.strokeStyle = 'rgba(60,55,50,.45)'; x.lineWidth = 3; for (let k = 0; k <= 4; k++) { x.beginPath(); x.moveTo(k * 128, 0); x.lineTo(k * 128, H); x.stroke(); x.beginPath(); x.moveTo(0, k * 128); x.lineTo(W, k * 128); x.stroke() }
-  for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(70,60,50,${rr(.05, .14)})`; x.beginPath(); x.arc(R() * W, R() * H, rr(2, 9), 0, 7); x.fill() } return T(c) }
+// 人行道（v158）：5 m 瓦片 = 4×4 块 1.25 m 现浇混凝土板。低频斑驳、细骨料、每块板色调不同（一块新补的深色板），
+// 细锯缝（暗线 + 一侧亮边）比旧版淡得多，接缝和路的方向不一致时不再像斜着的白瓷砖；发丝裂缝、雨渍、口香糖点、锈斑、角部崩边。
+// 自带 PRNG，并空转旧版用掉的 180176 次 R()，后面的贴图（leaves / grass / shop）随机序列不变。
+function sidewalk() { for (let i = 0; i < 180176; i++) R(); const W = 512, H = 512, S = 128; const [c, x] = cv(W, H); let q = 6151; const L = () => (q = (q * 16807) % 2147483647) / 2147483647;
+  const wrap = (f) => { for (const ox of [-W, 0, W]) for (const oy of [-H, 0, H]) f(ox, oy) };
+  const blob = (cx, cy, r, col, a, sy = 1) => wrap((ox, oy) => { x.save(); x.translate(cx + ox, cy + oy); x.scale(1, sy); const g = x.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(-r, -r, r * 2, r * 2); x.restore() });
+  x.fillStyle = '#aca89f'; x.fillRect(0, 0, W, H);
+  // 每块板：色调 ±、冷暖微差；一块补过的新板更深更灰
+  const patch = Math.floor(L() * 16); for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) { const t = (L() - .5) * 16, w = (L() - .5) * 5, np = r * 4 + k === patch;
+    x.fillStyle = np ? 'rgb(161,160,155)' : `rgb(${173 + t + w | 0},${169 + t | 0},${160 + t - w | 0})`; x.fillRect(k * S, r * S, S, S) }
+  // 低频斑驳（亮 / 暗）
+  for (let k = 0; k < 70; k++) { const dk = L() < .55; blob(L() * W, L() * H, 18 + L() * 70, dk ? '70,64,56' : '235,232,224', .03 + L() * .05) }
+  // 雨渍 / 油渍 / 树荫下的绿灰色水渍
+  for (let k = 0; k < 9; k++) { const g = L() < .35; blob(L() * W, L() * H, 10 + L() * 34, g ? '78,88,70' : '58,52,46', .06 + L() * .07, .5 + L() * .5) }
+  // 细骨料：小颗亮 / 暗石子
+  for (let k = 0; k < 26000; k++) { const v = L() < .5 ? 60 + L() * 50 | 0 : 200 + L() * 55 | 0; x.fillStyle = `rgba(${v},${v - 2},${v - 6},${.05 + L() * .13})`; const z = .6 + L() * 1.4; x.fillRect(L() * W, L() * H, z, z) }
+  // 气孔
+  for (let k = 0; k < 900; k++) { x.fillStyle = `rgba(50,46,40,${.12 + L() * .18})`; x.beginPath(); x.arc(L() * W, L() * H, .5 + L() * .9, 0, 7); x.fill() }
+  // 发丝裂缝（从接缝或板角起）
+  for (let k = 0; k < 7; k++) { let X = Math.floor(L() * 4) * S + (L() < .5 ? 0 : L() * S), Y = Math.floor(L() * 4) * S + L() * S, a = L() * 6.3; x.strokeStyle = `rgba(45,40,35,${.18 + L() * .14})`; x.lineWidth = .8;
+    const pts = [[X, Y]]; for (let j = 0, n = 5 + L() * 8; j < n; j++) { a += (L() - .5) * 1.1; X += Math.cos(a) * 7; Y += Math.sin(a) * 7; pts.push([X, Y]) } wrap((ox, oy) => { x.beginPath(); x.moveTo(pts[0][0] + ox, pts[0][1] + oy); for (const [u, v] of pts) x.lineTo(u + ox, v + oy); x.stroke() }) }
+  // 口香糖点 / 小污点
+  for (let k = 0; k < 34; k++) { const X = L() * W, Y = L() * H, r = 1 + L() * 2.2; x.fillStyle = `rgba(40,38,36,${.2 + L() * .25})`; x.beginPath(); x.ellipse(X, Y, r, r * (.7 + L() * .3), L() * 3, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.08)'; x.beginPath(); x.arc(X - r * .3, Y - r * .3, r * .45, 0, 7); x.fill() }
+  // 锈斑（以前的金属件位置）
+  for (let k = 0; k < 2; k++) blob(L() * W, L() * H, 6 + L() * 9, '125,72,38', .14 + L() * .1, .6);
+  // 锯缝：暗线 2 px + 下一侧 1 px 亮边，缝边略脏；角部偶尔崩边
+  x.fillStyle = 'rgba(70,64,58,.07)'; for (let k = 0; k < 4; k++) { x.fillRect(k * S - 4, 0, 8, H); x.fillRect(0, k * S - 4, W, 8) }
+  for (let k = 0; k < 4; k++) { x.fillStyle = 'rgba(58,53,47,.42)'; x.fillRect(k * S, 0, 1.6, H); x.fillRect(0, k * S, W, 1.6); x.fillStyle = 'rgba(255,253,246,.16)'; x.fillRect(k * S + 1.6, 0, 1, H); x.fillRect(0, k * S + 1.6, W, 1) }
+  for (let k = 0; k < 6; k++) { const X = Math.floor(L() * 4) * S, Y = Math.floor(L() * 4) * S, r = 3 + L() * 4; wrap((ox, oy) => { x.fillStyle = 'rgba(70,64,57,.28)'; x.beginPath(); x.moveTo(X + ox, Y + oy - r); x.lineTo(X + ox + r * (.6 + L() * .6), Y + oy + (L() - .5) * r); x.lineTo(X + ox, Y + oy + r); x.lineTo(X + ox - r * .8, Y + oy); x.closePath(); x.fill() }) }
+  return T(c) }
 function leaves() { const W = 128, H = 128; const [c, x] = cv(W, H); x.fillStyle = '#c8c8c8'; x.fillRect(0, 0, W, H); for (let i = 0; i < 700; i++) { const v = rr(90, 255) | 0; x.fillStyle = `rgba(${v},${v},${v},.8)`; x.beginPath(); x.ellipse(R() * W, R() * H, rr(1.5, 4), rr(1, 2.5), R() * 3, 0, 7); x.fill() } return T(c) }
 function grass() { const W = 512, H = 512; const [c, x] = cv(W, H); x.fillStyle = '#5f7f3e'; x.fillRect(0, 0, W, H);
   for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(${R() < .5 ? '70,100,40' : '120,130,70'},${rr(.08, .22)})`; x.beginPath(); x.ellipse(R() * W, R() * H, rr(10, 50), rr(8, 40), R() * 3, 0, 7); x.fill() }
