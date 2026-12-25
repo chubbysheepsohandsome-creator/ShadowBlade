@@ -78,7 +78,7 @@ float side=smoothstep(9.,13.5,abs(vSb.x));float fl=(pool+wash)*mix(.55,1.,side);
 vec3 tint=mix(vec3(1.,.97,.9),vec3(.72,.8,1.15),smoothstep(6.,34.,y));
 totalEmissiveRadiance*=fl*tint*(diffuseColor.rgb*.9+.03);}`) };
   m.customProgramCacheKey = () => 'storybridge'; BRIDGE_MAT = m; return m }
-export function ndCityHall(scene) { const h = art().model('brisbane-city-hall', art().cityHall); h.material = hallMat(); h.position.set(-157.6, 0, -92.4); h.rotation.y = 2.285; h.scale.set(1.22, 1, 1.52); h.receiveShadow = h.castShadow = true; scene.add(h); hallShadowProxy(h); return h.material }
+export function ndCityHall(scene) { const h = art().model('brisbane-city-hall', art().cityHall); h.material = hallMat(); h.position.set(-157.6, 0, -92.4); h.rotation.y = 2.285; h.scale.set(1.22, 1, 1.52); h.receiveShadow = h.castShadow = true; scene.add(h); hallShadowProxy(h); hallColourLod(h); return h.material }
 // v149 City Hall shadow proxy: the hall (12.8k tris, faceted) was drawn in full in the shadow depth pass too (~10 % of the spawn
 // frame's triangles). Once the bundled meshopt simplifier is ready, a position-only welded + simplified copy (error HALLSH.err of
 // the hall's extent, ~10 cm, below the 1024² shadow texel of ~14 cm) becomes the shadow caster and the hall itself stops casting.
@@ -95,6 +95,33 @@ function hallShadowProxy(h) { try { MeshoptSimplifier.ready.then(() => { if (!HA
   const m = new THREE.Mesh(pg, h.material); m.name = 'hall-shadow'; m.castShadow = true; m.receiveShadow = false;
   m.onBeforeShadow = () => { pg.drawRange.count = Infinity }; m.onAfterShadow = () => { pg.drawRange.count = -1 };
   h.add(m); h.castShadow = false; HALLSH.proxy = m } catch (e) { HALLSH.why = String(e) } }).catch(() => { }) } catch (e) { } }
+// v162 City Hall colour-pass LOD: the hall is the biggest single draw in the CBD (12.8k tris, 1 call) and, with its 87 m tower,
+// is in view from much of the map. Once the simplifier is ready, a copy welded by position + vertex colour (colour borders are
+// locked seams, so the window / roof / stone regions the night-window and masonry shaders key on keep their outlines) is
+// simplified to error HALLLOD.err of the hall's extent (~17 cm, 4.7k tris) and rebuilt flat-shaded (the hall is faceted, so
+// face normals = the original ones). hallLodSync (main loop, before render) swaps h.geometry to it when the camera is
+// > HALLLOD.d m from the hall centre (back at d − 10), where one screen pixel is ~0.7 m; at 95 m the window reveals visibly
+// collapsed (tried), and a crease-preserving weld gave no reduction at all (the triangulation is already minimal).
+// Same material, same single call; the shadow proxy (v149) is untouched. HALLLOD.on=false or any failure -> full hall always.
+export const HALLLOD = { on: true, d: 190, err: .002, lock: true, tris: [0, 0], g: null, full: null, h: null, far: false };
+function hallColourLod(h) { try { MeshoptSimplifier.ready.then(() => hallLodBuild(h)).catch(() => { }) } catch (e) { } }
+function hallLodBuild(h) { try {
+  const g = HALLLOD.full || h.geometry, pa = g.attributes.position, ca = g.attributes.color, n = pa.count, P = [], C = [], map = new Uint32Array(n), key = new Map();
+  if (!ca || g.attributes.uv || g.groups.length) return;
+  for (let i = 0; i < n; i++) { const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i), k = x.toFixed(4) + ',' + y.toFixed(4) + ',' + z.toFixed(4) + ',' + ca.getX(i).toFixed(3) + ',' + ca.getY(i).toFixed(3) + ',' + ca.getZ(i).toFixed(3);
+    let w = key.get(k); if (w === undefined) { w = P.length / 3; key.set(k, w); P.push(x, y, z); C.push(ca.getX(i), ca.getY(i), ca.getZ(i)) } map[i] = w }
+  const ix = g.index, len = ix ? ix.count : n, all = new Uint32Array(len); for (let i = 0; i < len; i++) all[i] = map[ix ? ix.getX(i) : i];
+  const PF = new Float32Array(P); const [d] = MeshoptSimplifier.simplify(all, PF, 3, 12, HALLLOD.err, HALLLOD.lock ? ['LockBorder'] : []); HALLLOD.tris = [len / 3, d ? d.length / 3 : 0]; if (!d || d.length < 12 || d.length > len * .8) return;
+  const m = d.length, pos = new Float32Array(m * 3), nor = new Float32Array(m * 3), col = new Float32Array(m * 3), A = new THREE.Vector3(), B = new THREE.Vector3(), Cc = new THREE.Vector3(), F = new THREE.Vector3();
+  for (let j = 0; j + 2 < m; j += 3) { A.fromArray(PF, d[j] * 3); B.fromArray(PF, d[j + 1] * 3); Cc.fromArray(PF, d[j + 2] * 3); F.subVectors(Cc, B).cross(A.clone().sub(B)).normalize();
+    for (let t = 0; t < 3; t++) { const w = d[j + t], o = (j + t) * 3; for (let c = 0; c < 3; c++) { pos[o + c] = PF[w * 3 + c]; col[o + c] = C[w * 3 + c] } nor[o] = F.x; nor[o + 1] = F.y; nor[o + 2] = F.z } }
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); lg.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); lg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  if (!g.boundingSphere) g.computeBoundingSphere(); lg.boundingSphere = g.boundingSphere.clone(); if (g.boundingBox) lg.boundingBox = g.boundingBox.clone();
+  HALLLOD.g = lg; HALLLOD.full = g; HALLLOD.h = h } catch (e) { HALLLOD.why = String(e) } }
+HALLLOD.rebuild = e => { const h = HALLLOD.h; if (!h || !HALLLOD.full) return; HALLLOD.err = e; h.geometry = HALLLOD.full; HALLLOD.far = false; hallLodBuild(h); return HALLLOD.tris };
+const HLV = new THREE.Vector3();
+export function hallLodSync(camera) { const L = HALLLOD, h = L.h; if (!h || !L.g) return; HLV.copy(L.full.boundingSphere.center).applyMatrix4(h.matrixWorld);
+  const dd = camera.position.distanceTo(HLV), far = L.on && (L.far ? dd > L.d - 10 : dd > L.d); if (far === L.far && h.geometry === (far ? L.g : L.full)) return; L.far = far; h.geometry = far ? L.g : L.full }
 // 市政厅砂岩：世界坐标的方石砌缝（远处淡出防摩尔纹）+ 每块色差 + 底部污渍；窗玻璃按唯一颜色识别，夜里随机亮灯 + 立面暖色泛光：墙脚每 5.6 m 一盏上照灯，扇形光斑随高度变宽变暗，乘砂岩底色保留砌缝（emissiveIntensity 由 setNight 控制）
 function hallMat() { const g = new THREE.Color(0x2f4650), G = `vec3(${g.r.toFixed(4)},${g.g.toFixed(4)},${g.b.toFixed(4)})`;
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffcf96, emissiveIntensity: 0 });
