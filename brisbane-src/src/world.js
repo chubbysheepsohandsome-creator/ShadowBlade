@@ -433,7 +433,9 @@ function shopFront(gb, x1, z1, x2, z2, nx, nz, L) { const P = (t, o, y) => [x1 +
     gb.quad(P(t0, .08, .25), P(t1, .08, .25), P(t1, .08, 3.3), P(t0, .08, 3.3), [nx, 0, nz], [u0, vb], [u1, vb], [u1, vt], [u0, vt], C3(0xf4f4f4, gv * .6));
     gb.quad(P(t0, .1, 3.3), P(t1, .1, 3.3), P(t1, .1, 3.55), P(t0, .1, 3.55), [nx, 0, nz], W1, W1, W1, W1, C3(0xe8e1d4)) }
   // 遮阳棚（顶面 / 前沿 / 棚底：浅色吊顶 + 夜间筒灯微亮，避免从路面看上去是一块黑板）
-  const a1 = P(0, .05, 3.9), a2 = P(1, .05, 3.9), a3 = P(1, 1.7, 3.6), a4 = P(0, 1.7, 3.6); const n2 = [nx * .2, 1, nz * .2]; gb.quad(a1, a2, a3, a4, n2, W0, W0, W0, W0, C3(aw)); gb.quad(a4, a3, P(1, 1.7, 3.35), P(0, 1.7, 3.35), [nx, 0, nz], W0, W0, W0, W0, C3(aw, -.1));
+  const a1 = P(0, .05, 3.9), a2 = P(1, .05, 3.9), a3 = P(1, 1.7, 3.6), a4 = P(0, 1.7, 3.6); const n2 = [nx * .2, 1, nz * .2]; gb.quad(a1, a2, a3, a4, n2, W0, W0, W0, W0, C3(aw)); const dk = k => C3(aw).map(v => v * k); gb.quad(a4, a3, P(1, 1.7, 3.35), P(0, 1.7, 3.35), [nx, 0, nz], W0, W0, W0, W0, dk(.62));
+  // v166：前沿原来用 C3(aw,-.1)，在线性色空间里减亮度会把深色棚（石板灰/棕/墨绿）压成纯黑，从侧面看是一把悬空的黑刀片；改成按比例压暗，两端再补侧板（墙顶 3.9 → 前沿底 3.35 → 墙上 3.55），侧看是一个完整的棚
+  for (const [t, sg] of [[0, -1], [1, 1]]) gb.quad(P(t, .05, 3.9), P(t, 1.7, 3.6), P(t, 1.7, 3.35), P(t, .05, 3.55), [ux * sg, 0, uz * sg], W0, W0, W0, W0, dk(.74));
   gb.quad(a3, a2, a1, a4, [nx * .95, -.3, nz * .95], W1, W1, W1, W1, C3(0xd2ccc0)) }
 function unRast(p) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z) } for (let x = x0 - RS; x <= x1 + RS * 2; x += RS) for (let z = z0 - RS; z <= z1 + RS * 2; z += RS) { const k = rIdx(x, z); if (k < 0 || !(RAST[k] & 2)) continue; const cx = Math.floor((x - BX0) / RS) * RS + BX0 + RS / 2, cz = Math.floor((z - BZ0) / RS) * RS + BZ0 + RS / 2; if (inPoly(p, cx, cz) || (RAST[k] & 4) && polyEdgeDist(p, cx, cz) < RS * .75) RAST[k] &= ~2 } }
 // 被跳过的压路楼：画布抗锯齿会在轮廓边上多涂一圈"楼"格，格心在轮廓外就清不掉，留在路面上成了看不见的墙（车流/行人绕它、t14 报 carInBld）
