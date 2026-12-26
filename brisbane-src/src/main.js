@@ -153,7 +153,7 @@ function money(d, why) { SV.money = Math.max(0, SV.money + d); save(); const e =
 
 // ---------- 通缉 / 警察 ----------
 // 视线搜捕：警察只有看得见你（视距内且没有楼挡）才知道你在哪；看不见时去最后目击点搜索，甩掉计时只在没人看见时走
-let seenX = 0, seenZ = 0, seenT = 99, losT = 0, srchTold = 0;
+let seenX = 0, seenZ = 0, seenT = 99, losT = 0, srchTold = 0; let footLX = null, footLZ = 0, footSp = 0;
 const sightR = () => (U.night.value > .5 ? 90 : 130) * (raining ? .8 : 1);
 function canSee(v, t) { const dx = t.x - v.x, dz = t.z - v.z, d = Math.hypot(dx, dz); if (d < 22) return true; if (d > sightR()) return false; const n = Math.ceil(d / 2.5); for (let i = 1; i < n; i++) { const s = i / n; if (inBuilding(v.x + dx * s, v.z + dz * s)) return false } return true }
 const searching = () => wanted > 0 && seenT > 1;
@@ -183,7 +183,10 @@ function updPolice(dt) {
     const imp = v.drive(dt, inp, onRoad(v.x, v.z)); if (imp > 5 || (v.speed < 1 && inp.gas)) { v.stuck = (v.stuck || 0) + dt; if (v.stuck > 1.5) { v.h += Math.PI * .6; v.stuck = 0 } } v.place();
     const sr = v.mesh.userData.siren; if (sr) { const f = Math.floor(time * 8) % 2; sr[0].visible = !!f; sr[1].visible = !f }
     if (d > 420) { v.remove(scene); police.splice(police.indexOf(v), 1) } }
-  if (wanted) { const spd = Math.abs(tgt.speed || 0); if (near < 9 && spd < 3) { bustT += dt; if (bustT > 2.5) busted() } else bustT = Math.max(0, bustT - dt);
+  // v169: on foot tgt.speed is undefined (→ 0), so a player sprinting away counted as "stopped" and got busted by any cop car within 9 m.
+  // Use the player's real ground speed on foot (smoothed displacement, so running into a wall still counts as stopped); walking (<5 m/s) still gets you arrested.
+  { const fx = P.mode === 'car' ? null : P; if (fx && footLX !== null && dt > 0) { const v = Math.hypot(P.x - footLX, P.z - footLZ) / dt; footSp += ((v > 30 ? 0 : v) - footSp) * Math.min(1, dt * 5) } else footSp = 0; footLX = fx ? P.x : null; footLZ = fx ? P.z : null }
+  if (wanted) { const spd = P.mode === 'car' ? Math.abs(tgt.speed || 0) : footSp, lim = P.mode === 'car' ? 3 : 5; if (near < 9 && spd < lim) { bustT += dt; if (bustT > 2.5) busted() } else bustT = Math.max(0, bustT - dt);
     if (srch) { lostT += dt; if (lostT > 6 + wanted * 3) { wanted--; heat = wanted; lostT = 0; if (!wanted) big('甩掉了！', '通缉解除', '#86efac'); else toast('通缉降低') } } else lostT = 0 }
   return police.length > 0 && wanted > 0 }
 // 擦身而过：高速贴近车流而不碰撞 → 小额奖金，4 秒内连续可叠加连击（最多 x5）
