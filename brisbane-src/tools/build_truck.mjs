@@ -11,6 +11,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune, dedup, meshopt, quantize } from '@gltf-transform/functions';
 import { MeshoptEncoder } from 'meshoptimizer';
 import fs from 'fs';
+import { ShapeUtils, Vector2 } from 'three';
 const out = process.argv[2] || 'assets/car_bus.glb', VAR = 'bus';
 
 // ---------- dimensions (metres, +Z = front, +X = left) ----------
@@ -31,12 +32,17 @@ const COL = { paint: [1, 1, 1], boxg: [.03, .25, .075], stripe: [.95, .95, .93],
 class Mesh { constructor() { this.p = []; this.n = []; this.c = []; this.i = [] }
   v(p, n, c) { this.p.push(...p); this.n.push(...n); this.c.push(...c); return this.p.length / 3 - 1 }
   tris() { return this.i.length / 3 } }
-const M = { paint: new Mesh(), glass: new Mesh(), wheel: new Mesh() };
+const M = { paint: new Mesh(), glass: new Mesh(), wheel: new Mesh(), win: new Mesh() };
+// v167 CABIN: cab door / quarter windows and the windscreen go into a see-through tinted 'window' primitive (alpha blend, same
+// material as the van / sedan-family cars); the front face gets a real opening behind the windscreen; the opaque cab shell above
+// the belt gets a dark inner liner; low-poly cab under the glass: deck at the belt, bulkhead, dashboard + instrument hood,
+// flat bus-style RHD steering wheel + column, two seats + headrests. Wheels 16 -> 14 sides to stay in the 6k traffic budget.
+Object.assign(COL, { cab: [.028, .028, .032], seat: [.05, .048, .05], lin: [.09, .088, .085], dash: [.02, .02, .022] });
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], norm = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] };
 const add3 = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
 const RAY = [];
-function loft(G, faceMat, interior, ray, towards = false) {
+function loft(G, faceMat, interior, ray, towards = false, liner = null) {
   const I = G.length, K = G[0].length, N = G.map(r => r.map(() => [0, 0, 0])); const quads = [];
   for (let i = 0; i < I - 1; i++) for (let k = 0; k < K - 1; k++) {
     const q = [[i, k], [i + 1, k], [i + 1, k + 1], [i, k + 1]]; const P = q.map(([a, b]) => G[a][b]);
@@ -48,9 +54,10 @@ function loft(G, faceMat, interior, ray, towards = false) {
   // smooth normals, but keep creases between different materials/colours (window edges, cladding) sharp
   const key = (i, k) => { const m = faceMat(i, k); return m ? m.join() : '' };
   const acc = new Map(); for (const { q, i, k, fn } of quads) { const mk = key(i, k); for (const [a, b] of q) { const id = a + ',' + b + '|' + (mk.startsWith('glass,glass') ? 'g' : 'b'); acc.set(id, add3(acc.get(id) || [0, 0, 0], fn)) } }
-  for (const { q, i, k } of quads) { const mk = faceMat(i, k); if (!mk) continue; const [mat, ck] = mk; const m = M[mat]; const tag = (mk.join()).startsWith('glass,glass') ? 'g' : 'b';
+  for (const { q, i, k } of quads) { const mk = faceMat(i, k); if (!mk) continue; const [mat, ck] = mk; const pane = liner && mat === 'glass' && ck === 'glass'; const m = pane ? M.win : M[mat]; const tag = (mk.join()).startsWith('glass,glass') ? 'g' : 'b';
     const ids = q.map(([a, b]) => m.v(G[a][b], norm(acc.get(a + ',' + b + '|' + tag)), COL[ck]));
     m.i.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]);
+    if (liner && !pane && liner(i, k)) { const L = M.glass, li = q.map(([a, b]) => { const n = norm(acc.get(a + ',' + b + '|' + tag)); return L.v(add3(G[a][b], n, -.012), n.map(v => -v), COL.lin) }); L.i.push(li[0], li[2], li[1], li[0], li[3], li[2]) }
     if (ray) for (const t of [[0, 1, 2], [0, 2, 3]]) RAY.push({ p: t.map(j => G[q[j][0]][q[j][1]]), n: t.map(j => norm(acc.get(q[j][0] + ',' + q[j][1] + '|' + tag))) }) }
 }
 function cap(ring, mat, ck, nrm, ray) { const m = M[mat]; const c = ring.reduce((s, p) => add3(s, p, 1 / ring.length), [0, 0, 0]);
@@ -86,8 +93,19 @@ function shellMat(i, k) { const z = (zs[i] + zs[i + 1]) / 2, j = k < KH ? k : 2 
   if (j === 3) { if (win) return ['glass', 'glass']; if (frame) return ['glass', 'black'] }
   if (j === 4 && frame) return ['glass', 'black'];
   return ['paint', 'paint'] }
-loft(LG, shellMat, p => [0, 1.5, clamp(p[2], 1.9, 3.0)], true);
-cap(LG[LG.length - 1], 'paint', 'paint', [0, 0, 1], true); cap(LG[0], 'paint', 'paint', [0, 0, -1], true);
+loft(LG, shellMat, p => [0, 1.5, clamp(p[2], 1.9, 3.0)], true, false, (i, k) => { const j = k < KH ? k : 2 * KH - 1 - k; return j >= 3 && j <= 5 });
+cap(LG[0], 'paint', 'paint', [0, 0, -1], true);
+// front face with the windscreen opening (x ±HX, y WY0..WY1), plus a dark inner liner above the belt
+const [HX, WY0, WY1] = [.7, 1.5, 2.22];
+{ const ring = LG[LG.length - 1].map(p => new Vector2(p[0], p[1])).filter((v, i, A) => i === 0 || v.distanceTo(A[i - 1]) > 1e-5), hole = [[-HX, WY0], [HX, WY0], [HX, WY1], [-HX, WY1]].map(([x, y]) => new Vector2(x, y));
+  const all = [...ring, ...hole], T = ShapeUtils.triangulateShape(ring, [hole]), m = M.paint, L = M.glass;
+  const ids = all.map(q => m.v([q.x, q.y, ZF], [0, 0, 1], COL.paint));
+  for (const t of T) { const P = t.map(j => [all[j].x, all[j].y, ZF]); const fn = cross(sub(P[1], P[0]), sub(P[2], P[0]));
+    const o = fn[2] > 0 ? t : [t[0], t[2], t[1]]; m.i.push(...o.map(j => ids[j])); RAY.push({ p: o.map(j => [all[j].x, all[j].y, ZF]), n: [[0, 0, 1], [0, 0, 1], [0, 0, 1]] });
+    if (P.every(p => p[1] > 1.43)) { const li = o.map(j => L.v([all[j].x, all[j].y, ZF - .012], [0, 0, -1], COL.lin)); L.i.push(li[0], li[2], li[1]) } }
+  // the windscreen pane itself (slightly bigger than the opening)
+  const w = M.win, n = [0, 0, 1], q = [[-HX - .03, WY0 - .01], [HX + .03, WY0 - .01], [HX + .03, WY1 + .01], [-HX - .03, WY1 + .01]].map(([x, y]) => w.v([x, y, ZF + .006], n, COL.glass));
+  w.i.push(q[0], q[1], q[2], q[0], q[2], q[3]) }
 
 // ---------- ray-projected details ----------
 // ---------- ray-projected details ----------
@@ -118,9 +136,11 @@ decal('front', -.98, .98, .37, .6, 10, 1, 'black', .004, (u, v) => [u, v], false
 
 // ---------- cab details ----------
 // front: black frame + big windscreen, wipers, grille panel with slats, headlamps + indicators in the lower corners
-decal('front', -.94, .94, 1.44, 2.27, 24, 3, 'black', .004, (u, v) => [u, v], false);
-decal('front', -.89, .89, 1.49, 2.23, 24, 3, 'glass', .008, (u, v) => [u, v], false);
-decal('front', -.004, .004, 1.49, 2.23, 1, 2, 'black', .011, (u, v) => [u, v], false);   // centre seam
+// (v167: split around the windscreen opening so no ray goes through it into the cab)
+decal('front', -.94, .94, 1.44, WY0 - .002, 24, 1, 'black', .004, (u, v) => [u, v], false); decal('front', -.94, .94, WY1 + .002, 2.27, 24, 1, 'black', .004, (u, v) => [u, v], false);
+decal('front', HX + .01, .94, WY0 - .002, WY1 + .002, 4, 3, 'black', .004);
+decal('front', HX + .01, .89, 1.49, 2.23, 4, 3, 'glass', .008);                           // wrap-round corner glass (opaque)
+box([0, (WY0 + WY1) / 2, ZF + .012], [.006, (WY1 - WY0) / 2 + .01, .004], 'black', 'glass');   // centre seam
 decal('front', -.62, .62, 1.04, 1.34, 6, 1, 'black', .004, (u, v) => [u, v], false);   // grille panel
 for (let r = 0; r < 4; r++) decal('front', -.58, .58, 1.08 + r * .066, 1.1 + r * .066, 6, 1, 'dgrey', .008, (u, v) => [u, v], false);
 decal('front', .56, .985, .78, 1.03, 3, 1, 'black', .004); decal('front', .59, .9, .81, 1.0, 3, 1, 'head', .008);
@@ -151,6 +171,36 @@ box([0, .66, 2.42], [.66, .03, .78], 'black', 'glass');
 { const G = []; for (let a = 0; a <= 12; a++) { const t = lerp(-.1, Math.PI + .1, a / 12); const row = [];
   for (const x of [-.99, .99]) row.push([x, HUB + Math.sin(t) * (RA - .01), WF + Math.cos(t) * (RA - .01)]); G.push(row) }
   loft(G, () => ['glass', 'black'], p => [p[0], HUB, WF], false, true) }
+
+// ---------- cab interior (v167) ----------
+function obox(c, e, h, ck, skip = [5]) { const m = M.glass; const F = [[0, 1], [0, -1], [2, 1], [2, -1], [1, 1], [1, -1]];
+  F.forEach(([ax, sg], fi) => { if (skip.includes(fi)) return; const n = e[ax].map(v => v * sg), [u, w] = [0, 1, 2].filter(a => a !== ax);
+    const P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => add3(add3(add3(c, e[ax], sg * h[ax]), e[u], a * h[u]), e[w], b * h[w]));
+    const ids = P.map(p => m.v(p, n, COL[ck])); const fn = cross(sub(P[1], P[0]), sub(P[2], P[0]));
+    if (dot(fn, n) > 0) m.i.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]); else m.i.push(ids[0], ids[2], ids[1], ids[0], ids[3], ids[2]) }) }
+const tiltX = a => [[1, 0, 0], [0, Math.cos(a), Math.sin(a)], [0, -Math.sin(a), Math.cos(a)]]; // a > 0 leans the top toward +Z
+{ const m = M.glass, BY = 1.45;
+  // deck at the belt line, cab back wall … just behind the front face
+  const ids = [CB + .015, 1.9, 2.3, 2.7, 3.0, 3.15, ZF - .02].map(z => { const x = X(z, BY) - .03; return [m.v([x, BY, z], [0, 1, 0], COL.cab), m.v([-x, BY, z], [0, 1, 0], COL.cab)] });
+  for (let i = 0; i < ids.length - 1; i++) { const [a, b] = ids[i], [c, d] = ids[i + 1]; m.i.push(a, b, c, b, d, c) }
+  // flat roof liner just under the roof (the liner on the shell stops at the frame above the windows)
+  { const y = 2.33, n = [0, -1, 0], q = [[.95, CB + .02], [-.95, CB + .02], [-.95, ZF - .03], [.95, ZF - .03]].map(([x, z]) => m.v([x * (z > 3 ? .9 : 1), y, z], n, COL.lin)); m.i.push(q[0], q[2], q[1], q[0], q[3], q[2]) }
+  // bulkhead (cab back wall, faces forward): outline = the shell's own cross-section above the belt, pulled in 4 mm
+  const zb = CB + .015, H = half(zb).filter(([x, y]) => y > BY + .01).map(([x, y]) => [Math.max(0, x - .004), Math.min(y, top(zb) + .02)]), O = [[X(zb, BY) - .004, BY], ...H];
+  const ring = [...O, ...O.slice(0, -1).reverse().map(([x, y]) => [-x, y])].map(([x, y]) => m.v([x, y, zb], [0, 0, 1], COL.cab)), c0 = m.v([0, BY, zb], [0, 0, 1], COL.cab);
+  for (let j = 0; j < ring.length - 1; j++) m.i.push(c0, ring[j], ring[j + 1]);
+  // dashboard: wide slab under the windscreen + sloped upper slab + instrument hood on the driver's (right, -X) side
+  obox([0, 1.5, 3.2], tiltX(0), [.9, .05, .09], 'dash', [0, 1, 5]); obox([0, 1.53, 3.06], tiltX(.35), [.9, .05, .07], 'dash', [0, 1, 5]);
+  obox([-.5, 1.6, 3.06], tiltX(.5), [.17, .03, .06], 'dash');
+  // steering wheel (RHD): 6-segment rim, almost flat as in a cab-over truck, + column
+  { const cz = 2.86, cy = 1.72, cx = -.5, R = .22, tl = 1.05, ex = [1, 0, 0], ey = [0, Math.cos(tl), Math.sin(tl)], ez = [0, -Math.sin(tl), Math.cos(tl)];
+    for (let k = 0; k < 6; k++) { const t = k / 6 * Math.PI * 2 + Math.PI / 6, r = [Math.cos(t), Math.sin(t)], tg = [-Math.sin(t), Math.cos(t)];
+      const c = add3(add3([cx, cy, cz], ex, r[0] * R), ey, r[1] * R), a1 = add3(ex.map(v => v * tg[0]), ey, tg[1]), a2 = add3(ex.map(v => v * r[0]), ey, r[1]);
+      obox(c, [norm(a1), norm(a2), ez], [R * .53, .016, .018], 'dash', [4, 5]) }
+    obox([cx, cy - .05, cz + .12], [ex, ey, ez], [.035, .035, .14], 'dash', [4, 5]) }
+  // driver + passenger seats: backs leaning back + headrests
+  for (const sx of [-.5, .5]) { obox([sx, BY + .2, 2.2], tiltX(-.12), [.26, .2, .06], 'seat'); obox([sx, BY + .5, 2.16], tiltX(-.1), [.14, .08, .05], 'seat', [5]) }
+}
 
 // ---------- chassis ----------
 for (const s of [1, -1]) box([s * .42, .74, -.05], [.045, .1, 3.15], 'black', 'glass');          // frame rails
@@ -203,7 +253,7 @@ box([0, (BY0 + BY1) / 2 + .02, BZ0 - .004], [BW - .1, (BY1 - BY0) / 2 - .12, .00
 for (let y = BY0 + .2; y < BY1 - .12; y += .13) box([0, y, BZ0 - .009], [BW - .1, .006, .002], 'dgrey', 'glass');
 box([0, BY0 + .2, BZ0 - .02], [.14, .02, .015], 'dgrey', 'glass');
 for (const s of [1, -1]) box([s * (BW - .05), BY0 + .2, BZ0 - .014], [.035, .05, .003], 'tailhi', 'glass');
-function wheel(sg) { const m = new Mesh(), S = 16, f = TR / .33;
+function wheel(sg) { const m = new Mesh(), S = 14, f = TR / .33;
   const ring = prof0 => ck => { const prof = prof0.map(([r, x]) => [r * f, x]);
     for (let s = 0; s < prof.length - 1; s++) { const [r0, x0] = prof[s], [r1, x1] = prof[s + 1]; const pn = norm([-(r1 - r0), x1 - x0]);
       const base = m.p.length / 3;
@@ -228,6 +278,7 @@ function wheel(sg) { const m = new Mesh(), S = 16, f = TR / .33;
 const doc = new Document(); const buf = doc.createBuffer();
 const mat = { paint: doc.createMaterial('paint').setBaseColorFactor([.92, .92, .92, 1]).setMetallicFactor(.3).setRoughnessFactor(.4),
   glass: doc.createMaterial('glass').setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(.9).setRoughnessFactor(.1),
+  window: doc.createMaterial('window').setBaseColorFactor([.05, .065, .075, .68]).setAlphaMode('BLEND').setMetallicFactor(0).setRoughnessFactor(.04),
   wheel: doc.createMaterial('wheel').setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(.3).setRoughnessFactor(.55) };
 const prim = (m, mk, colours) => { const p = doc.createPrimitive().setMaterial(mat[mk])
   .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array(m.p)).setBuffer(buf))
@@ -235,9 +286,9 @@ const prim = (m, mk, colours) => { const p = doc.createPrimitive().setMaterial(m
   .setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(m.i)).setBuffer(buf));
   if (colours) p.setAttribute('COLOR_0', doc.createAccessor().setType('VEC3').setArray(new Float32Array(m.c)).setBuffer(buf)); return p };
 const top_ = doc.createNode('car_' + VAR);
-const bodyMesh = doc.createMesh('body').addPrimitive(prim(M.paint, 'paint', true)).addPrimitive(prim(M.glass, 'glass', true));
+const bodyMesh = doc.createMesh('body').addPrimitive(prim(M.paint, 'paint', true)).addPrimitive(prim(M.glass, 'glass', true)).addPrimitive(prim(M.win, 'window', false));
 top_.addChild(doc.createNode('body').setMesh(bodyMesh));
-let tris = M.paint.tris() + M.glass.tris();
+let tris = M.paint.tris() + M.glass.tris() + M.win.tris();
 // dual rear wheels: copy the wheel mesh inward (towards the centre) inside the same spinning node
 let TYRE_TRIS = 0;
 function dual(w, sg) { const n = w.p.length / 3, d = .27; for (let i = 0; i < n; i++) w.v([w.p[i * 3] - sg * d, w.p[i * 3 + 1], w.p[i * 3 + 2]], w.n.slice(i * 3, i * 3 + 3), w.c.slice(i * 3, i * 3 + 3));
@@ -247,4 +298,4 @@ for (const [nm, x, z] of [['wheel-front-left', TRACK, WF], ['wheel-front-right',
 doc.createScene('s').addChild(top_);
 await doc.transform(prune(), dedup(), quantize(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
 await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder }).write(out, doc);
-console.log('paint', M.paint.tris(), 'glass/trim', M.glass.tris(), 'total tris', tris, 'size', fs.statSync(out).size);
+console.log('paint', M.paint.tris(), 'glass/trim', M.glass.tris(), 'window', M.win.tris(), 'total tris', tris, 'size', fs.statSync(out).size);
