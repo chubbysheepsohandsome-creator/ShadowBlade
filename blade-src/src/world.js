@@ -412,6 +412,13 @@ function questMark(id){const w=WS();if(id==='board'){const B=w.bty;return B&&B.d
 /* v48 浮字（神闪/架势回复/伤害数…）正好落在名牌上时（v50 起大字印章「神闪/斩/崩…」也算），名牌平滑淡到很浅，字读得清；字飘走后名牌再淡回来。返回透明度系数，并记下本帧名牌（屏幕坐标） */
 function tagR(g,o,sx,y,tw,h,up){const r=[sx-tw/2,y-h/2-(up||0),sx+tw/2,y+h/2];let hit=false;for(const t of g.texts){const q=t._r;if(q&&t.l>0&&Math.min(q[2],r[2])-Math.max(q[0],r[0])>1&&Math.min(q[3],r[3])-Math.max(q[1],r[1])>1){hit=true;break}}
  if(!hit)for(const st of g.stamps){const q=st._r;if(q&&!st.banner&&st.life>0&&Math.min(q[2],r[2])-Math.max(q[0],r[0])>1&&Math.min(q[3],r[3])-Math.max(q[1],r[1])>1){hit=true;break}}
+ /* v66 名牌（残碑/NPC/首领旧地/遗魂）画在敌人之后：敌人站在名牌下时，它的血条/架势条和「危」/招式名会被名牌盖住。
+    现在名牌与本帧任一活着的敌人血条（_vbR）或警示标签（_lbF）相交时，名牌淡到 0.15，敌人信息永远看得清；
+    已淡出的名牌要等敌人再离开 6 px 才回来（回差，敌人在边上踱步时不闪）。 */
+ if(!hit){const m=o._te?6:0,ov=(q,dx)=>Math.min(q[2]-dx,r[2])-Math.max(q[0]-dx,r[0])>1-m&&Math.min(q[3],r[3])-Math.max(q[1],r[1])>1-m;let e2=false;
+  for(const q of g._lbF||[])if(ov(q,0)){e2=true;break}
+  if(!e2)for(const e of g.en){const q=e._vbR;if(q&&q[4]===g.time&&e.hp>0&&!e.dead&&ov(q,g.camX-(g.kx||0))){e2=true;break}}
+  o._te=e2;hit=e2}else o._te=false;
  const to=hit?.15:1,a0=o._tf===undefined?1:o._tf;o._tf=a0+(to-a0)*g._tagK;if(Math.abs(o._tf-to)<.01)o._tf=to;(g._tagR||(g._tagR=[])).push(r.concat([o._tf,hit?1:0]));return o._tf}
 /* v62 名牌（含头顶「!」「?」）落在右下触控按钮或「交谈」键后面时，平滑左移到按钮左边，字不再被按钮压住；离开后滑回原位
    被挤开的名牌也算障碍（g._tagM），它左边的名牌跟着让开，不会叠在一起（人物名牌从右往左排） */
