@@ -68,6 +68,9 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--ink);
 #bSlash{width:86px;height:86px;--glow:#e11d48;border-color:rgba(244,63,94,.7)}
 #bSlash .ic{font-size:40px;color:#ffd0d8}
 #bSlash.exec{border-color:var(--gold);background:radial-gradient(circle,#7f1d1d,#2a0508);animation:pulse .5s infinite alternate}
+#bSlash.exec::after{content:'';position:absolute;inset:-7px;border-radius:50%;pointer-events:none;background:conic-gradient(var(--exc,#fbbf24) calc(var(--ex,1)*360deg),rgba(10,5,8,.55) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}
+#bSlash.exec.late{--exc:#f87171}
+#bSlash.exec.gh::after{opacity:.5}
 @keyframes pulse{to{box-shadow:0 0 30px #e11d48,0 0 60px rgba(251,191,36,.4)}}
 #bParry{width:68px;height:68px;--glow:#fbbf24;border-color:rgba(251,191,36,.6)}#bParry .ic{color:#fde68a}
 #bJump{width:64px;height:64px;--glow:#67e8f9;border-color:rgba(103,232,249,.55)}#bJump .ic{color:#cffafe}
