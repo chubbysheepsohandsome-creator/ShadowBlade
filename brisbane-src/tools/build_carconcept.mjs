@@ -14,20 +14,26 @@ const [src, out] = process.argv.slice(2);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 const doc = await io.read(src); const root = doc.getRoot(); const scene = root.listScenes()[0];
 
+// v175: a low-poly cabin is kept (seats, dash, steering wheel, door cards, floor, pillar liners) so it shows through
+// the now see-through tinted glass; the rest of the interior (cage, pedals, emblem, hatch, InteriorMid side panels: decimated
+// they poke through the front fenders) is still dropped.
+const CABIN = /^Interior(DashMid|DashSides|SeatsColor1|SeatsColor2|SeatsFrame1|SeatsFrame2|SteeringWheel01|SteeringWheel02|SteeringBase|Floor|Pillar|RearPanels|DoorL0[123]|DoorR0[123])$/;
+const SEAT = /^Interior(SeatsColor|SteeringWheel01|DashSides|DoorL03|DoorR03)/;
 const DROP = /^(Interior|BodyWindshieldWipers|Engine|License|Axles|BodyHoodInterior|BodyHoodUnder)|BrakePad|BrakeDisc|Handle/;
 const MAT = {
   paint: { c: [.67, 0, 0, 1], m: .6, r: .28 },
   trim: { c: [.03, .03, .035, 1], m: .1, r: .55 },
-  glass: { c: [.04, .055, .07, 1], m: .9, r: .06 },
+  window: { c: [.05, .065, .075, .62], m: 0, r: .04, blend: 1 },
+  seat: { c: [.30, .045, .05, 1], m: 0, r: .6 },
   head: { c: [.9, .9, .85, 1], m: 0, r: .2, e: [1, .97, .88] },
   tail: { c: [.55, .03, .03, 1], m: 0, r: .3, e: [.9, .04, .02] },
   tire: { c: [.03, .03, .03, 1], m: 0, r: .9 },
   rim: { c: [.62, .63, .65, 1], m: 1, r: .32 },
 };
-const mats = {}; for (const [k, v] of Object.entries(MAT)) { const m = doc.createMaterial(k).setBaseColorFactor(v.c).setMetallicFactor(v.m).setRoughnessFactor(v.r); if (v.e) m.setEmissiveFactor(v.e); mats[k] = m }
+const mats = {}; for (const [k, v] of Object.entries(MAT)) { const m = doc.createMaterial(k).setBaseColorFactor(v.c).setMetallicFactor(v.m).setRoughnessFactor(v.r); if (v.e) m.setEmissiveFactor(v.e); if (v.blend) m.setAlphaMode('BLEND'); mats[k] = m }
 const mapMat = n => {
   if (!n) return 'trim';
-  if (/^Paint 1/.test(n)) return 'paint'; if (/^Glass/.test(n)) return 'glass'; if (/^Headlight/.test(n)) return 'head';
+  if (/^Paint 1/.test(n)) return 'paint'; if (/^Glass/.test(n)) return 'window'; if (/^Headlight/.test(n)) return 'head';
   if (/^(Brakelight|Signallight)/.test(n)) return 'tail'; if (/^(Tire|Rim1)/.test(n)) return 'tire'; if (/^Rim2|^Mirror/.test(n)) return 'rim';
   return 'trim';
 };
@@ -41,13 +47,13 @@ scene.traverse(n => {
 });
 const all = []; scene.traverse(n => all.push(n));
 for (const n of all) {
-  const mesh = n.getMesh(); if (!mesh || DROP.test(n.getName())) continue;
+  const mesh = n.getMesh(); const cab = CABIN.test(n.getName()) && !(process.env.CABX && new RegExp(process.env.CABX).test(n.getName())); if (!mesh || (!cab && DROP.test(n.getName()))) continue;
   const wn = isUnderWheel(n); const W = worldOf(n);
   if (wn) { const c = wheelPos[wn.getName()]; const t = mat4.fromTranslation(mat4.create(), [-c[0], -c[1], -c[2]]); mat4.multiply(W, t, W) }
   for (const p of mesh.listPrimitives()) {
     const q = p.clone(); for (const s of q.listSemantics()) if (!['POSITION', 'NORMAL'].includes(s)) q.setAttribute(s, null);
     for (const t of q.listTargets()) q.removeTarget(t);
-    transformPrimitive(q, W); const mk = mapMat(p.getMaterial()?.getName()); q.setMaterial(mats[mk]);
+    transformPrimitive(q, W); const mk = cab ? (SEAT.test(n.getName()) ? 'seat' : 'cabin') : mapMat(p.getMaterial()?.getName()); q.setMaterial(mats[mk === 'cabin' ? 'trim' : mk]);
     const bucket = wn ? (wheel[WHEELS[wn.getName()]] ||= {}) : body; (bucket[mk] ||= []).push(q);
   }
 }
@@ -56,7 +62,9 @@ let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
 for (const list of Object.values(body)) for (const p of list) { const a = p.getAttribute('POSITION'); const v = [0, 0, 0]; for (let i = 0; i < a.getCount(); i++) { a.getElement(i, v); for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], v[k]); mx[k] = Math.max(mx[k], v[k]) } } }
 for (const c of Object.values(wheelPos)) mn[1] = Math.min(mn[1], c[1] - .385);
 const off = [-(mn[0] + mx[0]) / 2, -mn[1], -(mn[2] + mx[2]) / 2];
-const RATIO = { paint: +(process.env.RP||.235), trim: +(process.env.RT||.1), glass: +(process.env.RG||.15), head: .6, tail: .6, tire: .1, rim: .2 };
+const RATIO = { paint: +(process.env.RP||.235), trim: +(process.env.RT||.1), window: +(process.env.RG||.15), head: .6, tail: .6, tire: +(process.env.RTI||.05), rim: .2, seat: +(process.env.RS||.1), cabin: +(process.env.RC||.05) };
+// v175: hidden-ish cabin parts and tyre tread may lose more detail than the paint (error is relative to the mesh size)
+const EB = { cabin: +(process.env.EC||.04), seat: +(process.env.ES||.015), tire: +(process.env.ETI||.02) };
 const tri = p => p.getIndices().getCount() / 3;
 let total = 0;
 // After decimation the kept vertices still carry their original normals, which no longer match the coarser
@@ -82,15 +90,18 @@ function renormal(p) {
   N.setArray(out);
 }
 function build(bucket, name, pos, shift) {
-  const mesh = doc.createMesh(name);
-  for (const [mk, list] of Object.entries(bucket)) {
+  const mesh = doc.createMesh(name); let cabinP = null;
+  const order = Object.entries(bucket).sort((a, b) => (b[0] === 'cabin') - (a[0] === 'cabin'));
+  for (const [mk, list] of order) {
     for (const p of list) { if (shift) transformPrimitive(p, mat4.fromTranslation(mat4.create(), shift)); if (!p.getIndices()) { const n = p.getAttribute('POSITION').getCount(); const ix = doc.createAccessor().setType('SCALAR').setArray(new Uint32Array([...Array(n).keys()])); p.setIndices(ix) } }
     let j = list.length > 1 ? joinPrimitives(list) : list[0];
     weldPrimitive(j, {});
     const before = tri(j);
-    j = simplifyPrimitive(j, { simplifier: MeshoptSimplifier, ratio: RATIO[mk], error: +(process.env.ERR||.01), lockBorder: !process.env.NOLB });
+    j = simplifyPrimitive(j, { simplifier: MeshoptSimplifier, ratio: RATIO[mk], error: EB[mk] ?? +(process.env.ERR||.01), lockBorder: !process.env.NOLB && mk !== 'cabin' && mk !== 'seat' });
     renormal(j);
     console.log(name, mk, before, '->', tri(j)); total += tri(j);
+    if (mk === 'cabin') { cabinP = j; continue }
+    if (mk === 'trim' && cabinP) { j = joinPrimitives([j, cabinP]); cabinP = null }
     mesh.addPrimitive(j);
   }
   const node = doc.createNode(name).setMesh(mesh); if (pos) node.setTranslation(pos); return node;
