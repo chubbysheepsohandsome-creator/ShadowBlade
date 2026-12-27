@@ -320,7 +320,7 @@ export function buildCity(scene) {
         for (let k = 0; k < n; k++) { const [x1, z1] = p[k], [x2, z2] = p[(k + 1) % n]; const L = Math.hypot(x2 - x1, z2 - z1); if (L < 1) continue; const nx = sgn * (z2 - z1) / L, nz = -sgn * (x2 - x1) / L; ch.flat.quad([x1, h, z1], [x2, h, z2], [x2, h + 1.1, z2], [x1, h + 1.1, z1], [nx, 0, nz], null, null, null, null, C3(0xa8a49b)) } }
       if (h > 120) ch.flat.box(cx, h + 9, cz, 1.2, 18, 1.2, C3(0xdddddd)) } });
   const wallMats = BT.walls.map(([m, e], i) => { const o = { map: m, emissiveMap: e, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true }; const mat = i === 0 ? new THREE.MeshStandardMaterial({ ...o, metalness: .55, roughness: .26 }) : i === 1 ? new THREE.MeshStandardMaterial({ ...o, metalness: .12, roughness: .7 }) : new THREE.MeshLambertMaterial(o); aoWall(mat, 'w' + i, i === 0); NIGHT_MATS.push([mat, i === 3 ? .55 : .7]); return mat });
-  const tinMat = new THREE.MeshLambertMaterial({ map: BT.tin, vertexColors: true }); const flatMat = new THREE.MeshLambertMaterial({ map: BT.roofFlat, vertexColors: true });
+  const tinMat = wetRoof(new THREE.MeshLambertMaterial({ map: BT.tin, vertexColors: true }), 'tin'); const flatMat = wetRoof(new THREE.MeshLambertMaterial({ map: BT.roofFlat, vertexColors: true }), 'flat');
   const roadMat = wetRoad(planarMat(BT.asphalt, 7, 'road', true), U); ROADMAT = roadMat; const _rm = 0, walkMat = planarMat(BT.sidewalk, 5, 'walk'), plazaMat = planarMat(BT.pavers, 4, 'walk'); const lineMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const shopMat = new THREE.MeshLambertMaterial({ map: BT.shop[0], emissiveMap: BT.shop[1], vertexColors: true, emissive: 0xffffff, emissiveIntensity: .3 }); NIGHT_MATS.push([{ set emissiveIntensity(v) { shopMat.emissiveIntensity = .3 + v } }, .5]); // 白天店内也亮灯（只有室内区域在 emissiveMap 里）
   // v132: 两条路相接的弯道节点，两段人行道都是方头，弯道外侧留下一块三角形草地缺口 —— 用一个梯形把外侧补上（内侧本来就重叠）
@@ -490,11 +490,22 @@ function buildLampLit(L, X = []) { const w = Math.ceil((BX1 - BX0) / LT_RES), h 
   const A = new Uint8Array(w * h); for (let i = 0; i < A.length; i++) A[i] = Math.min(255, F[i] * 255) | 0;
   const t = new THREE.DataTexture(A, w, h, THREE.RedFormat, THREE.UnsignedByteType); t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true;
   LAMP_LIT.tex.value = t; LAMP_LIT.box.value.set(BX0, BZ0, 1 / (w * LT_RES), 1 / (h * LT_RES)); return t }
+// v176: 雨天屋顶变湿 —— 朝上的屋面（铁皮 / 平顶）随 ndWet 变深、略增饱和，带 6 m 级干湿斑块，白天掠射角有一层灰白天光反光。ndWet=0 时整段跳过（晴天不变）。
+function wetRoof(m, kind) { const tin = kind === 'tin'; m.onBeforeCompile = sh => { sh.uniforms.ndWet = ndWet; sh.uniforms.wNight = U.night;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWr;').replace('#include <project_vertex>', '#include <project_vertex>\nvWr=(modelMatrix*vec4(transformed,1.)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float ndWet;uniform float wNight;varying vec3 vWr;float wrh(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}float wrn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wrh(i),wrh(i+vec2(1,0)),f.x),mix(wrh(i+vec2(0,1)),wrh(i+vec2(1,1)),f.x),f.y);}float wK=0.;')
+      .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
+if(ndWet>.002){wK=ndWet*smoothstep(.3,.8,dot(normalize(vNormal),normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz)));
+if(wK>.001){float wp=wrn(vWr.xz*.17)*.65+wrn(vWr.xz*.61+3.7)*.35;vec3 c=diffuseColor.rgb;float l=dot(c,vec3(.3,.59,.11));c=max(mix(vec3(l),c,1.12),0.);
+diffuseColor.rgb=mix(diffuseColor.rgb,c*mix(${tin ? '.6,.72' : '.58,.76'},smoothstep(.3,.75,wp))*vec3(.95,.97,1.02),wK);}}`)
+      .replace('#include <opaque_fragment>', `if(wK>.001){float wf=1.-saturate(dot(normalize(vNormal),normalize(vViewPosition)));outgoingLight+=vec3(.52,.56,.62)*wK*(1.-wNight)*(.004+pow(wf,5.)*${tin ? '.1' : '.06'});}
+#include <opaque_fragment>`) };
+  m.customProgramCacheKey = () => 'wetRoof' + kind; return m }
 function foliageMat(tex) { const m = new THREE.MeshLambertMaterial({ color: 0xffffff, map: tex, vertexColors: true });
-  m.onBeforeCompile = sh => { sh.uniforms.fDay = FOLIAGE_DAY; sh.uniforms.fNight = U.night; sh.uniforms.fLamp = LAMP_LIT.tex; sh.uniforms.fLampB = LAMP_LIT.box; sh.uniforms.fLampOn = LAMP_LIT.on;
+  m.onBeforeCompile = sh => { sh.uniforms.fDay = FOLIAGE_DAY; sh.uniforms.fNight = U.night; sh.uniforms.fLamp = LAMP_LIT.tex; sh.uniforms.fLampB = LAMP_LIT.box; sh.uniforms.fLampOn = LAMP_LIT.on; sh.uniforms.ndWet = ndWet;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFo;varying vec3 vFn;varying float vFs;varying vec3 vFw;').replace('#include <project_vertex>', '#include <project_vertex>\n{vec4 fw=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nfw=instanceMatrix*fw;\n#endif\nvFw=(modelMatrix*fw).xyz;}').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFo=position;vFn=normal;vFs=0.;\n#ifdef USE_INSTANCING\nvFs=instanceMatrix[3].x*.137+instanceMatrix[3].z*.291;\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vFo;varying vec3 vFn;varying float vFs;uniform float fDay;varying vec3 vFw;uniform float fNight;uniform float fLampOn;uniform sampler2D fLamp;uniform vec4 fLampB;
+varying vec3 vFo;varying vec3 vFn;varying float vFs;uniform float fDay;varying vec3 vFw;uniform float fNight;uniform float fLampOn;uniform sampler2D fLamp;uniform vec4 fLampB;uniform float ndWet;
 float fh(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float fn3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(fh(i),fh(i+vec3(1,0,0)),f.x),mix(fh(i+vec3(0,1,0)),fh(i+vec3(1,1,0)),f.x),f.y),mix(mix(fh(i+vec3(0,0,1)),fh(i+vec3(1,0,1)),f.x),mix(fh(i+vec3(0,1,1)),fh(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
       .replace('#include <map_fragment>', `vec3 fbw=abs(normalize(vFn));fbw=pow(fbw,vec3(4.));fbw/=fbw.x+fbw.y+fbw.z;
@@ -516,10 +527,12 @@ if(vColor.b>vColor.g*1.25){float fjg=smoothstep(.45,.25,fn3(vFo*6.+vFs*1.7+3.));
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {vec3 fd=vec3(fn3(vFo*3.1+vFs+7.)-.5,fn3(vFo*3.1+vFs+13.)-.5,fn3(vFo*3.1+vFs+19.)-.5);normal=normalize(normal+(mat3(viewMatrix)*(fd*.9+vec3(0.,1.1*fDay,0.))));}`)
       .replace('#include <lights_lambert_pars_fragment>', THREE.ShaderChunk.lights_lambert_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float dotNL = saturate( ( dot( geometryNormal, directLight.direction ) + .6 * fDay ) / ( 1. + .6 * fDay ) ) + pow( saturate( dot( -geometryViewDir, directLight.direction ) ), 4. ) * .3;').replace('reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', 'reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor ) * ( 1. + .55 * fDay );'))
+      .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
+if(ndWet>.002){vec3 c=diffuseColor.rgb;float l=dot(c,vec3(.3,.59,.11));diffuseColor.rgb=mix(c,mix(vec3(l),c,.8)*vec3(.78,.85,.8),ndWet);}`) // v176 雨天树冠：更深、少黄
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 {float fl=texture2D(fLamp,(vFw.xz-fLampB.xy)*fLampB.zw).r*fNight*fLampOn;if(fl>.003){float fu=.42+.58*saturate(.35-normalize(vFn).y*.75);float fhh=smoothstep(13.,5.5,vFw.y);reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.74,.46)*(fl*fu*fhh*2.4);}
 reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.05,.06,.085)*fNight;}`)
-    treeCutSh(sh, true) }; m.customProgramCacheKey = () => 'foliage4'; return m }
+    treeCutSh(sh, true) }; m.customProgramCacheKey = () => 'foliage5'; return m }
 // 树冠/树干挡镜头：离相机 <4.2 m 或挡在相机→主角视线（半径 ~1.5 m）上的片元按屏幕抖动淡出（阴影不变）；TREE_CUT = 主角胸口位置，main.js 每帧写
 export const TREE_CUT = { value: new THREE.Vector3(0, -1e4, 0) };
 // 另按实例整体淡出：相机离这棵树冠椭球表面（树干按同一棵树的树冠位置估算，与树冠一起消失）<3.2 m 时整团/整根抖动消失（<2.6 m 全无），不再出现贴脸的大片网点"罩子"
