@@ -410,6 +410,15 @@ function openMap(keep) { const o = $('map'); o.classList.remove('hide'); const c
   x.font = '22px sans-serif'; for (const k of CAMS) { const [a, b] = T(k.x, k.z); x.fillText('📸', a, b + 8) }
   for (const j of JOBS) { const [a, b] = T(j.x, j.z); x.font = '34px sans-serif'; x.fillText(j.ic, a, b + 12) }
   for (const k of KOALAS) if (!SV.koala.includes(k.i) && SV.seen.includes('k' + k.i)) { const [a, b] = T(k.x, k.z); x.fillText('🐨', a, b) }
+  // 2026-12-28 (phone UI): the big map showed no properties, spray shops, police, search zone or chase target (the minimap does),
+  // so on a phone you had to close the map to see where the cops / the van were. Game is paused while the map is open, so a snapshot is right.
+  { const ring = (a, b, r, c) => { x.fillStyle = 'rgba(0,0,0,.6)'; x.beginPath(); x.arc(a, b, r + 3, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(a, b, r + 1.5, 0, 7); x.fill(); x.fillStyle = c; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill() };
+    x.font = '28px sans-serif'; for (const p of PROPS) { const [a, b] = T(p.x, p.z); ring(a, b, 21, SV.props.includes(p.i) ? '#22d3ee' : '#0e7490'); x.fillText('🏠', a, b + 10) }
+    for (const s of SPRAY) { const [a, b] = T(s.x, s.z); ring(a, b, 21, '#a78bfa'); x.fillText('🎨', a, b + 10) }
+    if (searching()) { const [a, b] = T(seenX, seenZ); x.fillStyle = 'rgba(248,113,113,.18)'; x.strokeStyle = 'rgba(248,113,113,.9)'; x.lineWidth = 4; x.setLineDash([14, 10]); x.beginPath(); x.arc(a, b, Math.max(44, 75 * S), 0, 7); x.fill(); x.stroke(); x.setLineDash([]) }
+    for (const v of police) { const [a, b] = T(v.x, v.z); ring(a, b, 12, '#3b82f6'); x.fillStyle = '#ef4444'; x.beginPath(); x.arc(a, b, 12, 0, Math.PI); x.fill() }
+    if (heli.g.visible) { const [a, b] = T(heli.x, heli.z); ring(a, b, 10, '#93c5fd') }
+    if (ev) { const [a, b] = T(ev.v.x, ev.v.z); x.strokeStyle = ev.k === 'van' ? '#facc15' : '#fb7185'; x.lineWidth = 5; x.beginPath(); x.arc(a, b, 24, 0, 7); x.stroke(); ring(a, b, 13, ev.k === 'van' ? '#facc15' : '#fb7185') } }
   // 2026-12-27 (phone UI): on a phone the old 6 CSS-px red dot vanished among the 17 px job icons and had no heading.
   // Now: green waypoint with a white/dark ring (readable on parks), then the player as a heading arrow (~22 CSS px) on a soft halo, drawn last so nothing covers it.
   if (waypoint) { const [a, b] = T(waypoint.x, waypoint.z); x.fillStyle = 'rgba(0,0,0,.55)'; x.beginPath(); x.arc(a, b, 19, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(a, b, 16, 0, 7); x.fill(); x.fillStyle = '#10b981'; x.beginPath(); x.arc(a, b, 12, 0, 7); x.fill() }
