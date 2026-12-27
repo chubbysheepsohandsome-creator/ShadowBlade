@@ -147,6 +147,7 @@ function house() { const W = 512, H = 512; const [c, x] = cv(W, H); const [e, y]
   // —— 檐下阴影（深檐 + 阳台顶棚）
   { const g = x.createLinearGradient(0, 0, 0, 56); g.addColorStop(0, 'rgba(20,18,14,.72)'); g.addColorStop(.45, 'rgba(20,18,14,.30)'); g.addColorStop(1, 'rgba(20,18,14,0)'); x.fillStyle = g; x.fillRect(0, 0, W, 56) }
   x.fillStyle = '#f7f5ee'; x.fillRect(0, 0, W, 5); x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(0, 5, W, 2); // 檐口封板
+  const [sb, sbx] = cv(W, H); sbx.drawImage(c, 0, 0); // v175：侧墙底稿（只有木板 + 檐下阴影，后面复用）
   // —— 窗：两组木框双开平开窗 + 三格亮子
   const HOOD = ['#4a7a58', '#8a3a32', '#4f6f5a'][Q() * 3 | 0];
   for (const X of [62, 300]) { const ww = 150, hh = 154, Y = 70, fw = 9; // 框外尺寸
@@ -195,8 +196,16 @@ function house() { const W = 512, H = 512; const [c, x] = cv(W, H); const [e, y]
   x.fillStyle = '#ece8de'; x.fillRect(0, b0 - 4, W, 5); x.fillRect(0, b0 + bh - 2, W, 5);
   { const g = x.createLinearGradient(0, H - 30, 0, H); g.addColorStop(0, 'rgba(70,55,35,0)'); g.addColorStop(1, 'rgba(70,55,35,.55)'); x.fillStyle = g; x.fillRect(0, H - 30, W, 30) } // 墙脚泥土/溅水
   for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(80,62,40,${qr(.08, .2)})`; x.fillRect(Q() * W, H - qr(4, 26), qr(1, 3), qr(3, 14)) }
+  // v175：侧/后墙变体（下半张贴图）。真实的昆士兰木板屋只有临街正面有阳台栏杆和成对的窗；侧墙是整面木板一直到楼面线，
+  // 只开一扇窗。做法：侧墙 = 木板底稿 + 从正面复制一扇窗（含遮阳罩/窗台/夜光）放在中间 + 正面同一套楼面封边板和底层格栅。
+  // 贴图变成 512×1024（上半正面、下半侧面，flipY 后 v∈[.5,1] = 正面），同一个材质、同样的 draw call。
+  const [C2, X2] = cv(W, H * 2), [E2, Y2] = cv(W, H * 2); Y2.fillStyle = '#000'; Y2.fillRect(0, 0, W, H * 2);
+  X2.drawImage(c, 0, 0); Y2.drawImage(e, 0, 0); // 上半：正面
+  X2.drawImage(sb, 0, H); X2.fillStyle = 'rgba(25,22,18,.10)'; X2.fillRect(0, H + FL - 40, W, 40); // 下半：整面木板（楼面线上方一点点脏）
+  { const wx = 38, wy = 26, ww = 200, wh = 220, dx = (W - ww) / 2 | 0; X2.drawImage(c, wx, wy, ww, wh, dx, H + wy, ww, wh); Y2.drawImage(e, wx, wy, ww, wh, dx, H + wy, ww, wh) } // 中间一扇窗
+  X2.drawImage(c, 0, FL - 2, W, H - FL + 2, 0, H + FL - 2, W, H - FL + 2); // 楼面封边板 + 底层格栅/木桩/泥土
   s = s0; for (let i = 0; i < 24002; i++) R(); // 旧版 house() 实测用量
-  return [T(c), T(e)] }
+  return [T(C2), T(E2)] }
 
 // 4 铁皮棚 6m × 3.2m
 function shed() { const W = 256, H = 256; const [c, x] = cv(W, H); x.fillStyle = '#b8bcbf'; x.fillRect(0, 0, W, H);

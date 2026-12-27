@@ -290,6 +290,11 @@ export function buildCity(scene) {
   // 铁路
   { const rgb = new GB(); eachPoly(RL, 2, (p) => { for (let k = 1; k < p.length; k++) { const A = { x: p[k - 1][0], z: p[k - 1][1] }, B = { x: p[k][0], z: p[k][1] }; strip(rgb, A, B, -2, 2, .05, .05, C3(0x6b625a)); for (const o of [-.75, .75]) strip(rgb, A, B, o - .06, o + .06, .16, .16, C3(0xb0b0b0)) } }); const m = new THREE.Mesh(rgb.build(), lam); m.receiveShadow = true; scene.add(m) }
   // ===== 建筑 =====
+  const houseFronts = (p, sgn) => { const n = p.length, d = new Array(n).fill(99), f = new Array(n).fill(false); let best = 99, bk = 0, bl = 0;
+    for (let k = 0; k < n; k++) { const [x1, z1] = p[k], [x2, z2] = p[(k + 1) % n]; const L = Math.hypot(x2 - x1, z2 - z1); if (L < .05) continue; if (L > bl) { bl = L; bk = k }
+      if (L < 2.5) continue; const nx = sgn * (z2 - z1) / L, nz = -sgn * (x2 - x1) / L, mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
+      for (let t = 2; t <= 24; t += 2) { const i = rIdx(mx + nx * t, mz + nz * t); if (i >= 0 && RAST[i] & 4) { d[k] = t; break } } if (d[k] < best) best = d[k] }
+    if (best > 24) { f[bk] = true; return f } for (let k = 0; k < n; k++) f[k] = d[k] <= best + 3; return f };
   const W_TILE = [12, 12, 12, 9, 6, 16]; const HOUSE_WALL = [0xf4f1ea, 0xfbf6e3, 0xe9f1e6, 0xe6eef5, 0xf6ead8, 0xf2e3e3, 0xeef0d8];
   const ROOF_TIN = [0x8e3b33, 0x5f6b66, 0xd9d9d4, 0x48606b, 0x6d7f5a, 0x9aa0a4, 0x3d4448, 0xb05a3c];
   let bi = 0; eachPoly(BL, 3, (p, [h10, st]) => { bi++; let h = h10 / 10; const n = p.length; let A2 = 0, cx = 0, cz = 0; for (let k = 0; k < n; k++) { const [x1, z1] = p[k], [x2, z2] = p[(k + 1) % n]; A2 += x1 * z2 - x2 * z1; cx += x1; cz += z1 } cx /= n; cz /= n; const area = Math.abs(A2) / 2; const sgn = A2 > 0 ? 1 : -1;
@@ -301,8 +306,10 @@ export function buildCity(scene) {
     let hip = null; if (st === 3 || (st === 4 && qa < 200)) { hip = minRect(q0); if (hip.L * hip.W > qa * 1.35 || hip.W > 22) hip = null; else if (q0 !== p) hip = minRect(p) }
     const wallH = hip ? Math.max(3, h * .68) : h; const shopOK = (st === 0 || st === 2 || st === 5 || st === 1) && Math.hypot(cx - 300, cz + 250) < 1700;
     const shopQ = (k) => { const [x1, z1] = q0[k], [x2, z2] = q0[(k + 1) % n]; const L = Math.hypot(x2 - x1, z2 - z1); if (!(shopOK && L > 5 && wallH > 7)) return false; const nx = sgn * (z2 - z1) / L, nz = -sgn * (x2 - x1) / L, mx = (x1 + x2) / 2, mz = (z1 + z2) / 2; const k1 = rIdx(mx + nx * 6, mz + nz * 6), k2 = rIdx(mx + nx * 10, mz + nz * 10); return (k1 >= 0 && RAST[k1] & 4) || (k2 >= 0 && RAST[k2] & 4) };
+    // v175：木板屋只有临街的墙用正面贴图（阳台栏杆 + 两扇窗），其余墙用侧墙变体（贴图下半）。临街 = 外法线方向 2–24 m 内最先碰到道路的那面墙（±3 m 内并列的也算，转角房两面临街）；找不到路就用最长的墙。不调用 rnd()
+    const hFront = st === 3 ? houseFronts(p, sgn) : null;
     let s = 0; for (let k = 0; k < n; k++) { const [x1, z1] = p[k], [x2, z2] = p[(k + 1) % n]; const dx = x2 - x1, dz = z2 - z1, L = Math.hypot(dx, dz); if (L < .05) { if (q0 !== p && shopQ(k)) rnd(); continue } const nx = sgn * dz / L, nz = -sgn * dx / L; const tw = W_TILE[st]; const vt = st === 3 ? wallH : st === 4 ? 3.2 : tw; const u0 = uo + s / tw, u1 = uo + (s + L) / tw;
-      const v0 = st === 0 ? (bi * 37) % 61 : 0; gbw.quad([x1, 0, z1], [x2, 0, z2], [x2, wallH, z2], [x1, wallH, z1], [nx, 0, nz], [u0, v0], [u1, v0], [u1, v0 + wallH / vt], [u0, v0 + wallH / vt], tint); addWall(x1, z1, x2, z2, hip ? h : wallH);
+      const v0 = st === 0 ? (bi * 37) % 61 : hFront ? (hFront[k] ? .5 : 0) : 0, vs = hFront ? .5 : 1; gbw.quad([x1, 0, z1], [x2, 0, z2], [x2, wallH, z2], [x1, wallH, z1], [nx, 0, nz], [u0, v0], [u1, v0], [u1, v0 + vs * wallH / vt], [u0, v0 + vs * wallH / vt], tint); addWall(x1, z1, x2, z2, hip ? h : wallH);
       if (shopQ(k)) shopFront(ch.shop, x1, z1, x2, z2, nx, nz, L)
       s += L }
     if (hip) hipRoof(ch.tin, hip, wallH, C3(pick(ROOF_TIN), rr(-.05, .05)));
