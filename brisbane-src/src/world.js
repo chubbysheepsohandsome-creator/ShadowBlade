@@ -380,7 +380,7 @@ export function buildCity(scene) {
   let carry = 0; for (const e of edges) { if (e.c > 3 || e.c === 10 || e.L < 20) continue; const A = nodes[e.a], B = nodes[e.b]; const nx = -(B.z - A.z) / e.L, nz = (B.x - A.x) / e.L; for (let s = 14 + (carry++ % 3) * 9; s < e.L - 12; s += 64) { const sd = (li++ % 2) ? 1 : -1; const t = s / e.L; const o = sd * (e.w / 2 + .9); const x = A.x + (B.x - A.x) * t + nx * o, z = A.z + (B.z - A.z) * t + nz * o, y = A.y + (B.y - A.y) * t; if (y < .5 && (inBuilding(x, z) || W_onRoadOther(x, z, e))) continue; if (lampNear(x, z)) continue; { const k = Math.floor(x / 30) * 4096 + Math.floor(z / 30); let l = LH.get(k); if (!l) LH.set(k, l = []); l.push([x, z]) } const ry = Math.atan2(-nx * sd, -nz * sd);
       if (KIT.ok && y < .5) LP.push({ name: 'road_light-curved', x, z, sx: 12, sy: 12, sz: 12, ry: ry - Math.PI / 2 }); else lampPole.box(x, y + 3.5, z, .25, 7, .25, C3(0x555a60));
       lampHead.box(x - nx * sd * 1.7, y + 7.55, z - nz * sd * 1.7, .8, .18, .8, C3(0xfff2c0)); LAMPS.push([x - nx * sd * 1.7, y, z - nz * sd * 1.7]); if (y < .5) addSolid(x, z, .4, .4, 7) } }
-  nearGB(scene, lampPole, lam); const lampKit = LP.length ? instanceBuildings(scene, LP) : []; if (lampKit.length) { const pm = lampPoleMat(lampKit[0].material); lampKit.forEach(m => m.material = pm) } lampKit.forEach(nearPack); const lh = nearGB(scene, lampHead, new THREE.MeshBasicMaterial({ vertexColors: true }), 1); if (lh) lh.userData.lamp = 1;
+  const poleLam = poleMat(lam); nearGB(scene, lampPole, poleLam); const lampKit = LP.length ? instanceBuildings(scene, LP) : []; if (lampKit.length) { const pm = lampPoleMat(lampKit[0].material); lampKit.forEach(m => m.material = pm) } lampKit.forEach(nearPack); const lh = nearGB(scene, lampHead, new THREE.MeshBasicMaterial({ vertexColors: true }), 1); if (lh) lh.userData.lamp = 1;
   // ===== 夜间路灯光池（加色贴花，按块合并）=====
   { const ptx = poolTex(); const pm = new THREE.MeshBasicMaterial({ map: ptx, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); NIGHT_POOL.mat = pm; const PC = new Map();
     for (const [x, y, z] of LAMPS) { const k = Math.floor(x / 400) * 4096 + Math.floor(z / 400); let g = PC.get(k); if (!g) PC.set(k, g = new GB(false)); const r = 9; g.quad([x - r, y + .1, z - r], [x + r, y + .1, z - r], [x + r, y + .1, z + r], [x - r, y + .1, z + r], up, [0, 0], [1, 0], [1, 1], [0, 1]) }
@@ -389,7 +389,7 @@ export function buildCity(scene) {
   // ===== 红绿灯 =====
   const tlG = ngb(); const tl = [];
   for (const n of lights) { const sp = cornerSpot(n, n.ax + Math.PI / 4); if (!sp) continue; const [x, z] = sp; n.tlc = sp; tlG.box(x, 2.3, z, .16, 4.6, .16, C3(0x3a3d40)); for (const a2 of [n.ax, n.ax + Math.PI / 2]) tlG.box(x + Math.sin(a2) * .22, 4.6, z + Math.cos(a2) * .22, .42, 1.15, .3, C3(0x22262a), a2); addSolid(x, z, .4, .4, 5); n.tlx = x; n.tlz = z; tl.push(n) }
-  nearGB(scene, tlG, lam);
+  nearGB(scene, tlG, poleLam);
   const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.14, 8, 6), new THREE.MeshBasicMaterial(), Math.max(1, tl.length * 2)); bulbs.userData.tl = tl; scene.add(bulbs);
   // v100: 只画相机附近的灯泡 —— 以前全城 2,600+ 个 80 面小球每帧都画（白天也 ~21 万三角，占一帧三成），0.28 m 的灯泡 300 m 外已不到 1 px。
   // bp = 每个红绿灯两颗灯泡的 x,z；main.js 相机每移动 25 m 把半径 TLB.R 内的灯泡压到实例槽前面并设 count（颜色只写这些）
@@ -409,7 +409,7 @@ export function buildCity(scene) {
     for (const [n, nm] of want) { if (!nm.every(s => atlas.map[s] != null)) continue; const sp = cornerSpot(n, n.ax - Math.PI / 4 + Math.PI, .8, n.tlc); if (!sp) continue; const [x, z] = sp; post.box(x, 1.7, z, .12, 3.4, .12, C3(0x6b7075)); addSolid(x, z, .3, .3, 3);
       nm.forEach((s, k) => { const e = n.edges.map(j => edgeOf(n.id, j)).find(e => e.name === s); const m = nodes[e.a === n.id ? e.b : e.a]; const ang = Math.atan2(m.x - n.x, m.z - n.z); const ux = Math.sin(ang), uz = Math.cos(ang); const y = 3.25 - k * .7, hw = 1.3; const i = atlas.map[s]; const u0 = (i % 8) / 8, u1 = u0 + 1 / 8, v1 = 1 - Math.floor(i / 8) / 32, v0 = v1 - 1 / 32; const cxs = x + ux * hw, czs = z + uz * hw; const nx = -uz, nz = ux; sg.it.push(cxs, y, czs, 1.4, sg.p.length / 3);
         for (const sd of [1, -1]) { const a1 = [cxs - ux * hw * sd + nx * .03 * sd, y - .32, czs - uz * hw * sd + nz * .03 * sd], b1 = [cxs + ux * hw * sd + nx * .03 * sd, y - .32, czs + uz * hw * sd + nz * .03 * sd]; sg.quad(a1, b1, [b1[0], y + .32, b1[2]], [a1[0], y + .32, a1[2]], [nx * sd, 0, nz * sd], [u0, v0], [u1, v0], [u1, v1], [u0, v1]) } }) }
-    nearGB(scene, sg, new THREE.MeshBasicMaterial({ map: atlas.tex })); nearGB(scene, post, lam) }
+    nearGB(scene, sg, new THREE.MeshBasicMaterial({ map: atlas.tex })); nearGB(scene, post, poleLam) }
   // ===== 桥 + 地标 =====
   for (const b of BRIDGES) { const o = buildBridge(b, lam); scene.add(o); if (b.style === 'story' && o.geometry) storyReflect(scene, o, inRiver, U); else if (b.style === 'arch') archReflect(scene, b, inRiver, U) } if (storyBridgeMat()) NIGHT_MATS.push([storyBridgeMat(), 1]);
   ndStreetFurniture(scene, { edges, nodes, inBuilding, inRiver, onRoad, addSolid }, GB, C3);
@@ -523,6 +523,12 @@ function treeCutSh(sh, hasFw) { sh.uniforms.tCut = TREE_CUT;
 {vec3 tq=vFw-cameraPosition;float tdc=length(tq);if(tdc<16.){vec3 tl=tCut-cameraPosition;float tt=clamp(dot(tq,tl)/max(dot(tl,tl),1e-3),0.,1.);
 float ta=min(smoothstep(1.8,4.2,tdc),tt>.93?1.:mix(.04,1.,smoothstep(.7,1.6,length(tq-tl*tt))));ta=min(ta,smoothstep(2.6,3.2,vTd));
 if(ta<1.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>ta)discard;}}`) }
+// v174 街边细杆（红绿灯杆 / 路牌杆 / 无套件路灯杆）贴着相机时整根占半屏成黑条：片元离相机水平距离 <1.3 m 丢弃，1.3–2.3 m 屏幕抖动淡出（阴影不变）
+export function poleNearSh(sh) {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPw;').replace('#include <project_vertex>', '#include <project_vertex>\n{vec4 pw=vec4(transformed,1.);\n#ifdef USE_INSTANCING\npw=instanceMatrix*pw;\n#endif\nvPw=(modelMatrix*pw).xyz;}');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPw;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+{float pa=smoothstep(1.3,2.3,length(vPw.xz-cameraPosition.xz));if(pa<1.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>pa)discard;}`) }
+function poleMat(src) { const m = src.clone(); m.onBeforeCompile = poleNearSh; m.customProgramCacheKey = () => 'poleNear'; return m }
 function mergeVerts(g) { return mergeVertices(g, 1e-3) }
 // glass=true（玻璃写字楼）：按世界坐标的大尺度天空反射/斜向反光带（跨楼连续，不随 12m 贴图重复），远处把逐格细节淡化为整面平均色，消除远景马赛克/摩尔纹
 const GLASS_FS = `

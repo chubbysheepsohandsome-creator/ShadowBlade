@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { U } from './world.js';
+import { U, poleNearSh } from './world.js';
 
 // Kenney CC0 模型（car-kit / city-kit-commercial / city-kit-suburban），打包为单个 meshopt glb
 export const KIT = { ok: false, models: {}, geo: {}, mats: {} };
@@ -35,6 +35,7 @@ export function lampPoleMat(src) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       {float ly=vLy*12.;diffuseColor.rgb*=1.-uNight*.35;
        totalEmissiveRadiance+=uNight*diffuseColor.rgb*vec3(1.,.84,.58)*(.06+.5*smoothstep(5.,7.4,ly));}`);
+  poleNearSh(sh);
   };
   m.customProgramCacheKey = () => 'lampPole';
   return m
