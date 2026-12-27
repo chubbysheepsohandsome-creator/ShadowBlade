@@ -12,6 +12,12 @@ Object.assign(Game.prototype,{
  // （小幅横移 ≤64 也可），不越过 GY-20；extra 为还要避开的矩形；结果按对象/键缓和移动并粘住，返回 [dx,dy]
  // v58 同一种「危」叠在一起：几名杂兵（不含首领与分身）同时出同一类招、头顶标签会互相压住时，只画一个「危」，放在他们中间，标签后加「×N」（不同类的标签、首领的「危」与招式名在 drawEnemy 里经 _lbF 互相避让）
  dgLab(e){return e.st==='FUSE'?'自爆 · 快闪开':e.st==='AIM'?'铁炮 · 闪避/跳':e.atk==='SWEEP'?'下段 · 跳起':e.atk==='GRAB'?'擒拿 · 闪开':'突刺 · 弹刀见切'},
+ /* v69 并排血条：两个敌人靠得近时，血条按间距收窄（最窄 26 px），贴得太近就把其中一条抬高 11 px，不再首尾相压 */
+ barLay(){const L=[];for(const e of this.en){e._bLp=e._bLT||0;e._bwT=46;e._bLT=0;if(e.boss||e.clone||e.hp<=0||e.dead)continue;if(e.x<this.camX-80||e.x>this.camX+this.W+80)continue;L.push(e)}
+  for(const e of L){let d=1e9;for(const o of L)if(o!==e&&Math.abs(o.h-e.h)<12)d=Math.min(d,Math.abs(o.x-e.x));e._bwT=d>=50?46:Math.max(26,Math.round(d-4))}
+  const DG=e=>(e.st==='WINDUP'&&(e.atk==='THRUST'||e.atk==='SWEEP'||e.atk==='GRAB'))||(e.st==='AIM'&&e.ranged==='gun')||e.st==='FUSE';for(const e of L)e._bDg=DG(e);L.sort((a,b)=>(b._bDg-a._bDg)||((a._bLp?1:0)-(b._bLp?1:0))||(a.x-b.x));const P=[];for(const e of L){const w=e._bwT,y0=GY-e.h-20,dg=e._bDg,tx=e.elite?(e.named?14:12):0;
+   const m=e._bLp?7:2,R=c=>[e.x-w/2-m,y0+c-2-tx,e.x+w/2+m,y0+c+9],hit=r=>P.some(q=>r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1]);let lc=0;
+   if(hit(R(0))&&!dg&&!hit(R(-11)))lc=-11;e._bLT=lc;P.push(R(lc))}},
  dgGroup(){const L=[];for(const e of this.en){e._dgSk=0;e._dgN=0;const d=(e.st==='WINDUP'&&(e.atk==='THRUST'||e.atk==='SWEEP'||e.atk==='GRAB'))||(e.st==='AIM'&&e.ranged==='gun')||e.st==='FUSE';if(d&&!e.boss&&!e.clone&&e.x>this.camX-20&&e.x<this.camX+this.W+20)L.push(e)}if(L.length<2)return;
   const used=new Set();for(const a of L){if(used.has(a))continue;const lab=this.dgLab(a),g=[a];used.add(a);let grow=true;while(grow){grow=false;for(const b of L){if(used.has(b)||this.dgLab(b)!==lab)continue;if(g.some(o=>Math.abs(o.x-b.x)<84&&Math.abs(o.h-b.h)<40)){g.push(b);used.add(b);grow=true}}}
    if(g.length>1){a._dgN=g.length;a._dgX=g.reduce((m,o)=>m+o.x,0)/g.length;for(const o of g)if(o!==a)o._dgSk=1}}},

@@ -30,11 +30,11 @@ async def main():
         await pg.screenshot(path=f'{OUT}/vlbar_{name}_{tag}.png')
         good=not bad
         print(name,tag,r,'bad',bad[:3],'OK' if good else 'FAIL');ok&=good
-        # move enemies away: bar back at normal height (GY-h-21)
+        # move enemies away: bar back at normal height (GY-h-21, or GY-h-32 when v69 lifts it above a neighbour's bar)
         far=[]
         for i in range(6):
           await pg.evaluate(HOLD+"(140)");await pg.wait_for_timeout(100)
-        r=await pg.evaluate(OV);far=[x for x in r if abs(x['y']+x['h']+21)>1]
+        r=await pg.evaluate(OV);far=[x for x in r if min(abs(x['y']+x['h']+21),abs(x['y']+x['h']+32))>1]  # v69: a bar may sit 11 px higher when another enemy stands right beside it
         print(name,tag,'far',r,'OK' if not far else 'FAIL');ok&=not far
       print(name,'ERR',errs[:3]);ok&=not errs
       await ctx.close()
