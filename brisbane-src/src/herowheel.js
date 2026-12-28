@@ -10,7 +10,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 // v187: the two rear brakes (they never steer) are one merged mesh (-1 call per hero car, HERO.mergeRear = false -> off);
 // heroBrakeVis() hides the brake meshes of hero cars nobody is driving once the camera is > HERO.far m away (-3 calls each).
-export const HERO = { on: true, n: 0, mergeRear: true, far: 25, cars: new Set() };
+// v188: beyond HERO.far the left hero car's wheels also go back to the traffic wheel geometry (~-6k tris + shadow pass each,
+// same calls; the far wheels-lod beyond 62 m was always built from the traffic wheels). HERO.swapW = false -> keep hero wheels.
+export const HERO = { on: true, n: 0, mergeRear: true, far: 25, swapW: true, cars: new Set() };
 const HERO_T = { hatch: [5, 2, 1], sedan: [5, 1, 0], taxi: [5, 1, 0], police: [5, 1, 0], sport: [7, 1, 1], suv: [6, 1, 0], lux: [5, 2, 1], ute: [6, 1, 0], van: [6, 1, 0], ambulance: [6, 1, 0] }; // [spokes, split, red caliper]
 const S = 32, CACHE = new Map();
 let BMAT = null; const bmat = () => BMAT || (BMAT = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .55, roughness: .42, name: 'brake' }));
@@ -69,20 +71,20 @@ function sample(g) { const P = g.attributes.position, C = g.attributes.color; if
   for (let i = 0; i < P.count; i++) { const r = Math.hypot(P.getY(i), P.getZ(i)), x = P.getX(i) * sg; if (r > rT) { rT = r; iT = i } if (r < maxR * .12 && x > xR) { xR = x; iR = i } }
   const col = i => [C.getX(i), C.getY(i), C.getZ(i)]; return { tire: col(iT), rim: col(iR) } }
 export function heroWheels(v) { const ud = v.mesh.userData; if (!HERO.on || ud.hero || !ud.kit || !HERO_T[v.type] || !ud.wheels || ud.wheels.length !== 4) return; ud.hero = 1;
-  try { const spec = HERO_T[v.type], bk = [];
+  try { const spec = HERO_T[v.type], bk = [], wg = [];
     for (const w of ud.wheels) { if (!w.isMesh || !w.geometry.attributes.position) continue; const g0 = w.geometry; if (!g0.boundingBox) g0.computeBoundingBox(); const bb = g0.boundingBox, s = w.scale.x;
       const c = bb.getCenter(new THREE.Vector3()), R = Math.max(bb.max.y - c.y, bb.max.z - c.z) * s, W = (bb.max.x - bb.min.x) / 2 * s;
       const col = sample(g0); if (!col) continue; const sg = w.position.x >= 0 ? 1 : -1;
       const key = v.type + sg + ':' + R.toFixed(4) + ':' + W.toFixed(4) + ':' + s + ':' + c.toArray().map(q => q.toFixed(5)).join(',');
       let hg = CACHE.get(key); if (!hg) { hg = wheelGeo(R, W, sg, { tire: col.tire, rim: col.rim, dark: col.rim.map(q => q * .2) }, spec); hg.scale(1 / s, 1 / s, 1 / s); hg.translate(c.x, c.y, c.z); hg.computeBoundingBox(); hg.computeBoundingSphere(); CACHE.set(key, hg) }
-      w.geometry = hg;
+      w.geometry = hg; wg.push([w, g0, hg]);
       const bkey = 'b' + key; let bg = CACHE.get(bkey); if (!bg) { bg = brakeGeo(R, W, sg, spec[2]); CACHE.set(bkey, bg) }
       const b = new THREE.Mesh(bg, bmat()); b.name = 'hero-brake'; b.castShadow = false; b.position.copy(w.position).add(c.clone().multiplyScalar(s)); b.quaternion.identity(); w.parent.add(b); bk.push([b, w]) }
     const rear = bk.filter(([, w]) => !ud.front.includes(w));
     if (HERO.mergeRear && rear.length === 2 && rear[0][0].parent === rear[1][0].parent) { const gs = rear.map(([b]) => b.geometry.clone().translate(b.position.x, b.position.y, b.position.z)); const mk = rear.map(([b]) => b.geometry.uuid).join(); let mg = CACHE.get(mk); if (!mg) { mg = mergeGeometries(gs); mg.computeBoundingBox(); mg.computeBoundingSphere(); CACHE.set(mk, mg) } gs.forEach(g => g.dispose());
       const par = rear[0][0].parent; for (const [b] of rear) par.remove(b); const m = new THREE.Mesh(mg, bmat()); m.name = 'hero-brake'; m.castShadow = false; m.userData.rear = 1; par.add(m); bk.splice(0, bk.length, ...bk.filter(([, w]) => ud.front.includes(w)), [m, null]) }
-    ud.bkAll = bk.map(([b]) => b); ud.bk = bk.filter(([, w]) => w && ud.front.includes(w)); HERO.cars.add(v); HERO.n++ } catch (e) { console.warn('hero wheels', e) } }
+    ud.wGeo = wg; ud.bkAll = bk.map(([b]) => b); ud.bk = bk.filter(([, w]) => w && ud.front.includes(w)); HERO.cars.add(v); HERO.n++ } catch (e) { console.warn('hero wheels', e) } }
 // v187: brake discs are only seen up close; on hero cars the player has left, hide them beyond HERO.far (camera distance)
 export function heroBrakeVis(cur, cam) { const f2 = HERO.far * HERO.far; if (cur && cur.mesh.userData.bkAll && !HERO.cars.has(cur)) HERO.cars.add(cur); for (const v of HERO.cars) { const ud = v.mesh.userData; if (!ud.bkAll || !v.mesh.parent) { if (!v.mesh.parent) HERO.cars.delete(v); continue }
-  const p = v.mesh.position, d2 = (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2, vis = v === cur || d2 < f2; if (ud.bkVis !== vis) { ud.bkVis = vis; for (const b of ud.bkAll) b.visible = vis } } }
+  const p = v.mesh.position, d2 = (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2, vis = v === cur || d2 < f2; if (ud.bkVis !== vis) { ud.bkVis = vis; for (const b of ud.bkAll) b.visible = vis; if (ud.wGeo) for (const [w, lo, hi] of ud.wGeo) w.geometry = vis || !HERO.swapW ? hi : lo } } }
 HERO.vis = heroBrakeVis;
