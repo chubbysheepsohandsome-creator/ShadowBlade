@@ -265,6 +265,8 @@ button.goal{display:block;width:100%;text-align:left;font-family:inherit;pointer
 .doss.pick .dlg,.doss.pick .dm em{display:none}
 .doss.pick .dm{min-height:42px;cursor:pointer;border-radius:6px;padding:0 2px 0 4px;-webkit-tap-highlight-color:rgba(251,191,36,.25)}
 .doss.pick .dm:active{background:rgba(251,191,36,.14)}
+/* v72 演武选招：六步的招（神风陨月破）在 SE 上「演武」键会伸出栏外，招牌略收窄 */
+.doss.pick .dc i{padding:0 2px}.doss.pick .dc u{padding:0}
 .doss.pick .dm .dgo2{display:inline-flex;align-items:center;flex-shrink:0;height:26px;padding:0 7px;border-radius:6px;font-size:11px;font-weight:700;color:#1a1320;background:#fbbf24;margin-left:4px}
 .doss .dtip{margin:6px 0 0;font-size:11px;line-height:1.5;color:#bdb6aa}
 .doss .dtip span{color:#fca5a5}
@@ -280,6 +282,8 @@ button.goal{display:block;width:100%;text-align:left;font-family:inherit;pointer
 .doss .dfz{font-size:10px;color:#fcd34d;white-space:nowrap;margin-left:6px;flex-shrink:0}
 
 @media (max-width:560px){.doss .dcols{grid-template-columns:1fr}}
+/* v72 第二部首领卷多一行终之型：矮屏（SE 横屏）上行距略收，整卷仍不用滚动 */
+@media (max-height:400px){.doss .dm{min-height:25px}.doss .dfin .dm{min-height:32px}.doss .dtip{margin-top:3px}}
 @media (prefers-reduced-motion:reduce){.doss .pa.q{box-shadow:none}}
 </style>
 </head>

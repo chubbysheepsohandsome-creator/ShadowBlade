@@ -54,8 +54,11 @@ async def main():
         if res2!=c1 or r!='ok':bad.append((n,bk,'hit run rewarded',res2,c1,r))
         await pg.evaluate("G.p.inv=99")
       # fallback: part-2 boss keeps generic chain
+      # v72: all ten bosses have their own 终式 now, so take tengu's away for this check only
+      await pg.evaluate("window.__tgF=FINALE.tengu;delete FINALE.tengu")
       await pg.evaluate(SETUP,'tengu');await pg.wait_for_timeout(200)
       g=await pg.evaluate("(()=>{const e=G.boss;return {fin:e.fin,chain:Object.keys(e.moves).filter(k=>k.endsWith('_chain'))}})()")
+      await pg.evaluate("FINALE.tengu=window.__tgF")
       if g['fin'] or g['chain']!=['tengu_chain']:bad.append((n,'tengu fallback',g))
       # dossier: pause at phase 3 -> 终之型 current, fits, pick mode row fits
       await pg.evaluate(SETUP,'saint');await pg.wait_for_timeout(300);await pg.evaluate("G.pause()");await pg.wait_for_timeout(200)

@@ -660,3 +660,17 @@ const MN2 = {
     tg_divine_wind: '神风陨月破',
   },
 };
+
+// v72 终式（第二部）：五位第二部首领最后一命各有看家连招（取代通用「修罗连环」）。只用已有招式种类；整套化解不中招 = 破式
+const FINALE2 = {
+  kagero: { n: '终式·蜃气楼', h: '离开火柱 › 影渡后回身 › 迟一拍的居合看刀光弹 › 再渡回身 › 下段跳 › 穿心见切',
+    s: [{ k: 'ACT', wd: 0.8, act: 'fire' }, { k: 'ACT', wd: 0.55, act: 'tele' }, { k: 'NORMAL', wd: 1.6, dmg: 2, flash: 1, post: 1.6 }, { k: 'ACT', wd: 0.5, act: 'tele' }, { k: 'SWEEP', wd: 0.85, post: 1.3 }, { k: 'THRUST', wd: 0.8, dmg: 2, post: 1.5 }] },
+  tsuchigumo: { n: '终式·千丝冥府', h: '震地重锤硬弹 › 躲开地刺 › 蛛车冲阵跳过 › 螯肢擒拿只能闪 › 毒螯横扫再跳 › 最后一锤',
+    s: [{ k: 'NORMAL', wd: 1.15, dmg: 2, post: 1.7, act: 'shock' }, { k: 'ACT', wd: 0.85, act: 'ice' }, { k: 'SWEEP', wd: 1.05, dmg: 2, post: 1.6, act: 'charge' }, { k: 'GRAB', wd: 1.2, dmg: 2, post: 1.9 }, { k: 'SWEEP', wd: 0.95, dmg: 2, post: 1.5 }, { k: 'NORMAL', wd: 1.1, dmg: 2, post: 1.9, act: 'shock' }] },
+  raijin: { n: '终式·万雷天鼓', h: '离开落雷 › 双鼓重击硬弹 › 再离落雷 › 弹回鼓波 › 奔雷冲阵跳过 › 最后一鼓',
+    s: [{ k: 'ACT', wd: 0.8, act: 'bolt' }, { k: 'NORMAL', wd: 1, dmg: 2, post: 1.6, act: 'shock' }, { k: 'ACT', wd: 0.7, act: 'bolt' }, { k: 'ACT', wd: 0.75, act: 'wave' }, { k: 'SWEEP', wd: 1, dmg: 2, post: 1.6, act: 'charge' }, { k: 'NORMAL', wd: 1.05, dmg: 2, post: 1.9, act: 'shock' }] },
+  yukihime: { n: '终式·雪月花', h: '六花三连按节奏弹 › 躲开冰华 › 回旋到背后回身 › 下段跳 › 寒霜穿心见切',
+    s: [{ k: 'NORMAL', wd: 0.62, post: 0.85 }, { k: 'NORMAL', wd: 0.5, post: 0.85 }, { k: 'NORMAL', wd: 0.45, post: 0.9 }, { k: 'ACT', wd: 0.7, act: 'ice' }, { k: 'ACT', wd: 0.5, act: 'tele' }, { k: 'SWEEP', wd: 0.75, post: 1.3 }, { k: 'THRUST', wd: 0.8, dmg: 2, post: 1.5 }] },
+  tengu: { n: '终式·黑羽神风', h: '神隐回身 › 弹回羽扇 › 疾风突见切 › 弹开真空刃 › 再隐回身 › 一闪看刀光弹 › 乌羽扫跳',
+    s: [{ k: 'ACT', wd: 0.5, act: 'tele' }, { k: 'ACT', wd: 0.65, act: 'fan' }, { k: 'THRUST', wd: 0.8, post: 1.6 }, { k: 'ACT', wd: 0.65, act: 'wave' }, { k: 'ACT', wd: 0.45, act: 'tele' }, { k: 'NORMAL', wd: 1.1, dmg: 2, flash: 1, post: 1.7 }, { k: 'SWEEP', wd: 0.8, post: 1.5 }] },
+};
