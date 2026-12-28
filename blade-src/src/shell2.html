@@ -281,6 +281,16 @@ button.goal{display:block;width:100%;text-align:left;font-family:inherit;pointer
 .doss .dfin b{color:#fde68a}
 .doss .dfz{font-size:10px;color:#fcd34d;white-space:nowrap;margin-left:6px;flex-shrink:0}
 
+/* v73 演武选招：二之型里与一之型相同的招只列一次（同一招、同一演武），终之型挪到右栏下方，提示收起 → 整卷在 SE/i14/PM 横屏不用滚动 */
+.doss .dsame{display:none}
+.doss.pick .dm.dup{display:none}
+.doss.pick .dsame{display:block;font-size:10.5px;line-height:1.3;color:#a8a29e;padding:3px 2px 0;border-top:1px solid rgba(255,255,255,.05)}
+.doss.pick .dtip{display:none}
+.doss.pick .dbox{padding:4px 12px}
+.doss.pick .dpk{margin:2px 0 3px}
+.doss.pick .dcol{padding:3px 8px}
+@media (min-width:561px){.doss.pick .dcols{grid-template-rows:auto 1fr;align-items:start;row-gap:4px}.doss.pick .dcols>.dcol:first-child{grid-row:1/span 2}
+ .doss.pick .dfin{grid-column:2;grid-row:2;margin-top:0}.doss.pick .dfin .dfl,.doss.pick .dfin .dfz{display:none}.doss.pick .dfin.cur .dfl{display:inline-flex;font-size:0;letter-spacing:0;gap:0;margin-right:5px}.doss.pick .dfin .dm b{flex:1 0 auto}.doss.pick .dfin .dfl small{display:none}.doss.pick .dfin .dm{flex-wrap:wrap;justify-content:flex-end;row-gap:3px;padding:3px 2px 3px 4px}}
 @media (max-width:560px){.doss .dcols{grid-template-columns:1fr}}
 /* v72 第二部首领卷多一行终之型：矮屏（SE 横屏）上行距略收，整卷仍不用滚动 */
 @media (max-height:400px){.doss .dm{min-height:25px}.doss .dfin .dm{min-height:32px}.doss .dtip{margin-top:3px}}
