@@ -22,7 +22,7 @@ async def main():
      for name,s in SPOTS:
       if s:
         la,lo,h=map(float,s.split(','))
-        await pg.evaluate(f"(()=>{{const c=__G.P.car;const x=({lo}-153.0251)*111320*Math.cos(-27.4698*Math.PI/180),z=-({la}+27.4698)*111320;c.x=x;c.z=z;c.h={h};c.vx=c.vz=0;c.y=0}})()")
+        await pg.evaluate(f"(()=>{{const c=__G.P.car;const x=({lo}-153.0251)*111320*Math.cos(-27.4698*Math.PI/180),z=-({la}+27.4698)*111320;c.x=x;c.z=z;c.h={h};c.vx=c.vz=0;c.y=0;__G.snapCam&&__G.snapCam()}})()")  # v182: snap the chase cam, else the view after 3 s depends on frame rate (camera still flying in from spawn)
       await pg.wait_for_timeout(3000)
       await pg.evaluate("__G.traffic.cars.forEach(v=>v.mesh&&(v.mesh.visible=false))")
       r=await pg.evaluate(AB); shot=r.pop('shot')

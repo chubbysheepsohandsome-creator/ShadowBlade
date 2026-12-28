@@ -12,6 +12,7 @@ let seed = 20261201;
 export const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 export const rr = (a, b) => a + rnd() * (b - a);
 export const pick = a => a[Math.floor(rnd() * a.length)];
+export const ROOF_CAP = 1; // v182 屋脊盖瓦 + 檐沟开关
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---------- 真实坐标（OpenStreetMap，原点 Queen St Mall）----------
@@ -328,6 +329,7 @@ export function buildCity(scene) {
       for (let t = 2; t <= 24; t += 2) { const i = rIdx(mx + nx * t, mz + nz * t); if (i >= 0 && RAST[i] & 4) { d[k] = t; break } } if (d[k] < best) best = d[k] }
     if (best > 24) { f[bk] = true; return f } for (let k = 0; k < n; k++) f[k] = d[k] <= best + 3; return f };
   const W_TILE = [12, 12, 12, 9, 6, 16]; const HOUSE_WALL = [0xf4f1ea, 0xfbf6e3, 0xe9f1e6, 0xe6eef5, 0xf6ead8, 0xf2e3e3, 0xeef0d8];
+  const roofCap = ngb(); roofCap.vn = 84; // v182 屋脊盖瓦 + 檐沟（近处才画）
   const ROOF_TIN = [0x8e3b33, 0x5f6b66, 0xd9d9d4, 0x48606b, 0x6d7f5a, 0x9aa0a4, 0x3d4448, 0xb05a3c];
   let bi = 0; eachPoly(BL, 3, (p, [h10, st]) => { bi++; let h = h10 / 10; const n = p.length; let A2 = 0, cx = 0, cz = 0; for (let k = 0; k < n; k++) { const [x1, z1] = p[k], [x2, z2] = p[(k + 1) % n]; A2 += x1 * z2 - x2 * z1; cx += x1; cz += z1 } cx /= n; cz /= n; const area = Math.abs(A2) / 2; const sgn = A2 > 0 ? 1 : -1;
     if (coversRoad(BL0.get(bi) || p)) { SKIPPED++; unRast(p); return }
@@ -344,7 +346,7 @@ export function buildCity(scene) {
       const v0 = st === 0 ? (bi * 37) % 61 : hFront ? (hFront[k] ? .5 : 0) : 0, vs = hFront ? .5 : 1; gbw.quad([x1, 0, z1], [x2, 0, z2], [x2, wallH, z2], [x1, wallH, z1], [nx, 0, nz], [u0, v0], [u1, v0], [u1, v0 + vs * wallH / vt], [u0, v0 + vs * wallH / vt], tint); addWall(x1, z1, x2, z2, hip ? h : wallH);
       if (shopQ(k)) shopFront(ch.shop, x1, z1, x2, z2, nx, nz, L)
       s += L }
-    if (hip) hipRoof(ch.tin, hip, wallH, C3(pick(ROOF_TIN), rr(-.05, .05)));
+    if (hip) hipRoof(ch.tin, hip, wallH, C3(pick(ROOF_TIN), rr(-.05, .05)), roofCap);
     else { const cont = p.map(([x, z]) => new THREE.Vector2(x, z)); let tris = []; try { tris = THREE.ShapeUtils.triangulateShape(cont, []) } catch (e) { } const rc = st === 3 || st === 4 ? C3(pick(ROOF_TIN)) : C3(st === 0 ? 0x6f7378 : 0xb8b4ab, rr(-.06, .04)); const gb = st === 3 || st === 4 ? ch.tin : ch.flat;
       for (const [a, b, c] of tris) gb.tri([p[a][0], h, p[a][1]], [p[b][0], h, p[b][1]], [p[c][0], h, p[c][1]], up, [p[a][0] / 6, p[a][1] / 6], [p[b][0] / 6, p[b][1] / 6], [p[c][0] / 6, p[c][1] / 6], rc);
       if (h > 22 && area > 250 && st !== 3) { // 屋顶机房 / 女儿墙
@@ -419,6 +421,7 @@ export function buildCity(scene) {
   let carry = 0; for (const e of edges) { if (e.c > 3 || e.c === 10 || e.L < 20) continue; const A = nodes[e.a], B = nodes[e.b]; const nx = -(B.z - A.z) / e.L, nz = (B.x - A.x) / e.L; for (let s = 14 + (carry++ % 3) * 9; s < e.L - 12; s += 64) { const sd = (li++ % 2) ? 1 : -1; const t = s / e.L; const o = sd * (e.w / 2 + .9); const x = A.x + (B.x - A.x) * t + nx * o, z = A.z + (B.z - A.z) * t + nz * o, y = A.y + (B.y - A.y) * t; if (y < .5 && (inBuilding(x, z) || W_onRoadOther(x, z, e))) continue; if (lampNear(x, z)) continue; { const k = Math.floor(x / 30) * 4096 + Math.floor(z / 30); let l = LH.get(k); if (!l) LH.set(k, l = []); l.push([x, z]) } const ry = Math.atan2(-nx * sd, -nz * sd);
       if (KIT.ok && y < .5) LP.push({ name: 'road_light-curved', x, z, sx: 12, sy: 12, sz: 12, ry: ry - Math.PI / 2 }); else lampPole.box(x, y + 3.5, z, .25, 7, .25, C3(0x555a60));
       lampHead.box(x - nx * sd * 1.7, y + 7.55, z - nz * sd * 1.7, .8, .18, .8, C3(0xfff2c0)); LAMPS.push([x - nx * sd * 1.7, y, z - nz * sd * 1.7]); if (y < .5) addSolid(x, z, .4, .4, 7) } }
+  { const rc = nearGB(scene, roofCap, lam); if (rc) { rc.userData.ck = 'roofcap'; rc.receiveShadow = true } }
   const poleLam = poleMat(lam); nearGB(scene, lampPole, poleLam); const lampKit = LP.length ? instanceBuildings(scene, LP) : []; if (lampKit.length) { const pm = lampPoleMat(lampKit[0].material); lampKit.forEach(m => m.material = pm) } lampKit.forEach(nearPack); const lh = nearGB(scene, lampHead, new THREE.MeshBasicMaterial({ vertexColors: true }), 1); if (lh) lh.userData.lamp = 1;
   // ===== 夜间路灯光池（加色贴花，按块合并）=====
   { const ptx = poolTex(); const pm = new THREE.MeshBasicMaterial({ map: ptx, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); NIGHT_POOL.mat = pm; const PC = new Map();
@@ -484,13 +487,22 @@ function polyEdgeDist(p, x, z) { let d = 1e9; for (let k = 0; k < p.length; k++)
 function inPoly(p, x, z) { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, zi] = p[i], [xj, zj] = p[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c } return c }
 function minRect(p) { let best = null; for (let i = 0; i < p.length; i++) { const [x1, z1] = p[i], [x2, z2] = p[(i + 1) % p.length]; const L = Math.hypot(x2 - x1, z2 - z1); if (L < .3) continue; const ux = (x2 - x1) / L, uz = (z2 - z1) / L; let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (const [x, z] of p) { const a = x * ux + z * uz, b = -x * uz + z * ux; a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b) } const ar = (a1 - a0) * (b1 - b0); if (!best || ar < best.ar) { const ca = (a0 + a1) / 2, cb = (b0 + b1) / 2; best = { ar, cx: ca * ux - cb * uz, cz: ca * uz + cb * ux, ux, uz, A: a1 - a0, B: b1 - b0 } } }
   if (!best) { const [x, z] = p[0]; return { cx: x, cz: z, ux: 1, uz: 0, L: 1, W: 1 } } if (best.A >= best.B) return { cx: best.cx, cz: best.cz, ux: best.ux, uz: best.uz, L: best.A, W: best.B }; return { cx: best.cx, cz: best.cz, ux: -best.uz, uz: best.ux, L: best.B, W: best.A } }
-function hipRoof(gb, r, y, col) { const ov = .5, a = r.L / 2 + ov, b = r.W / 2 + ov, H = r.W * .27, ra = Math.max(0, a - b); const vx = -r.uz, vz = r.ux; const P = (u, v, h) => [r.cx + r.ux * u + vx * v, y + h, r.cz + r.uz * u + vz * v];
+function hipRoof(gb, r, y, col, cap) { const ov = .5, a = r.L / 2 + ov, b = r.W / 2 + ov, H = r.W * .27, ra = Math.max(0, a - b); const vx = -r.uz, vz = r.ux; const P = (u, v, h) => [r.cx + r.ux * u + vx * v, y + h, r.cz + r.uz * u + vz * v];
   const c1 = P(-a, -b, 0), c2 = P(a, -b, 0), c3 = P(a, b, 0), c4 = P(-a, b, 0), r1 = P(-ra, 0, H), r2 = P(ra, 0, H); const sl = Math.hypot(b, H) / 1.6;
   const nrm = (p, q, s) => { const e1 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], e2 = [s[0] - p[0], s[1] - p[1], s[2] - p[2]]; let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]; const l = Math.hypot(...n) || 1; n = n.map(v => v / l); return n[1] < 0 ? n.map(v => -v) : n };
   gb.quad(c1, c2, r2, r1, nrm(c1, c2, r2), [0, 0], [2 * a / 1.6, 0], [(a + ra) / 1.6, sl], [(a - ra) / 1.6, sl], col); gb.quad(c3, c4, r1, r2, nrm(c3, c4, r1), [0, 0], [2 * a / 1.6, 0], [(a + ra) / 1.6, sl], [(a - ra) / 1.6, sl], col);
   gb.tri(c2, c3, r2, nrm(c2, c3, r2), [0, 0], [2 * b / 1.6, 0], [b / 1.6, sl], col); gb.tri(c4, c1, r1, nrm(c4, c1, r1), [0, 0], [2 * b / 1.6, 0], [b / 1.6, sl], col);
   // v158：檐口封檐板（.28 m 深色竖条，4 边 8 面）。以前屋面是零厚度的纸片，从低处斜看只剩一条悬在天上的细刀片
-  const fc = col.map(v => v * .62), fh = .28; for (const [p, q] of [[c1, c2], [c2, c3], [c3, c4], [c4, c1]]) { const mx = (p[0] + q[0]) / 2 - r.cx, mz = (p[2] + q[2]) / 2 - r.cz, l = Math.hypot(mx, mz) || 1; gb.quad([p[0], y - fh, p[2]], [q[0], y - fh, q[2]], q, p, [mx / l, 0, mz / l], [0, 0], [.1, 0], [.1, .05], [0, .05], fc) } }
+  const fc = col.map(v => v * .62), fh = .28; for (const [p, q] of [[c1, c2], [c2, c3], [c3, c4], [c4, c1]]) { const mx = (p[0] + q[0]) / 2 - r.cx, mz = (p[2] + q[2]) / 2 - r.cz, l = Math.hypot(mx, mz) || 1; gb.quad([p[0], y - fh, p[2]], [q[0], y - fh, q[2]], q, p, [mx / l, 0, mz / l], [0, 0], [.1, 0], [.1, .05], [0, .05], fc) }
+  if (!ROOF_CAP || !cap) return;
+  // v182：屋脊/斜脊盖瓦（镀锌色倒 V 形压条，.13 m 宽、高出 .07 m）+ 檐沟（封檐板外 .07 m 的浅色条）。以前四坡屋顶的屋面在脊线处直接相交，像一张折纸。
+  // 放进 NEARGB（每栋固定 84 个顶点，只画相机 ~420 m 内的），不进 320 m 地块网格 —— 远处的合并块（FARCH）不多画三角形，远处也看不出这么细的压条
+  cap.it.push(r.cx, y + H / 2, r.cz, Math.hypot(a, b) + .5, cap.p.length / 3);
+  const kc = col.map(v => Math.min(1, v * .8 + .05)), Z = [0, 0];
+  for (const [p, q] of [[r1, r2], [c1, r1], [c4, r1], [c2, r2], [c3, r2]]) { const ex = q[0] - p[0], ez = q[2] - p[2], el = Math.hypot(ex, ez) || 1, px = -ez / el * .13, pz = ex / el * .13; // 正方形四坡顶 r1 = r2：屋脊那条退化成零面积（保持每栋 84 顶点）
+    for (const sg of [1, -1]) { const A = [p[0], p[1] + .07, p[2]], B = [q[0], q[1] + .07, q[2]], Cq = [q[0] + px * sg, q[1] - .035, q[2] + pz * sg], Dp = [p[0] + px * sg, p[1] - .035, p[2] + pz * sg]; const nl = Math.hypot(px, .17, pz); cap.quad(A, B, Cq, Dp, [px * sg / nl, .17 / nl, pz * sg / nl], Z, Z, Z, Z, kc) } }
+  const gc = col.map(v => Math.min(1, v * .42 + .24)), go = .07; for (const [p, q] of [[c1, c2], [c2, c3], [c3, c4], [c4, c1]]) { const mx = (p[0] + q[0]) / 2 - r.cx, mz = (p[2] + q[2]) / 2 - r.cz, l = Math.hypot(mx, mz) || 1, ox = mx / l * go, oz = mz / l * go;
+    cap.quad([p[0] + ox, y - .2, p[2] + oz], [q[0] + ox, y - .2, q[2] + oz], [q[0] + ox, y + .03, q[2] + oz], [p[0] + ox, y + .03, p[2] + oz], [mx / l, 0, mz / l], Z, Z, Z, Z, gc) } }
 // ===== 树冠 LOD =====
 // 每个 400 m 树块有高模(320 面, 投影子)和低模(80 面, 不投影子)两个 InstancedMesh。离相机 < TREE_LOD_CFG.d 的树用高模，
 // 其余用低模；整块都近/都远时只切可见性，跨界的块按树重排实例（近的写进高模、远的写进低模）。相机移动 > 8 m 才重算。
