@@ -1,4 +1,4 @@
-// v183 hero wheels: the car the player is driving gets close-up wheels instead of the 14–18-sided traffic ones
+// v184 hero wheels: the car the player is driving gets close-up wheels instead of the 14–18-sided traffic ones
 // (traffic budget ≤6k tris per car). Built at runtime from the HQ wheel's own size and colours, baked into the wheel
 // node's local (quantized) frame and swapped in as its geometry — same node, same 'wheel' material, same draw call:
 // 40-sided tyre with a rounded sidewall, shoulder and 3 tread grooves; deep rim lip + dark barrel; 3D tapered spokes
