@@ -1,4 +1,5 @@
 # v183 hero wheels: same session A/B (HERO.on false vs true) on the player car: close wheel shots, chase shot, tris/calls.
+# (v187: 3 brake meshes — rear pair merged; far left hero cars hide brakes.)
 # PASS when the hero car has 4 swapped wheels + 4 brake meshes (2 following the steering), added tris < 9k, calls +3 at most,
 # a steered front brake yaws with its wheel, and no page errors. CARS="hatch sport" OUT=<dir>
 import asyncio,os,base64,json
@@ -32,9 +33,12 @@ async def main():
           await pg.evaluate("(()=>{const c=__G.P.car;c.steer=0;c.place()})()")
           res['steer']=st
       d=res[1]['tris']-res[0]['tris']
-      good=res[1]['hero'] and res[1]['brakes']==4 and res[1]['bk']==2 and 0<d<9000 and not res[0]['hero'] and abs(res['steer'][0]-res['steer'][1])<1e-6 and abs(res['steer'][0])>.1
+      good=res[1]['hero'] and res[1]['brakes']==3 and res[1]['bk']==2 and 0<d<9000 and not res[0]['hero'] and abs(res['steer'][0]-res['steer'][1])<1e-6 and abs(res['steer'][0])>.1
       ok=ok and good
       print(T,json.dumps(res),'dtris',d,'OK' if good else 'BAD')
+    # v187: rear brakes merged (3 meshes, one tagged rear); brakes of a hero car nobody drives hide when the camera is far
+    vis=await pg.evaluate("(()=>{const c=__G.P.car,u=c.mesh.userData,p=c.mesh.position;const far={x:p.x+60,y:p.y,z:p.z};__G.HERO.vis(null,far);const a=u.bkAll.every(b=>!b.visible);__G.HERO.vis(null,{x:p.x+5,y:p.y,z:p.z});const b2=u.bkAll.every(b=>b.visible);__G.HERO.vis(null,far);__G.HERO.vis(c,far);const c2=u.bkAll.every(b=>b.visible);return {n:u.bkAll.length,rear:u.bkAll.filter(b=>b.userData.rear).length,hideFar:a,showNear:b2,showDriven:c2}})()")
+    print('VIS',json.dumps(vis)); ok=ok and vis['n']==3 and vis['rear']==1 and vis['hideFar'] and vis['showNear'] and vis['showDriven']
     await pg.evaluate("__G.HERO.on=true; __G.SV.car='hatch'; __G.swapCar(); __G.setTime(22)");await pg.wait_for_timeout(2500);await shot(pg,1.25,f'{OUT}/night_w.png',1.8,.2)
     print('ERR',errs[:5]); ok=ok and not errs
     print('RESULT','PASS' if ok else 'FAIL')
