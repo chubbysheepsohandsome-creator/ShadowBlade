@@ -5,7 +5,7 @@ import asyncio,os,base64
 from playwright.async_api import async_playwright
 PROBE = """(()=>{const W=__G.W;let m=null;__G.scene.traverse(o=>{if(o.isMesh&&o.userData.ck==='rail')m=o});
  if(!m)return {mesh:false};const P=m.geometry.attributes.position,ix=m.geometry.index;const n=ix?ix.count:P.count;let on=0,tot=0;const ex=[];
- for(let i=0;i<n;i+=3){const a=ix?ix.getX(i):i,b=ix?ix.getX(i+1):i+1,c=ix?ix.getX(i+2):i+2;const y=(P.getY(a)+P.getY(b)+P.getY(c))/3;if(y<.12)continue;tot++;
+ for(let i=0;i<n;i+=3){const a=ix?ix.getX(i):i,b=ix?ix.getX(i+1):i+1,c=ix?ix.getX(i+2):i+2;const y=(P.getY(a)+P.getY(b)+P.getY(c))/3;if(y<.12||y>1)continue;tot++;
   const x=(P.getX(a)+P.getX(b)+P.getX(c))/3,z=(P.getZ(a)+P.getZ(b)+P.getZ(c))/3;
   for(let s=0;s<=4;s++){const u=s/4;const px=P.getX(a)+(P.getX(b)-P.getX(a))*u,pz=P.getZ(a)+(P.getZ(b)-P.getZ(a))*u;
    const r=W.roadAt(px,pz,0);if(r&&r.e.c!==8&&r.y<1){const A=W.nodes[r.e.a],B=W.nodes[r.e.b];const dx=B.x-A.x,dz=B.z-A.z,L=Math.hypot(dx,dz);const d=Math.abs((px-A.x)*dz-(pz-A.z)*dx)/L;if(d<r.e.w/2-.3){on++;if(ex.length<5)ex.push([Math.round(px),Math.round(pz),r.e.name]);break}}}}

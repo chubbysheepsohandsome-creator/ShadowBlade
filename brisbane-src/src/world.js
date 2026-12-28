@@ -36,7 +36,7 @@ export const inBuilding = (x, z) => { const k = rIdx(x, z); return k >= 0 && (RA
 export function riverDist(x, z) { return inRiver(x, z) ? 0 : 99 }
 function eachPoly(A, hdr, f) { let i = 0; while (i < A.length) { const n = A[i]; const meta = []; for (let k = 1; k < hdr; k++) meta.push(A[i + k]); const p = []; for (let k = 0; k < n; k++) p.push([A[i + hdr + 2 * k] / 10, A[i + hdr + 2 * k + 1] / 10]); f(p, meta); i += hdr + 2 * n } }
 // v118：OSM 楼轮廓的角常压进车行道（Hazlewood St 等，车身蹭墙、楼盖住半条车道）。栅格化前把落在地面车行道里的轮廓顶点沿垂线推到路缘外 .4 m（最多推 3.5 m）。只动 BL 数据一次，之后栅格/建模/碰撞都用推过的轮廓；整栋跳不跳仍按原始轮廓判（BL0），跳过集合和随机序列与 v117 相同，全图楼色/样式不变
-export let CLIPPED = 0, BENDFILL = 0, RAILCUT = 0; export const RAIL_CUT = 1; const BL0 = new Map();
+export let CLIPPED = 0, BENDFILL = 0, RAILCUT = 0, RAILLIFT = 0; export const RAIL_CUT = 1, RAIL_LIFT = 1, RAIL_DECK = 7.5; const BL0 = new Map();
 function clipBlds() { let i = 0, pi = 0; while (i < BL.length) { const n = BL[i]; pi++; const p0 = []; for (let k = 0; k < n; k++) p0.push([BL[i + 3 + 2 * k] / 10, BL[i + 4 + 2 * k] / 10]); const c0 = CLIPPED; for (let k = 0; k < n; k++) { const j = i + 3 + 2 * k; let x = BL[j] / 10, z = BL[j + 1] / 10, moved = false;
       for (let it = 0; it < 3; it++) { let hit = false; for (const e of edgesNear(x, z)) { if (!e.car || e.y > 2 || e.c === 10 && e.y > .5) continue; const A = nodes[e.a], B = nodes[e.b]; if (A.y > 2 || B.y > 2) continue; const [t, d] = segT(e, x, z); const R = e.w / 2 + .4; if (d >= R || R - d > 3.5 || d < .05) continue; const cx = A.x + (B.x - A.x) * t, cz = A.z + (B.z - A.z) * t; x = cx + (x - cx) / d * R; z = cz + (z - cz) / d * R; hit = moved = true } if (!hit) break }
       if (moved) { BL[j] = Math.round(x * 10); BL[j + 1] = Math.round(z * 10); CLIPPED++ } } if (CLIPPED > c0) BL0.set(pi, p0); i += 3 + 2 * n } }
@@ -291,9 +291,36 @@ export function buildCity(scene) {
   // v180：OSM 里铁路与车行道的交叉全是立交（路桥跨铁路 / 铁路隧道），但非高架的路桥 y=0，铁轨（.16 m）和道砟就画在路面上，像一条跑道横过 Milton Rd / Upper Roma St / Hale St 等。
   // 沿每段铁路 .5 m 采样，道砟中线或两侧 ±2 m 落在地面车行道（非 c8 步道、y<1）上的区间不画，只把剩下的连续区间画成长条（三角形几乎不增加）；高架桥下的铁路照旧。RAIL_CUT=0 可关掉。
   const railCut = (x, z) => { for (const e of edgesNear(x, z)) { if (e.c === 8) continue; const [t, d] = segT(e, x, z); if (d > e.w / 2 + .4) continue; if (nodes[e.a].y + (nodes[e.b].y - nodes[e.a].y) * t < 1) return true } return false };
-  { const rgb = new GB(); RAILCUT = 0; eachPoly(RL, 2, (p) => { for (let k = 1; k < p.length; k++) { const A0 = { x: p[k - 1][0], z: p[k - 1][1] }, B0 = { x: p[k][0], z: p[k][1] }; const dx = B0.x - A0.x, dz = B0.z - A0.z, L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
-    const n = Math.max(1, Math.ceil(L / .5)), cut = []; for (let i = 0; i <= n; i++) { const x = A0.x + dx * i / n, z = A0.z + dz * i / n; cut.push(RAIL_CUT && (railCut(x, z) || railCut(x + nx * 2, z + nz * 2) || railCut(x - nx * 2, z - nz * 2))) }
-    let i0 = -1; for (let i = 0; i <= n + 1; i++) { const free = i <= n && !cut[i]; if (free && i0 < 0) i0 = i; if (!free && i0 >= 0) { const i1 = i - 1; if (i1 > i0) { const A = { x: A0.x + dx * i0 / n, z: A0.z + dz * i0 / n }, B = { x: A0.x + dx * i1 / n, z: A0.z + dz * i1 / n }; strip(rgb, A, B, -2, 2, .05, .05, C3(0x6b625a)); for (const o of [-.75, .75]) strip(rgb, A, B, o - .06, o + .06, .16, .16, C3(0xb0b0b0)) } i0 = -1 } if (i <= n && cut[i]) RAILCUT++ } } }); const m = new THREE.Mesh(rgb.build(), lam); m.receiveShadow = true; m.userData.ck = 'rail'; scene.add(m) }
+  // v182：Merivale 铁路桥（OSM meta 1 的铁路段压在河上）原来贴着水面画（y .05/.16），河上只剩两条白线。先按铁路线网求每个采样点沿线到"桥上落水点"的距离 d，
+  // 桥上 y = RAIL_DECK，往两岸按 4% 坡放到地面；抬起的部分不做路面切口（从路上方跨过），并加桥面板 + 护墙 + 每 30 m 一个桥墩（单独一个投影网格）。RAIL_LIFT=0 可关掉。
+  const RPL = []; eachPoly(RL, 2, (p, meta) => { const cum = [0]; for (let k = 1; k < p.length; k++) cum.push(cum[k - 1] + Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1])); RPL.push({ p, meta: meta[0], cum, L: cum[cum.length - 1], wet: [] }) });
+  const rkey = (q) => Math.round(q[0]) * 100003 + Math.round(q[1]); const RD = new Map(); const rget = k => RD.has(k) ? RD.get(k) : 1e9;
+  if (RAIL_LIFT) for (const r of RPL) { if (r.meta !== 1) continue; for (let k = 1; k < r.p.length; k++) { const l = r.cum[k] - r.cum[k - 1], m = Math.max(1, Math.ceil(l / 2)); for (let s2 = 0; s2 <= m; s2++) { const t = s2 / m; if (inRiver(r.p[k - 1][0] + (r.p[k][0] - r.p[k - 1][0]) * t, r.p[k - 1][1] + (r.p[k][1] - r.p[k - 1][1]) * t)) r.wet.push(r.cum[k - 1] + l * t) } }
+    if (r.wet.length) { const ka = rkey(r.p[0]), kb = rkey(r.p[r.p.length - 1]); RD.set(ka, Math.min(rget(ka), Math.min(...r.wet))); RD.set(kb, Math.min(rget(kb), r.L - Math.max(...r.wet))) } }
+  if (RD.size) for (let it = 0; it < 12; it++) for (const r of RPL) { const ka = rkey(r.p[0]), kb = rkey(r.p[r.p.length - 1]); const a = rget(ka), b = rget(kb); if (b + r.L < a) RD.set(ka, b + r.L); if (a + r.L < b) RD.set(kb, a + r.L) }
+  const RAMP = RAIL_DECK / .04 + 6; RAILLIFT = 0;
+  const railD = (r, s2) => { let d = Math.min(rget(rkey(r.p[0])) + s2, rget(rkey(r.p[r.p.length - 1])) + r.L - s2); for (const w of r.wet) d = Math.min(d, Math.abs(w - s2)); return d };
+  const railY = d => d < 6 ? RAIL_DECK : Math.max(0, RAIL_DECK - (d - 6) * .04);
+  { const rgb = new GB(), sgb = new GB(); RAILCUT = 0; const CON = C3(0xa9a59c), UND = C3(0x7f7c75), PIER = C3(0x9d998f);
+   for (const r of RPL) { const p = r.p; const near = RD.size && Math.min(rget(rkey(p[0])), rget(rkey(p[p.length - 1])), r.wet.length ? 0 : 1e9) < RAMP + r.L; let pier = 15;
+    for (let k = 1; k < p.length; k++) { const A0 = { x: p[k - 1][0], z: p[k - 1][1] }, B0 = { x: p[k][0], z: p[k][1] }; const dx = B0.x - A0.x, dz = B0.z - A0.z, L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
+    const n = Math.max(1, Math.ceil(L / .5)), cut = [], ys = []; for (let i = 0; i <= n; i++) { const x = A0.x + dx * i / n, z = A0.z + dz * i / n; const y = near ? railY(railD(r, r.cum[k - 1] + L * i / n)) : 0; ys.push(y); if (y > 0) RAILLIFT++; cut.push(RAIL_CUT && y < 1.5 && (railCut(x, z) || railCut(x + nx * 2, z + nz * 2) || railCut(x - nx * 2, z - nz * 2))) }
+    const P = i => ({ x: A0.x + dx * i / n, z: A0.z + dz * i / n });
+    let i0 = -1; for (let i = 0; i <= n + 1; i++) { const free = i <= n && !cut[i]; if (free && i0 < 0) i0 = i; if (!free && i0 >= 0) { const i1 = i - 1; if (i1 > i0) {
+      // 平地整段一条长条；抬起的部分每 8 个采样（4 m）一节，跟着坡走
+      const st = ys.slice(i0, i1 + 1).some(y => y > 0) ? 8 : i1 - i0;
+      for (let a = i0; a < i1; a += st) { const b = Math.min(i1, a + st), A = P(a), B = P(b), ya = ys[a], yb = ys[b];
+        strip(rgb, A, B, -2, 2, ya + .05, yb + .05, C3(0x6b625a)); for (const o of [-.75, .75]) strip(rgb, A, B, o - .06, o + .06, ya + .16, yb + .16, C3(0xb0b0b0));
+        if (ya > .3 || yb > .3) { const ba = ya < 2.5 ? 0 : ya - 1.1, bb = yb < 2.5 ? 0 : yb - 1.1; // 低处是实心挡土墙，高处是桥面板
+          strip(sgb, A, B, -2.3, 2.3, ya + .02, yb + .02, CON);
+          for (const sd of [-1, 1]) { const o = sd * 2.3; sgb.quad([A.x + nx * o, ba, A.z + nz * o], [B.x + nx * o, bb, B.z + nz * o], [B.x + nx * o, yb + .55, B.z + nz * o], [A.x + nx * o, ya + .55, A.z + nz * o], [nx * sd, 0, nz * sd], null, null, null, null, CON);
+            sgb.quad([A.x + nx * o * .96, ya + .02, A.z + nz * o * .96], [B.x + nx * o * .96, yb + .02, B.z + nz * o * .96], [B.x + nx * o * .96, yb + .55, B.z + nz * o * .96], [A.x + nx * o * .96, ya + .55, A.z + nz * o * .96], [-nx * sd, 0, -nz * sd], null, null, null, null, CON) }
+          if (ba > 0 || bb > 0) sgb.quad([A.x + nx * 2.3, ba, A.z + nz * 2.3], [B.x + nx * 2.3, bb, B.z + nz * 2.3], [B.x - nx * 2.3, bb, B.z - nz * 2.3], [A.x - nx * 2.3, ba, A.z - nz * 2.3], [0, -1, 0], null, null, null, null, UND) } } } i0 = -1 }
+      if (i <= n && cut[i]) RAILCUT++ }
+    // 桥墩：沿线每 30 m，桥面 ≥ 3 m 处
+    for (let i = 0; i <= n; i++) { pier -= L / n; if (pier > 0 || ys[i] < 3) continue; pier = 30; const q = P(i); if (inBuilding(q.x, q.z)) continue; const bot = inRiver(q.x, q.z) ? -1 : -.2, top = ys[i] - 1.1; sgb.box(q.x, (top + bot) / 2, q.z, 3.4, top - bot, 1.6, PIER, Math.atan2(dx, dz)) } } }
+   const m = new THREE.Mesh(rgb.build(), lam); m.receiveShadow = true; m.userData.ck = 'rail'; scene.add(m);
+   if (sgb.p.length) { const sm = new THREE.Mesh(sgb.build(), lam); sm.castShadow = sm.receiveShadow = true; sm.userData.ck = 'railbridge'; scene.add(sm) } }
   // ===== 建筑 =====
   const houseFronts = (p, sgn) => { const n = p.length, d = new Array(n).fill(99), f = new Array(n).fill(false); let best = 99, bk = 0, bl = 0;
     for (let k = 0; k < n; k++) { const [x1, z1] = p[k], [x2, z2] = p[(k + 1) % n]; const L = Math.hypot(x2 - x1, z2 - z1); if (L < .05) continue; if (L > bl) { bl = L; bk = k }
