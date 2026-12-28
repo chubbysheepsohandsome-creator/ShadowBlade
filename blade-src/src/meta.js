@@ -150,6 +150,8 @@ function bossP2Talk(bk){const L={enki:'业火，烧尽一切！',oboro:'……�
 const DOSS_ACT={fire:['离','av'],ice:['离','av'],bolt:['离','av'],tele:['回','tl'],fan:['弹','pa'],wave:['弹','pa'],clones:['斩','sl'],bombers:['斩','sl'],breath:['绕','av']};
 function dossStep(s){if(s.k==='ACT')return DOSS_ACT[s.act]||['避','av'];if(s.k==='SWEEP')return['跳','jp'];if(s.k==='THRUST')return['见切','mk'];if(s.k==='GRAB')return['闪','dg'];
  return['弹','pa'+(s.flash?' q':'')+(s.dmg>1||s.act==='shock'?' h':'')]}
+// v71 终之型：一行横跨两栏（最后一命的「终式」），可演武
+function dossFin(bk,F,cur,lastT){const m=bk+'_fin';return`<div class="dcol dfin${cur?' cur':''}"><div class="dm" data-mv="${m}" aria-label="${F.n}：${F.h}"><span class="dfl">终之型${cur?'<i>当前</i>':''}<small>${lastT}</small></span><b>${F.n}</b><span class="dc">${(MOVES[m]||[]).map(s=>{const[t,c]=dossStep(s);return`<i class="${c}">${t}</i>`}).join('<u>›</u>')}</span><small class="dfz">不中招 → 破式</small><span class="dgo2">演武</span></div></div>`}
 function dossCol(bk,set,other,cur,title,names){names=names||MN[bk];const B=BOSSES[bk],ks=Object.keys(set).sort((a,b)=>set[b]-set[a]),top=set[ks[0]];
  return`<div class="dcol${cur?' cur':''}"><div class="dch">${title}${cur?'<i>当前</i>':''}</div>${ks.map(m=>{const seq=MOVES[m]||[];const tags=(other&&!(m in other)?'<em class="nw">新</em>':'')+(set[m]>=top&&set[m]>=2?'<em>常用</em>':'');
   return`<div class="dm" data-mv="${m}"><b>${(names&&names[m])||m}</b>${tags}<span class="dc">${seq.map(s=>{const[t,c]=dossStep(s);return`<i class="${c}">${t}</i>`}).join('<u>›</u>')}</span><span class="dgo2">演武</span></div>`}).join('')}</div>`}
@@ -160,12 +162,12 @@ function namedDossHTML(id){const nm=WORLD.named.find(o=>o.id===id),K=NAMEDK[id];
  <div class="dcols">${dossCol(id,sig,null,false,'看家招',names)}${dossCol(id,rest,null,false,'寻常招',names)}</div>
  <p class="dtip">${K.tip}<br><span>名将不会复活；讨伐后得玄铁与魂玉。看家招出手时头上会写出招名。</span></p></div>`}
 function dossierHTML(bk,cur){if(String(bk).startsWith('N_'))return namedDossHTML(bk.slice(2));const B=BOSSES[bk];if(!B)return'';const c=SV.codex&&SV.codex['B_'+bk],w=SV.world||{},bt=w.remBest&&w.remBest[bk];let img='';try{img=`<img src="${frameCv('_24',B.v).toDataURL()}">`}catch(e){}
- const rec=[c?`击杀 ${c.k}`:'',w.bossDone&&w.bossDone[bk]?'大世界已讨伐':'',bt?`血月再战最佳 ${bt}s`:''].filter(Boolean).join(' · ');
+ const FZ=typeof FINALE!=='undefined'&&FINALE[bk]&&MOVES[bk+'_fin']?FINALE[bk]:null,lastT=bk==='saint'?'最后两命':'最后一命';const rec=[c?`击杀 ${c.k}`:'',c&&c.fz?`破式 ${c.fz}`:'',w.bossDone&&w.bossDone[bk]?'大世界已讨伐':'',bt?`血月再战最佳 ${bt}s`:''].filter(Boolean).join(' · ');
  return`<div class="dbox" role="dialog"><div class="dhd">${img}<div class="dti"><b class="serif">${B.n}</b><small>${rec||'首领卷'}</small></div>${drillOK()?'<button class="ib dd" id="dossDrill">演 武</button>':''}<button class="ib dx" id="dossX" aria-label="关闭">✕</button></div>
  <p class="dpk">选一招演武：首领只出这一招 · 打不倒、也伤不死 · 暂停可换招或返回</p>
  <div class="dlg"><span><i class="pa">弹</i>弹刀</span><span><i class="pa q">弹</i>刀光极快</span><span><i class="pa h">弹</i>重击·伤架势</span><span><i class="mk">见切</i>突刺</span><span><i class="jp">跳</i>下段</span><span><i class="dg">闪</i>擒拿</span><span><i class="av">离</i>离开/绕背</span><span><i class="tl">回</i>回身</span><span><i class="sl">斩</i>先斩</span></div>
- <div class="dcols">${dossCol(bk,B.moves,null,cur===1,'一之型')}${dossCol(bk,B.p2||{},B.moves,cur===2,'二之型')}</div>
- <p class="dtip">${B.tip}<br><span>最后一命：二之型招式首尾相接，连成「修罗连环」。</span></p></div>`}
+ <div class="dcols">${dossCol(bk,B.moves,null,cur===1,'一之型')}${dossCol(bk,B.p2||{},B.moves,cur===2,'二之型')}${FZ?dossFin(bk,FZ,cur===3,lastT):''}</div>
+ <p class="dtip">${B.tip}${FZ?'':'<br>'}${FZ?'':'<span>最后一命：二之型招式首尾相接，连成「修罗连环」。</span>'}</p></div>`}
 function showDossier(bk,cur){closeDossier();const d=document.createElement('div');d.id='doss';d.className='doss';d.innerHTML=dossierHTML(bk,cur);document.body.appendChild(d);
  d.addEventListener('click',ev=>{if(ev.target===d)closeDossier()});$('dossX').onclick=closeDossier;
  const db=$('dossDrill');if(db&&!String(bk).startsWith('N_')){db.onclick=()=>{const on=d.classList.toggle('pick');db.textContent=on?'取 消':'演 武';db.classList.toggle('on',on);try{AU.tone(on?620:480,.06,'sine',.03,on?740:400)}catch(e){}};

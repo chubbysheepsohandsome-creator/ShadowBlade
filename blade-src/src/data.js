@@ -104,6 +104,14 @@ const MN={
  hyoga:{slam:'冰锤',sweep:'雪崩扫',grab:'雪鬼擒',icespikes:'冰牙阵',combo2:'双爪',hyoga_double:'双重冰锤',hyoga_quake:'冰狱震'},
  genmei:{combo5:'五连棍',firebreath:'焦热吐息',summonb:'唤爆弹',sweep:'扫棍',thrust:'锡杖突',genmei_wheel:'火轮连斩',genmei_storm:'业火曼荼罗'},
  saint:{combo3:'芒切三连',iai:'居合',thrust:'一文字突',sweep:'下段斩',wave:'飞刃',saint_iai3:'三连居合',saint_storm:'月蚀·一闪',lightning:'月光柱',combo4:'白鬓四连',teleport:'缩地'}};
+// v71 终式：五位首领最后一命的看家连招（取代通用「修罗连环」）。整套化解不中招 = 破式，首领架势大损
+const FINALE={
+ enki:{n:'终式·赤备焚城',h:'冲阵跳过 › 离开火柱 › 突刺见切 › 再离火 › 穿心见切',s:[{k:'SWEEP',wd:1,act:'charge'},{k:'ACT',wd:.6,act:'fire'},{k:'THRUST',wd:.55},{k:'ACT',wd:.45,act:'fire'},{k:'THRUST',wd:.5,dmg:2}]},
+ oboro:{n:'终式·千影无归',h:'影渡后回身弹刀 ×2 › 弹回手里剑 › 最后一渡是下段，回身就跳',s:[{k:'ACT',wd:.25,act:'tele'},{k:'NORMAL',wd:.36},{k:'ACT',wd:.22,act:'tele'},{k:'NORMAL',wd:.34},{k:'ACT',wd:.4,act:'fan'},{k:'ACT',wd:.22,act:'tele'},{k:'SWEEP',wd:.5}]},
+ hyoga:{n:'终式·万年冰棺',h:'躲开冰牙 › 重锤硬弹 › 擒拿只能闪 › 再躲冰牙 › 最后一锤',s:[{k:'ACT',wd:.6,act:'ice'},{k:'NORMAL',wd:1.1,dmg:2,post:2,act:'shock'},{k:'GRAB',wd:.7},{k:'ACT',wd:.45,act:'ice'},{k:'NORMAL',wd:.7,dmg:2,post:2,act:'shock'}]},
+ genmei:{n:'终式·焚身曼荼罗',h:'两棍弹刀 › 扫棍要跳 › 喷火绕背 › 一棍弹刀 › 锡杖见切',s:[{k:'NORMAL',wd:.6},{k:'NORMAL',wd:.32},{k:'SWEEP',wd:.45},{k:'ACT',wd:.6,act:'breath'},{k:'NORMAL',wd:.32},{k:'THRUST',wd:.5,dmg:2}]},
+ saint:{n:'终式·一心',h:'三道居合越来越快，看刀光弹 › 下段跳 › 离开月光柱 › 一文字见切',s:[{k:'NORMAL',wd:.6,flash:1},{k:'NORMAL',wd:.45,flash:1},{k:'NORMAL',wd:.34,flash:1},{k:'SWEEP',wd:.45},{k:'ACT',wd:.5,act:'bolt'},{k:'THRUST',wd:.45,dmg:2,flash:1}]}};
+for(const k in FINALE){MOVES[k+'_fin']=FINALE[k].s;if(MN[k])MN[k][k+'_fin']=FINALE[k].n}
 // 战役
 const CHAPTERS=[
  {n:'血月荒野',sub:'一 · 残火',story:'血月升起的那一夜，赤备军焚毁了你的村庄。你从尸山中爬出，只带着父亲留下的一把太刀。\n「去找剑圣……只有他能告诉你，那一夜的真相。」',
