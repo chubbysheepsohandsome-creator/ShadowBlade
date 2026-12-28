@@ -148,7 +148,10 @@ function buzz(p, force) { if (!CAN_VIB || !SV.set.vib) return; const t = perform
 // 只在框内容变化 / 窗口尺寸变化时读一次布局（offsetTop 不受 body.rot 旋转影响）
 let pbTop = null, jpbOn = false; const pbTopKey = () => innerWidth + 'x' + innerHeight;
 function pbPlace(pb) { pbTop = pbTopKey(); document.body.style.setProperty('--pbB', (pb.offsetTop + pb.offsetHeight + 8) + 'px'); document.body.classList.add('pbx') }
-function toast(t, ms = 2400) { const e = $('toast'); e.innerHTML = t; document.body.classList.add('tst'); if (pbTop !== null) pbPlace($('propBox')); e.classList.add('on'); clearTimeout(e._t); clearTimeout(e._t2); e._t = setTimeout(() => { e.classList.remove('on'); e._t2 = setTimeout(() => { document.body.classList.remove('tst'); if (pbTop !== null) pbPlace($('propBox')) }, 350) }, ms) }
+// v186 toast over an open overlay (garage '钱不够', a toast fired just before ⏸ / 🗺 / help opened): toast has z-index 40 > #panel 30, so it sat
+// at 30 % height right over the panel's cards / the help text. With an overlay open it now goes to the bottom centre (above the safe area), opaque.
+const TOAST_OV = 1;
+function toast(t, ms = 2400) { const e = $('toast'); e.innerHTML = t; document.body.classList.add('tst'); document.body.classList.toggle('tov', TOAST_OV && !!document.querySelector('.ov:not(.hide),#panel:not(.hide)')); if (pbTop !== null) pbPlace($('propBox')); e.classList.add('on'); clearTimeout(e._t); clearTimeout(e._t2); e._t = setTimeout(() => { e.classList.remove('on'); e._t2 = setTimeout(() => { document.body.classList.remove('tst'); if (pbTop !== null) pbPlace($('propBox')) }, 350) }, ms) }
 function big(t, sub = '', c = '#fde047') { const e = $('big'); e.innerHTML = `<b style="color:${c}">${t}</b><small>${sub}</small>`; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on') }
 function money(d, why) { SV.money = Math.max(0, SV.money + d); save(); const e = document.createElement('div'); e.className = 'mpop ' + (d >= 0 ? 'g' : 'r'); e.textContent = (d >= 0 ? '+$' : '-$') + Math.abs(d) + (why ? ' ' + why : ''); $('mpops').appendChild(e); setTimeout(() => e.remove(), 1800); if (d > 0) AU.cash() }
 
@@ -542,7 +545,8 @@ const headL = new THREE.SpotLight(0xfff4d0, 40, 70, .5, .5, 1.2); scene.add(head
 $('mQuit').onclick = () => { if (mission) failMission('已放弃'); if (story.active) story.abort('已放弃') };
 $('helpX').onclick = () => { $('help').classList.add('hide'); SV.helped = 1; save() };
 $('loading').classList.add('hide'); if (!SV.helped) $('help').classList.remove('hide');
-setTimeout(() => toast('欢迎来到布里斯班！黄色光圈是工作，粉色是赛车，蓝色是车行'), 1500);
+// v186 first visit: the welcome toast fired at 1.5 s on top of the help page (the help text under it was unreadable) -> wait until help is closed.
+{ const hi = () => toast('欢迎来到布里斯班！黄色光圈是工作，粉色是赛车，蓝色是车行'); setTimeout(() => { if (!TOAST_OV || $('help').classList.contains('hide')) hi(); else $('helpX').addEventListener('click', () => setTimeout(hi, 600), { once: true }) }, 1500) }
 requestAnimationFrame(frame);
 
 

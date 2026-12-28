@@ -17,6 +17,11 @@ with sync_playwright() as p:
     pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
     pg.goto(url);pg.wait_for_timeout(13000)
     pg.evaluate("document.getElementById('helpX').click();__G.setRain(false);__G.setTime(11)");pg.wait_for_timeout(800)
+    # v188: the welcome toast now shows after 开车出发 (not over the help page); on <=330 px screens a toast takes the property box's slot,
+    # so wait for it to come and go (timers run seconds late under swiftshader load)
+    try: pg.wait_for_function("document.getElementById('toast').classList.contains('on')",timeout=8000)
+    except Exception: pass
+    pg.wait_for_function("!document.body.classList.contains('tst')",timeout=20000)
     res={}
     # pick a property that is not owned
     pg.evaluate("window.__pp=__G.PROPS.find(q=>!__G.SV.props.includes(q.i))||__G.PROPS[0]")
