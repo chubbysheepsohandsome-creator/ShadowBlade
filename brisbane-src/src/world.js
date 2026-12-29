@@ -4,7 +4,7 @@ import { KIT, instanceBuildings, lampPoleMat } from './assets.js';
 import { makeTextures } from './textures.js';
 import { makeBneTex, signAtlas, poolTex } from './bnetex.js';
 import { BNE } from './bnedata.js';
-import { ndWheel, ndStoryBridge, storyBridgeMat, archBridgeMat, ndCityHall, hallFloodPts, isHallFootprint, ndStreetFurniture, wetRoad, riverShade, wetLampStreaks, storyReflect, archReflect, STORY_REFL, lampGlow, LAMP_GLOW, ndWet } from './extras.js';
+import { ndWheel, ndStoryBridge, storyBridgeMat, archBridgeMat, ndCityHall, hallFloodPts, isHallFootprint, ndStreetFurniture, wetRoad, riverShade, wetLampStreaks, storyReflect, archReflect, STORY_REFL, lampGlow, LAMP_GLOW, ndWet, wetProp } from './extras.js';
 export let TX = null;
 
 // ---------- 随机 ----------
@@ -244,7 +244,7 @@ export function cornerSpot(n, pref, clear = .9, avoid = null) {
 export let MAPC = null; export const MAP_RS = 2.5;
 export function buildCity(scene) {
   TX = makeTextures(1); const BT = makeBneTex(); rasterize(); computeHeights(); computeCrossings(); const lights = computeLights();
-  const lam = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const lam = wetProp(new THREE.MeshLambertMaterial({ vertexColors: true }));
   // ===== 地面（宏观贴图）=====
   const MS = 4, mw = Math.ceil((BX1 - BX0) / MS), mh = Math.ceil((BZ1 - BZ0) / MS); const gc = document.createElement('canvas'); gc.width = mw; gc.height = mh; const gx = gc.getContext('2d'); gx.setTransform(1 / MS, 0, 0, 1 / MS, -BX0 / MS, -BZ0 / MS);
   gx.fillStyle = '#7c8a58'; gx.fillRect(BX0, BZ0, BX1 - BX0, BZ1 - BZ0); for (let i = 0; i < 2500; i++) { gx.fillStyle = `rgba(${rnd() < .5 ? '60,90,40' : '150,140,90'},${rr(.05, .18)})`; gx.beginPath(); gx.arc(rr(BX0, BX1), rr(BZ0, BZ1), rr(10, 60), 0, 7); gx.fill() }
@@ -435,7 +435,7 @@ export function buildCity(scene) {
   for (const e of edges) { if (e.c < 3 || e.c > 7 || e.y > .3) continue; const A = nodes[e.a], B = nodes[e.b]; const nx = -(B.z - A.z) / e.L, nz = (B.x - A.x) / e.L; for (let s = 6; s < e.L - 6; s += rr(10, 16)) for (const sd of [-1, 1]) { if (rnd() > .5) continue; const o = sd * (e.w / 2 + (e.c <= 4 ? 2.2 : 1.6)); const x = A.x + (B.x - A.x) * s / e.L + nx * o, z = A.z + (B.z - A.z) * s / e.L + nz * o; if (okTree(x, z)) trees.push([x, z, rr(.6, 1), e.c >= 5 && rnd() < .3 ? 1 : 0]) } }
   { const sb = LL(-27.4772, 153.0218); for (let i = 0; i < 120; i++) { const x = sb.x + rr(-160, 160), z = sb.z + rr(-260, 260); if (okTree(x, z)) trees.push([x, z, rr(.9, 1.2), 3]) } }
   if (trees.length > 14000) trees.length = 14000;
-  const tg = new THREE.CylinderGeometry(.18, .3, 1, 5); tg.translate(0, .5, 0); /* v178: 远处树瓦片的树干：3 棱、无顶底盖（6 面 vs 20 面），粗一点补回剪影 */ const tg0 = new THREE.CylinderGeometry(.2, .33, 1, 3, 1, true); tg0.translate(0, .5, 0); const cg = crownGeo(2), cgL = crownGeo(1), cgL0 = crownGeo(0); TREE_LOD.length = 0; const pg = palmGeo(); const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b5442 }); trunkMat.onBeforeCompile = sh => treeCutSh(sh, false); trunkMat.customProgramCacheKey = () => 'trunkcut'; const crownMat = foliageMat(BT.leaves);
+  const tg = new THREE.CylinderGeometry(.18, .3, 1, 5); tg.translate(0, .5, 0); /* v178: 远处树瓦片的树干：3 棱、无顶底盖（6 面 vs 20 面），粗一点补回剪影 */ const tg0 = new THREE.CylinderGeometry(.2, .33, 1, 3, 1, true); tg0.translate(0, .5, 0); const cg = crownGeo(2), cgL = crownGeo(1), cgL0 = crownGeo(0); TREE_LOD.length = 0; const pg = palmGeo(); const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b5442 }); trunkMat.onBeforeCompile = sh => treeCutSh(sh, false); trunkMat.customProgramCacheKey = () => 'trunkcut'; wetProp(trunkMat); const crownMat = foliageMat(BT.leaves);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), V = new THREE.Vector3(), CC = new THREE.Color();
   const TCH = new Map(); for (const t of trees) { const k = Math.floor(t[0] / 400) * 4096 + Math.floor(t[1] / 400); let l = TCH.get(k); if (!l) TCH.set(k, l = []); l.push(t) }
   for (const list of TCH.values()) { const norm = list.filter(t => t[3] !== 3), palms = list.filter(t => t[3] === 3);
@@ -447,7 +447,7 @@ export function buildCity(scene) {
       const lo = new THREE.InstancedMesh(cgL, crownMat, norm.length); lo.setColorAt(0, CC); lo.boundingSphere = crown.boundingSphere.clone(); lo.visible = false; scene.add(lo);
       const px = new Float32Array(norm.length * 2); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; norm.forEach(([x, z], i) => { px[i * 2] = x; px[i * 2 + 1] = z; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z) });
       TREE_LOD.push({ hi: crown, lo, tr: trunk, t1: tg, t0: tg0, g1: cgL, g0: cgL0, n: norm.length, MA: crown.instanceMatrix.array.slice(), CA: crown.instanceColor.array.slice(), px, x0, x1, z0, z1, mode: 'hi' }) }
-    if (palms.length) { const palm = new THREE.InstancedMesh(pg, lam, palms.length); palms.forEach(([x, z, s], i) => { Q.setFromAxisAngle(V.set(0, 1, 0), rnd() * 6); M.compose(V.set(x, 0, z), Q, S.set(s, s, s)); palm.setMatrixAt(i, M); addSolid(x, z, .5, .5, 3) }); palm.castShadow = true; palm.computeBoundingSphere(); scene.add(palm) } }
+    if (palms.length) { const palm = new THREE.InstancedMesh(pg, lam, palms.length); palms.forEach(([x, z, s], i) => { Q.setFromAxisAngle(V.set(0, 1, 0), rnd() * 6); M.compose(V.set(x, 0, z), Q, S.set(s, s, s)); palm.setMatrixAt(i, M); addSolid(x, z, .5, .5, 3) }); palm.castShadow = true; palm.userData.ck = 'palm'; palm.computeBoundingSphere(); scene.add(palm) } }
   // ===== 路灯 =====
   const lampHead = ngb(), lampPole = ngb(), LP = []; let li = 0;
   const LH = new Map(); const lampNear = (x, z) => { const gx = Math.floor(x / 30), gz = Math.floor(z / 30); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of LH.get((gx + i) * 4096 + gz + j) || []) if (Math.hypot(q[0] - x, q[1] - z) < 34) return true; return false };
@@ -455,7 +455,7 @@ export function buildCity(scene) {
       if (KIT.ok && y < .5) LP.push({ name: 'road_light-curved', x, z, sx: 12, sy: 12, sz: 12, ry: ry - Math.PI / 2 }); else lampPole.box(x, y + 3.5, z, .25, 7, .25, C3(0x555a60));
       lampHead.box(x - nx * sd * 1.7, y + 7.55, z - nz * sd * 1.7, .8, .18, .8, C3(0xfff2c0)); LAMPS.push([x - nx * sd * 1.7, y, z - nz * sd * 1.7]); if (y < .5) addSolid(x, z, .4, .4, 7) } }
   { const rc = nearGB(scene, roofCap, lam); if (rc) { rc.userData.ck = 'roofcap'; rc.receiveShadow = true } }
-  const poleLam = poleMat(lam); nearGB(scene, lampPole, poleLam); const lampKit = LP.length ? instanceBuildings(scene, LP) : []; if (lampKit.length) { const pm = lampPoleMat(lampKit[0].material); lampKit.forEach(m => m.material = pm) } lampKit.forEach(nearPack); const lh = nearGB(scene, lampHead, new THREE.MeshBasicMaterial({ vertexColors: true }), 1); if (lh) lh.userData.lamp = 1;
+  const poleLam = wetProp(poleMat(lam)); nearGB(scene, lampPole, poleLam); const lampKit = LP.length ? instanceBuildings(scene, LP) : []; if (lampKit.length) { const pm = wetProp(lampPoleMat(lampKit[0].material)); lampKit.forEach(m => m.material = pm) } lampKit.forEach(nearPack); const lh = nearGB(scene, lampHead, new THREE.MeshBasicMaterial({ vertexColors: true }), 1); if (lh) lh.userData.lamp = 1;
   // ===== 夜间路灯光池（加色贴花，按块合并）=====
   { const ptx = poolTex(); const pm = new THREE.MeshBasicMaterial({ map: ptx, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); NIGHT_POOL.mat = pm; const PC = new Map();
     for (const [x, y, z] of LAMPS) { const k = Math.floor(x / 400) * 4096 + Math.floor(z / 400); let g = PC.get(k); if (!g) PC.set(k, g = new GB(false)); const r = 9; g.quad([x - r, y + .1, z - r], [x + r, y + .1, z - r], [x + r, y + .1, z + r], [x - r, y + .1, z + r], up, [0, 0], [1, 0], [1, 1], [0, 1]) }

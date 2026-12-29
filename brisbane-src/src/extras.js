@@ -164,10 +164,20 @@ export function ndStreetFurniture(scene, W, GB, C3) {
     part(1.40, .43, 0, .43, .80, .42, 0x355148); part(1.40, .85, 0, .46, .10, .45, 0xb8c4b6); part(1.40, .76, .22, .260, .100, .024, 0x263733);
     if (sd0 % 7 === 0 && e.c <= 5) { for (const u of [-1, 1]) part(u, 1.18, -.28, .082, 2.36, .086, rail); part(0, 2.36, -.07, 2.66, .13, 1.26, 0x6e9591); part(0, 2.44, -.07, 2.70, .04, 1.30, 0xc6d2c8); part(1.03, 1.49, -.23, .42, .59, .081, 0xead88a) }
     W.addSolid(X, Z, 1.8, 1.8, 1); used.add(key); if (++placed >= 125) break }
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true }); for (const p of chunks.values()) { const m = new THREE.Mesh(p.build(), mat); m.receiveShadow = true; scene.add(m) }
+  const mat = wetProp(new THREE.MeshLambertMaterial({ vertexColors: true })); for (const p of chunks.values()) { const m = new THREE.Mesh(p.build(), mat); m.receiveShadow = true; scene.add(m) }
 }
 let GS = null; export function groundShadowTex() { if (GS) return GS; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 1, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,0.87)'); g.addColorStop(.56, 'rgba(0,0,0,0.65)'); g.addColorStop(.85, 'rgba(0,0,0,0.22)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return GS = new THREE.CanvasTexture(c) }
 // 雨天路面水膜反光
+// v191: 雨天道具变湿 —— 棕榈、路灯杆/红绿灯杆、街道家具、桥体、铁路、屋顶女儿墙压顶、界线路障等 vertex-colour / Kenney 道具材质，
+// 随 ndWet 整体略深、略增饱和，朝上的面更深（积水）。ndWet=0 时整段跳过（晴天不变）。WET_PROP.on=false（?wetprop=0）关闭。
+export const WET_PROP = { on: !/[?&]wetprop=0/.test(typeof location !== 'undefined' ? location.search : ''), n: 0 };
+const WP_DONE = new WeakSet();
+export function wetProp(m) { if (!WET_PROP.on || !m || WP_DONE.has(m)) return m; WP_DONE.add(m); WET_PROP.n++;
+  const prev = m.onBeforeCompile, own = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey'), pk = own ? m.customProgramCacheKey.bind(m) : null, ps = prev.toString();
+  m.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); sh.uniforms.ndWet = ndWet;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float ndWet;').replace('#include <emissivemap_fragment>', `if(ndWet>.002){float wpu=smoothstep(.35,.85,dot(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz)));vec3 wpc=diffuseColor.rgb;float wpl=dot(wpc,vec3(.3,.59,.11));wpc=max(mix(vec3(wpl),wpc,1.12),0.);diffuseColor.rgb=mix(diffuseColor.rgb,wpc*vec3(.95,.97,1.)*(.84-.2*wpu),ndWet);}
+#include <emissivemap_fragment>`) };
+  m.customProgramCacheKey = () => (pk ? pk() : ps) + '|wetprop'; return m }
 export function wetRoad(material, U) { const prev = material.onBeforeCompile.bind(material); material.onBeforeCompile = sh => { prev(sh); sh.uniforms.ndWet = ndWet; sh.uniforms.ndDusk = U.night;
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float ndWet;uniform float ndDusk;').replace('#include <opaque_fragment>', `float grazing=1.-abs(normalize(cameraPosition-vWP4).y);float track=smoothstep(.24,.72,vn4(vWP4.xz*.14));float film=ndWet*(.32+.68*track);outgoingLight=mix(outgoingLight,outgoingLight*.68,film)+vec3(.105,.133,.14)*grazing*grazing*film*(1.-ndDusk*.62);\n#include <opaque_fragment>`) };
   material.customProgramCacheKey = () => 'road-sheen-v1'; return material }
