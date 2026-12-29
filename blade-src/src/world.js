@@ -134,7 +134,8 @@ function steleRead(g,T,S){const w=WS();w.steles=w.steles||{};if(g.en.some(e=>e.h
  const n=stelesRead(w),all=first&&n>=WORLD.steles.length;if(all)lines.push(...STELE_END);
  T(lines,()=>{if(!first)return;g.soulRun+=STELE_RW;g.soul(S.x,GY-60,16);let msg=`读碑 · 残碑 ${n}/${WORLD.steles.length} · +${STELE_RW} 魂玉`;
   if(all){g.soulRun+=STELE_ALL;g.soul(S.x,GY-60,30);g.stamp('碑',g.cx(),LH*.36,'#e7e5e4',50);AU.awaken();msg=`六境残碑尽读 · +${STELE_RW+STELE_ALL} 魂玉`}else if(n===1)msg+='<br>六境各有一块残碑';
-  [[392,0],[523,.14]].forEach(([f,o])=>AU.tone(f,.8,'sine',.035,f*1.002,o));toast(msg);worldSave(g);g.hud()})}
+  [[392,0],[523,.14]].forEach(([f,o])=>AU.tone(f,.8,'sine',.035,f*1.002,o));toast(msg);if(all&&typeof checkAch==='function')checkAch();worldSave(g);g.hud()})}
+// v75 第六块碑读完时「拓碑人」成就当场一起结算：成就那条和「六境残碑尽读」叠成两行同时显示（以前成就在一秒后单独弹出，把尽读那条顶掉）
 // 残碑：石座 + 上窄下宽的碑身（月光下的冷灰石面、青苔、草绳纸垂）；未读时刻字里有一缕金光缓缓流下（柔和，不闪）
 function stele(c,S,t,read){const x=S.x,b=GY+4,fx=W_.steleFx&&W_.steleFx[S.id],fl=fx?Math.max(0,1-(t-fx)/1.6):0,H=112,top=b-14-H;
  if(!read||fl>0){c.save();c.globalCompositeOperation='lighter';const a=read?fl:.8+.2*Math.sin(t*1.3+x);const g=c.createRadialGradient(x,b-70,6,x,b-70,120);g.addColorStop(0,`rgba(253,230,170,${.17*a})`);g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(x-120,b-190,240,200);c.restore()}
@@ -985,9 +986,9 @@ function aoDraw(c,g,t){const T=W_.trial&&W_.trial.kind==='ao'?W_.trial:null,n=WO
  if(!T)return;const sc=T.sc,col=PATHS[sc].color;
  if(sc==='LIGHTNING'&&T.c!=null&&T.ph==='ready'&&!T.res){c.save();c.globalCompositeOperation='lighter';c.strokeStyle=`rgba(192,132,252,${.45+.15*Math.sin(t*4)})`;c.lineWidth=3;c.setLineDash([10,7]);c.beginPath();c.ellipse(T.c,GY+3,150,11,0,0,7);c.stroke();c.setLineDash([]);c.fillStyle='rgba(192,132,252,.10)';c.beginPath();c.ellipse(T.c,GY+3,150,11,0,0,7);c.fill();c.restore();if(!T.used)aoLabel(c,T.c,GY-AO.H-26,'雷落 · 落在圈里',col)}
  if(sc==='GALE'&&T.ph==='ready'&&!T.used&&T.posts.length){const d=T.dir||1,a=T.posts[0].x-d*40,y=GY-AO.H-22;c.save();c.strokeStyle='rgba(34,211,238,.55)';c.lineWidth=2;c.setLineDash([6,6]);c.beginPath();c.moveTo(a,y);c.lineTo(T.posts[T.posts.length-1].x+d*20,y);c.stroke();c.setLineDash([]);c.restore();aoLabel(c,(a+T.posts[T.posts.length-1].x)/2,y-10,'一刀穿过',col)}
- for(const s of T.posts){s.parry=sc==='PARRY';const at=1.3+s.i*.22;s.warn=s.parry&&T.ph==='ready'&&!s.res&&T.pt>at-.75;aoMaki(c,s,t);
-  if(s.warn){const y=GY-s.h-30-(s.i>=2?26:0),k=1+Math.sin(t*30)*.06;c.save();c.translate(s.x,y);c.scale(k,k);c.font='900 26px SBSerif,serif';c.textAlign='center';c.lineWidth=5;c.strokeStyle='#1a0003';c.strokeText('危',0,0);c.fillStyle='#ff2a2a';c.fillText('危',0,0);c.restore()}}
+ const LB=[];W_.aoLb={t:g.time,L:LB};for(const s of T.posts){s.parry=sc==='PARRY';const at=1.3+s.i*.22;s.warn=s.parry&&T.ph==='ready'&&!s.res&&T.pt>at-.75;aoMaki(c,s,t);
+  if(s.warn){const y=GY-s.h-30-(s.i>=2?26:0),k=1+Math.sin(t*30)*.06;LB.push([s.x-g.camX-17,y-25,s.x-g.camX+17,y+7]);c.save();c.translate(s.x,y);c.scale(k,k);c.font='900 26px SBSerif,serif';c.textAlign='center';c.lineWidth=5;c.strokeStyle='#1a0003';c.strokeText('危',0,0);c.fillStyle='#ff2a2a';c.fillText('危',0,0);c.restore()}}
  if(sc==='PARRY'&&T.ph==='ready'&&!T.used&&T.posts.some(s=>s.warn))aoLabel(c,T.at||g.p.x,GY-AO.H-62,'明镜止水 · 一次接下',col);
- if(sc==='SHURA'&&T.ph==='ready'&&g.shuraT>0){const k=clamp(g.shuraT/7,0,1),x=g.p.x,y=GY-150;c.save();c.strokeStyle='rgba(0,0,0,.5)';c.lineWidth=5;c.beginPath();c.arc(x,y,11,0,7);c.stroke();c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(x,y,11,-Math.PI/2,-Math.PI/2+k*Math.PI*2);c.stroke();c.font='900 11px SBSerif,serif';c.textAlign='center';c.fillStyle='#fecaca';c.fillText(Math.ceil(g.shuraT),x,y+4);c.restore()}
+ if(sc==='SHURA'&&T.ph==='ready'&&g.shuraT>0){const k=clamp(g.shuraT/7,0,1),x=g.p.x,y=GY-150;LB.push([x-g.camX-15,y-15,x-g.camX+15,y+15]);c.save();c.strokeStyle='rgba(0,0,0,.5)';c.lineWidth=5;c.beginPath();c.arc(x,y,11,0,7);c.stroke();c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(x,y,11,-Math.PI/2,-Math.PI/2+k*Math.PI*2);c.stroke();c.font='900 11px SBSerif,serif';c.textAlign='center';c.fillStyle='#fecaca';c.fillText(Math.ceil(g.shuraT),x,y+4);c.restore()}
  for(const f of T.fall){c.save();c.globalAlpha=clamp(f.l/.5,0,1);c.translate(f.x,f.y);c.rotate(f.r);c.fillStyle='#c8a85a';c.fillRect(-8,-f.h,16,f.h);c.fillStyle='#6b4f2a';c.fillRect(-9,-f.h*.5,18,2.5);c.restore()}
  for(const b of T.bits){c.save();c.globalAlpha=clamp(b.l/.4,0,1);c.translate(b.x,b.y);c.rotate(b.r);c.fillStyle='#d6b96a';c.fillRect(-5,-1,10,2);c.restore()}}

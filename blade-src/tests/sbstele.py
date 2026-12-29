@@ -59,7 +59,9 @@ async def run(b,name,w,h):
         r=await pg.evaluate("({st:G.state,n:stelesRead(WS()),sr:G.soulRun,ctl:$('ctl').classList.contains('hide'),toast:($('toast')||{}).textContent||''})")
         want=200+(1200 if i==5 else 0)
         if r['st']!='PLAY' or r['ctl'] or r['n']!=i+1 or round(r['sr']-sr)!=want:bad.append(f'{s["id"]} after read {r} want +{want}')
-        if i==5 and '尽读' not in r['toast']:bad.append(f'final toast {r["toast"]}')
+        if i==5:await pg.screenshot(path=f'{OUT}/{name}_final_toast.png')
+        # v75: 「拓碑人」成就与「六境残碑尽读」叠成两行同时显示，成就不再把尽读那条顶掉
+        if i==5 and ('尽读' not in r['toast'] or '拓碑人' not in r['toast']):bad.append(f'final toast {r["toast"]}')
         if i==5:await pg.wait_for_timeout(300);await pg.screenshot(path=f'{OUT}/{name}_all_done.png')
         await pg.evaluate(HOOK);await pg.wait_for_timeout(250)
         tg=await pg.evaluate(TAGOV)
