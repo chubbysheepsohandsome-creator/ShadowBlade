@@ -255,7 +255,7 @@ class Game{
   this.slashes.push({x:p.x,y:p.y,face:p.face,step:W.set==='spear'&&!fin?5:(p.cstep-1)%3+1,t:0,d:Math.max(.26,p.stD*1.1),col:p.fire?'#fb923c':this.pathCol(),big:fin||W.id==='odachi',R:W.reach*.72});
   if(W.sweepBack)this.slashes.push({x:p.x,y:p.y,face:-p.face,step:2,t:0,d:.26,col:this.pathCol(),big:false,R:W.reach*.5});
   if(this.awaken==='GALE')this.wave_(p.face,'#22d3ee',2);else if(this.skills.has('gale_2'))this.wave_(p.face,'#22d3ee',1)}
- doHit(){const p=this.p,W=this.W_,fin=p.cstep===W.combo,reach=W.reach*(fin?1.15:1);let any=false;for(const e of this.en.slice()){if(e.tele)continue;const dx=(e.x-p.x)*p.face;if((dx>=-30&&dx<=reach+e.w*.5)||(W.sweepBack&&dx<0&&dx>=-reach*.6)){any=true;this.hitEnemy(e)}}if(this.mode==='world'&&typeof bamHit==='function'&&bamHit(this,reach,fin))any=true;if(!any)this.shake=Math.max(this.shake,2)}
+ doHit(){const p=this.p,W=this.W_,fin=p.cstep===W.combo,reach=W.reach*(fin?1.15:1);let any=false;for(const e of this.en.slice()){if(e.tele)continue;const dx=(e.x-p.x)*p.face;if((dx>=-30&&dx<=reach+e.w*.5)||(W.sweepBack&&dx<0&&dx>=-reach*.6)){any=true;this.hitEnemy(e)}}if(this.mode==='world'&&typeof bamHit==='function'&&bamHit(this,reach,fin))any=true;if(this.mode==='world'&&typeof aoHit==='function'&&aoHit(this,reach))any=true;if(!any)this.shake=Math.max(this.shake,2)}
  hitEnemy(e,o={}){const p=this.p,W=this.W_,fin=p.cstep===W.combo;if(e.clone){this.poof(e);return}
   const back=e.face===p.face;
   if(e.shield&&!e.broken&&e.st!=='STUN'&&!back&&!o.force){this.ring(e.x-e.face*-14,GY-55,'#c9a36a',40,3);this.sparks(e.x+e.face*14,GY-55,'#ffd9a0',10,350);AU.block();this.posture(e,6*W.post);this.text(e.x,GY-e.h-30,'被盾挡住','#d6b98a',.8);return}
@@ -278,7 +278,7 @@ class Game{
  schoolArt(){const p=this.p,sc=this.school,col=PATHS[sc].color;if(p.em<=0){this.text(p.x,p.y-120,'灵符不足（处决可补充）','#94a3b8',.9);return}
   if(sc==='SHURA'&&p.hp<=1){this.text(p.x,p.y-120,'血不足以献祭','#fca5a5',.9);return}
   p.em--;this.rc.art=(this.rc.art||0)+1;this.smAdd(1);const n=this.nearest(400);if(IN.ax)p.face=Math.sign(IN.ax);else if(n)p.face=n.x>=p.x?1:-1;
-  this.stamp(SCHOOL[sc].art,p.x,p.y-140,col,30);
+  this.stamp(SCHOOL[sc].art,p.x,p.y-140,col,30);if(this.mode==='world'&&typeof aoArt==='function')aoArt(this,sc);
   if(sc==='PARRY'){p.st='DEFLECT';p.stD=p.stT=1.1;p.defW=1.1;p.stance=1.1;p.inv=Math.max(p.inv,.2);AU.play('draw',.8,.85,0,.3);this.ring(p.x,p.y-50,col,90,4);for(const pr of this.proj)if(pr.own==='e'&&pr.parry&&Math.abs(pr.x-p.x)<260)this.reflect(pr)}
   else if(sc==='GALE'){this.galeSlash(260,1.6)}
   else if(sc==='SHURA'){p.hp--;this.shuraT=7;AU.play('heavy',.8,.7,0,.4);AU.thump(50,.7,.8);this.ring(p.x,p.y-50,col,160,8);for(let i=0;i<30;i++)this.parts.push({x:p.x+rand(-30,30),y:p.y-rand(0,100),vx:rand(-60,60),vy:rand(-200,-60),l:.8,ml:.8,c:pick(['#f43f5e','#fb923c','#7f1d1d']),s:rand(2,5),g:-40,add:1})}
@@ -286,7 +286,7 @@ class Game{
   this.hud()}
  galeSlash(dist,mul){const p=this.p,sx=p.x,tx=clamp(p.x+p.face*dist,this.L()+30,this.R()-30);AU.play('draw',.9,1.15);AU.swing(3);p.inv=Math.max(p.inv,.45);p.cstep=this.W_.combo;
   for(let i=0;i<9;i++){const t=i/9;this.after.push({x:sx+(tx-sx)*t,y:p.y,f:'_12',face:p.face,a:.7*(1-t*.6),c:PATHS.GALE.color})}
-  const lo=Math.min(sx,tx)-20,hi=Math.max(sx,tx)+20;let k=0;for(const e of this.en.slice()){if(e.tele||e.x<lo||e.x>hi)continue;k++;setTimeout(()=>{if(this.en.includes(e))this.hitEnemy(e,{force:1,mul,post:40})},70*k)}
+  const lo=Math.min(sx,tx)-20,hi=Math.max(sx,tx)+20;if(this.mode==='world'&&typeof aoGale==='function')aoGale(this,lo,hi);let k=0;for(const e of this.en.slice()){if(e.tele||e.x<lo||e.x>hi)continue;k++;setTimeout(()=>{if(this.en.includes(e))this.hitEnemy(e,{force:1,mul,post:40})},70*k)}
   p.x=tx;p.st='ATTACK';p.stD=p.stT=.28;this.slashes.push({x:p.x,y:p.y,face:p.face,step:4,t:0,d:.32,col:PATHS.GALE.color,big:true,R:110});this.kx+=p.face*6}
  /* --- 忍具 & 药 --- */
  swapTool(){if(this.tools.length<2)return;this.ti=(this.ti+1)%this.tools.length;AU.tone(800,.05,'square',.05);this.hud()}
@@ -308,7 +308,7 @@ class Game{
  wave_(dir,col,pow,big){this.waves.push({x:this.p.x+dir*30,y:this.p.y-52,vx:dir*(big?760:880),dir,col,pow,life:big?.8:.6,hit:new Set(),big})}
  bolt(x){AU.thunder();this.shake=Math.max(this.shake,10);this.flash=Math.max(this.flash,.2);this.flashC='#e9d5ff';const pts=[];let cx=x+rand(-30,30);for(let y=-10;y<=GY;y+=22){cx+=rand(-18,18);pts.push([cx,y])}pts.push([x,GY]);this.bolts.push({x,pts,life:.35});this.ring(x,GY,'#c084fc',110,5);this.sparks(x,GY-6,'#e9d5ff',22,500);
   for(const e of this.en.slice())if(Math.abs(e.x-x)<85){if(e.clone){this.poof(e);continue}e.hp-=2.2;this.posture(e,45);if(!e.broken){e.st='STUN';e.stT=.75}e.flash=.15;if(e.hp<=0)this.kill(e,false)}}
- thunderDrop(x){AU.thunder();AU.thump(45,.9,.7);this.shake=Math.max(this.shake,14);this.flash=.22;this.flashC='#e9d5ff';for(const d of[-110,0,110]){const bx=x+d;const pts=[];let cx=bx;for(let y=-10;y<=GY;y+=22){cx+=rand(-14,14);pts.push([cx,y])}pts.push([bx,GY]);this.bolts.push({x:bx,pts,life:.4})}this.ring(x,GY-10,'#c084fc',180,8);this.dust(x,18);
+ thunderDrop(x){if(this.mode==='world'&&typeof aoSlam==='function')aoSlam(this,x);AU.thunder();AU.thump(45,.9,.7);this.shake=Math.max(this.shake,14);this.flash=.22;this.flashC='#e9d5ff';for(const d of[-110,0,110]){const bx=x+d;const pts=[];let cx=bx;for(let y=-10;y<=GY;y+=22){cx+=rand(-14,14);pts.push([cx,y])}pts.push([bx,GY]);this.bolts.push({x:bx,pts,life:.4})}this.ring(x,GY-10,'#c084fc',180,8);this.dust(x,18);
   for(const e of this.en.slice())if(Math.abs(e.x-x)<180){if(e.clone){this.poof(e);continue}e.hp-=2.6*this.dmgMul;this.posture(e,e.boss?40:70);if(!e.broken){e.st='STUN';e.stT=e.boss?.7:1.3}e.flash=.1;if(e.hp<=0)this.kill(e,false)}}
  zapArea(x,r,dmg){for(const e of this.en.slice())if(Math.abs(e.x-x)<r){if(e.clone){this.poof(e);continue}e.hp-=dmg;this.posture(e,20);e.flash=.1;this.sparks(e.x,GY-40,'#c084fc',8,300);if(e.hp<=0)this.kill(e,false)}}
  fireRing(x){AU.boom();this.ring(x,GY-30,'#fb923c',150,8);for(let i=0;i<30;i++)this.parts.push({x:x+rand(-40,40),y:GY-rand(0,40),vx:rand(-200,200),vy:rand(-300,-50),l:rand(.4,.8),ml:.8,c:pick(['#fb923c','#f97316','#fde047','#ef4444']),s:rand(3,7),g:-80,add:1});for(const e of this.en.slice())if(Math.abs(e.x-x)<150){if(e.clone){this.poof(e);continue}e.hp-=1.5;e.burn=3;this.posture(e,25);if(e.hp<=0)this.kill(e,false)}}

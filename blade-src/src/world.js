@@ -258,6 +258,7 @@ function worldInteract(){const g=G;if(g.mode!=='world'||g.state!=='PLAY'||!W_.ne
  if(id==='kane'){kaneTalk(g,T,C);return}
  if(id==='teppo'){tpTalk(g,T,C);return}
  if(id==='gon'){gonTalk(g,T,C);return}
+ if(id==='shoan'){shoanTalk(g,T,C);return}
  if(id==='elder'){if(w.main===0)T([['elder','营地就在村子东边，过了那片破船。清了它，结界才会散开。']]);
   else if(!w.q.s2)T([['elder','多亏了你……可还有个叫「鬼丸」的浪人头目，在竹林里拦路抢劫。'],['elder','他身强体壮，你要小心。'],['nar','接受支线：'+SIDEQ.s2.n]],()=>{w.q.s2=1;saveSV()});
   else if(w.q.s2===3)T([['elder','鬼丸死了？好，好啊！这是村里凑的谢礼。']],()=>{w.q.s2=2;g.soulRun+=600;toast('支线完成：讨伐鬼丸 · +600 魂玉');saveSV()});
@@ -318,7 +319,8 @@ function sqTarget(w,k,px){const q=w.q[k];if(!q||q===2)return null;const inv=w.in
   case's11':return{t:'弹钟 · 废寺钟楼',x:6830};
   case's12':return{t:'听枪 · 雪岭篝火旁的十藏',x:JB.x};
   case's13':return{t:'避弹 · 鬼门物见橹下的铁斋',x:TP.x};
-  case's14':return{t:'踏头 · 天守下的权六',x:ST.x}}
+  case's14':return{t:'踏头 · 天守下的权六',x:ST.x};
+  case's15':return{t:'试奥义 · 渔村的老剑士松庵',x:AO.x}}
  return null}
 // 当前追踪的支线目标；追踪的支线已完成/失效时清掉，回到主线
 function sqTrack(w,p,mainDone){if(w.trk&&(!w.q[w.trk]||w.q[w.trk]===2))w.trk=null;const k=w.trk||(mainDone?sqActive(w)[0]:null);return k?sqTarget(w,k,p.x):null}
@@ -402,12 +404,12 @@ function drawWorld(c,g,layer){const t=g.time,w=WS(),x0=g.camX-200,x1=g.camX+g.W+
   for(const S of WORLD.steles)if(vis(S.x))stele(c,S,t,!!w.steles[S.id]);for(const L of WORLD.lamps)if(vis(L.x))stoneLamp(c,L,t,!!w.lamps[L.id],w.q.s9===1);if(W_.wispT&&vis(9760))lampWisps(c,t);
   const fx=5050;if(vis(fx)){const b=GY+4;c.fillStyle=WCOL;c.fillRect(fx-22,b-48,44,48);c.beginPath();c.moveTo(fx-32,b-46);c.lineTo(fx,b-70);c.lineTo(fx+32,b-46);c.fill();if(!w.bossDone.kagero){c.save();c.globalCompositeOperation='lighter';c.fillStyle=`rgba(253,186,116,${.25+.15*Math.sin(t*4)})`;c.beginPath();c.arc(fx,b-30,9,0,7);c.fill();c.restore()}}
   return}
- if(layer==='mid'){if(W_.trial||W_.bamRest)bamDraw(c,g,t);if(w.drop&&vis(w.drop.x))soulDrop(c,w.drop,t);for(const it of WORLD.items)if(vis(it.x)&&itemLive(it,w)&&!(W_.trial&&(W_.trial.kind==='spear'||W_.trial.kind==='gun'||W_.trial.kind==='stomp')))item(c,it,t);
-  for(const n of WORLD.npcs){if(n.id==='board'&&vis(n.x)){const b=GY+4,x=n.x;c.fillStyle=WCOL;c.fillRect(x-30,b-70,4,70);c.fillRect(x+26,b-70,4,70);c.fillRect(x-40,b-78,80,8);c.fillStyle='rgba(70,52,36,.95)';c.fillRect(x-28,b-66,56,38);c.fillStyle='rgba(240,220,180,.8)';for(let i=0;i<3;i++)c.fillRect(x-24+i*17,b-62,13,17+(i%2)*6);continue}if(n.id==='fox'||!vis(n.x)||n.id==='mumei'&&W_.duel||n.id==='hermit'&&W_.trial&&W_.trial.kind==='bell')continue;if(n.id==='jubei'&&W_.trial&&W_.trial.kind==='spear'){jbDraw(c,g,t);continue}if(n.id==='teppo'){tpDraw(c,g,t);continue}if(n.id==='gon'){stDraw(c,g,t);continue}if(n.id==='jubei')emberFire(c,n.x+46,t);const face=g.p.x>=n.x?1:-1,nsc=n.id==='sayo'?.82:n.id==='kane'?.78:.95;c.fillStyle='rgba(0,0,0,.5)';c.beginPath();c.ellipse(n.x,GY+2,20,4,0,0,7);c.fill();npcProp(c,n.id,n.x,GY,face,nsc,t);drawFrame(c,'_1',WV[n.id]||'villager~',n.x,GY,face,nsc);if(n.id==='okiku')handLamp(c,n.x-face*26,t);}
+ if(layer==='mid'){if(W_.trial||W_.bamRest)bamDraw(c,g,t);if(w.drop&&vis(w.drop.x))soulDrop(c,w.drop,t);for(const it of WORLD.items)if(vis(it.x)&&itemLive(it,w)&&!(W_.trial&&(W_.trial.kind==='spear'||W_.trial.kind==='gun'||W_.trial.kind==='stomp'||W_.trial.kind==='ao')))item(c,it,t);
+  for(const n of WORLD.npcs){if(n.id==='board'&&vis(n.x)){const b=GY+4,x=n.x;c.fillStyle=WCOL;c.fillRect(x-30,b-70,4,70);c.fillRect(x+26,b-70,4,70);c.fillRect(x-40,b-78,80,8);c.fillStyle='rgba(70,52,36,.95)';c.fillRect(x-28,b-66,56,38);c.fillStyle='rgba(240,220,180,.8)';for(let i=0;i<3;i++)c.fillRect(x-24+i*17,b-62,13,17+(i%2)*6);continue}if(n.id==='fox'||!vis(n.x)||n.id==='mumei'&&W_.duel||n.id==='hermit'&&W_.trial&&W_.trial.kind==='bell')continue;if(n.id==='jubei'&&W_.trial&&W_.trial.kind==='spear'){jbDraw(c,g,t);continue}if(n.id==='teppo'){tpDraw(c,g,t);continue}if(n.id==='gon'){stDraw(c,g,t);continue}if(n.id==='shoan'){aoDraw(c,g,t);continue}if(n.id==='jubei')emberFire(c,n.x+46,t);const face=g.p.x>=n.x?1:-1,nsc=n.id==='sayo'?.82:n.id==='kane'?.78:.95;c.fillStyle='rgba(0,0,0,.5)';c.beginPath();c.ellipse(n.x,GY+2,20,4,0,0,7);c.fill();npcProp(c,n.id,n.x,GY,face,nsc,t);drawFrame(c,'_1',WV[n.id]||'villager~',n.x,GY,face,nsc);if(n.id==='okiku')handLamp(c,n.x-face*26,t);}
   return}
  if(layer===true&&SV.set.fx&&!W_.trial){const reg=regAt(g.cx()),fk=['post','bamboo','bamboo','burnt','pine','pine'][reg];const m=fgPropMask(fk),bd=g.fgBodies(true);c.save();for(let i=-1;i<4;i++){const base=Math.floor(g.camX*1.35/700)*700+i*700+((i*131)%3)*90,xw=base-g.camX*.35;if(xw<g.camX-200||xw>g.camX+g.W+200)continue;c.globalAlpha=.9*g.fgOcc('w'+base,m,xw-FGPX,0,m.cw,m.ch,false,bd);c.save();c.translate(xw,LH+30);c.scale(1.5,1.5);c.translate(-xw,-(GY+4));prop(c,{x:xw,k:fk,s:1,v:.5},t);c.restore()}c.restore()}
  if(layer===true&&W_.fade>0){c.fillStyle=`rgba(0,0,0,${W_.fade*.5})`;c.fillRect(g.camX-20,0,g.W+40,LH)}}
-function questMark(id){const w=WS();if(id==='board'){const B=w.bty;return B&&B.d===todayKey()&&B.list.some(b=>b.prog>=b.goal&&!b.claimed)?'?':(!B||B.d!==todayKey())?'!':''}if(id==='elder')return w.main>=1&&!w.q.s2?'!':w.q.s2===3?'?':'';if(id==='sayo')return!w.q.s1?'!':w.q.s1===1&&w.inv.charm>=3?'?':'';if(id==='hermit')return!w.q.s3?'!':w.q.s3===1&&w.inv.bead>=5?'?':'';if(id==='smith')return!w.q.s4?'!':w.q.s4===1&&w.inv.steel>=3?'?':'';if(id==='jubei')return!w.q.s6?'!':w.q.s6===1&&w.inv.flute>=1?'?':!w.q.s12?'!':'';if(id==='mumei')return w.q.s7!==2?'!':s8Ready()?'?':'';if(id==='okiku')return!w.q.s9?'!':w.q.s9===1&&lampsLit(w)>=3?'?':'';if(id==='take')return w.main>=1&&!w.q.s10?'!':'';if(id==='kane')return!w.q.s11?'!':'';if(id==='teppo')return!w.q.s13?'!':'';if(id==='gon')return!w.q.s14?'!':'';return''}
+function questMark(id){const w=WS();if(id==='board'){const B=w.bty;return B&&B.d===todayKey()&&B.list.some(b=>b.prog>=b.goal&&!b.claimed)?'?':(!B||B.d!==todayKey())?'!':''}if(id==='elder')return w.main>=1&&!w.q.s2?'!':w.q.s2===3?'?':'';if(id==='sayo')return!w.q.s1?'!':w.q.s1===1&&w.inv.charm>=3?'?':'';if(id==='hermit')return!w.q.s3?'!':w.q.s3===1&&w.inv.bead>=5?'?':'';if(id==='smith')return!w.q.s4?'!':w.q.s4===1&&w.inv.steel>=3?'?':'';if(id==='jubei')return!w.q.s6?'!':w.q.s6===1&&w.inv.flute>=1?'?':!w.q.s12?'!':'';if(id==='mumei')return w.q.s7!==2?'!':s8Ready()?'?':'';if(id==='okiku')return!w.q.s9?'!':w.q.s9===1&&lampsLit(w)>=3?'?':'';if(id==='take')return w.main>=1&&!w.q.s10?'!':'';if(id==='kane')return!w.q.s11?'!':'';if(id==='teppo')return!w.q.s13?'!':'';if(id==='gon')return!w.q.s14?'!':'';if(id==='shoan')return!w.q.s15&&G.school?'!':'';return''}
 /* NPC 名牌：画在前景竹影之上（屏幕坐标），带底板，靠近时金边高亮，不再被竹子/按钮遮住 */
 /* v48 浮字（神闪/架势回复/伤害数…）正好落在名牌上时（v50 起大字印章「神闪/斩/崩…」也算），名牌平滑淡到很浅，字读得清；字飘走后名牌再淡回来。返回透明度系数，并记下本帧名牌（屏幕坐标） */
 function tagR(g,o,sx,y,tw,h,up){const r=[sx-tw/2,y-h/2-(up||0),sx+tw/2,y+h/2];let hit=false;for(const t of g.texts){const q=t._r;if(q&&t.l>0&&Math.min(q[2],r[2])-Math.max(q[0],r[0])>1&&Math.min(q[3],r[3])-Math.max(q[1],r[1])>1){hit=true;break}}
@@ -421,12 +423,13 @@ function tagR(g,o,sx,y,tw,h,up){const r=[sx-tw/2,y-h/2-(up||0),sx+tw/2,y+h/2];le
   o._te=e2;hit=e2}else o._te=false;
  const to=hit?.15:1,a0=o._tf===undefined?1:o._tf;o._tf=a0+(to-a0)*g._tagK;if(Math.abs(o._tf-to)<.01)o._tf=to;(g._tagR||(g._tagR=[])).push(r.concat([o._tf,hit?1:0]));return o._tf}
 /* v62 名牌（含头顶「!」「?」）落在右下触控按钮或「交谈」键后面时，平滑左移到按钮左边，字不再被按钮压住；离开后滑回原位
-   被挤开的名牌也算障碍（g._tagM），它左边的名牌跟着让开，不会叠在一起（人物名牌从右往左排） */
+   被挤开的名牌也算障碍（g._tagM），它左边的名牌跟着让开，不会叠在一起（人物名牌从右往左排）
+   v74 镜头在动时，要往左让开的名牌直接到位（缓动追不上平移中的镜头，名牌会在「交谈」键下压着近一秒）；一帧超过 10 步（传送/复活）时全部直接就位；镜头不动时仍平滑滑开 */
 let NPCX=null;
 function tagDx(g,o,sx,y,tw,h,up){const R=(g.ctlRects?g.ctlRects():[]).concat(g._tagM||[]),L=sx-tw/2,T=y-h/2-(up||0),Rt=sx+tw/2,B=y+h/2;let dx=0;
  for(let i=0;i<6;i++){const q=R.find(r=>L+dx<r[2]+3&&Rt+dx>r[0]-3&&T<r[3]+3&&B>r[1]-3);if(!q)break;dx=q[0]-3-Rt}
- dx=Math.max(dx,Math.min(0,4-L));if(dx<0)(g._tagM||(g._tagM=[])).push([L+dx,T,Rt+dx,B]);const a0=o._tdx===undefined||o._tdN!==g._tagN0?dx:o._tdx;o._tdx=a0+(dx-a0)*g._tagK;if(Math.abs(o._tdx-dx)<.3)o._tdx=dx;o._tdN=g._tagN;return sx+o._tdx}
-function drawNpcTags(c,g){g._tagR=[];g._tagM=[];if(g.zoom>1.01||g.state==='TALK')return;{const now=performance.now();g._tagK=1-Math.exp(-Math.min(.1,(now-(g._tagN||now-16))/1000)*18);g._tagN0=g._tagN;g._tagN=now}const t=g.time,ox=g.kx||0;c.save();c.textAlign='center';c.textBaseline='middle';
+ dx=Math.max(dx,Math.min(0,4-L));if(dx<0)(g._tagM||(g._tagM=[])).push([L+dx,T,Rt+dx,B]);const a0=o._tdx===undefined||o._tdN!==g._tagN0||g._tagSnap?dx:o._tdx;o._tdx=g._tagMv&&dx<a0?dx:a0+(dx-a0)*g._tagK;if(Math.abs(o._tdx-dx)<.3)o._tdx=dx;o._tdN=g._tagN;return sx+o._tdx}
+function drawNpcTags(c,g){g._tagR=[];g._tagM=[];if(g.zoom>1.01||g.state==='TALK')return;{const now=performance.now();g._tagK=1-Math.exp(-Math.min(.1,(now-(g._tagN||now-16))/1000)*18);g._tagN0=g._tagN;g._tagN=now;const cm=g._tagC!=null?Math.abs(g.camX-g._tagC):0;g._tagSnap=cm>10;g._tagMv=cm>.5;g._tagC=g.camX}const t=g.time,ox=g.kx||0;c.save();c.textAlign='center';c.textBaseline='middle';
  if(!g.lock){const w=WS();for(const L of WORLD.lairs){if(!w.bossDone[L.bk])continue;let o=remObj(L),sx=L.x+130-g.camX+ox;if(sx<-60||sx>g.W+60)continue;const y=GY-112,near=W_.near&&W_.near.o===o;
   c.font='900 11px SBSerif,serif';const tw=c.measureText(o.n).width+14,h=17;sx=tagDx(g,o,sx,y,tw,h);c.globalAlpha=(near?1:.88)*tagR(g,o,sx,y,tw,h);c.fillStyle=near?'rgba(48,10,14,.85)':'rgba(10,8,14,.66)';c.beginPath();if(c.roundRect)c.roundRect(sx-tw/2,y-h/2,tw,h,8);else c.rect(sx-tw/2,y-h/2,tw,h);c.fill();c.lineWidth=1;c.strokeStyle=near?'rgba(248,113,113,.9)':'rgba(248,113,113,.3)';c.stroke();
   c.fillStyle=near?'#fecaca':'#fca5a5';c.fillText(o.n,sx,y+.5)}c.globalAlpha=1}
@@ -434,7 +437,7 @@ function drawNpcTags(c,g){g._tagR=[];g._tagM=[];if(g.zoom>1.01||g.state==='TALK'
  {const w=WS();for(const S of WORLD.steles){let sx=S.x-g.camX+ox;if(sx<-60||sx>g.W+60)continue;const rd=!!(w.steles&&w.steles[S.id]),near=W_.near&&W_.near.o===S,y=GY-112,txt=rd?'残碑 · 已读':'残碑';
   c.font='900 11px SBSerif,serif';const tw=c.measureText(txt).width+14,h=17;sx=tagDx(g,S,sx,y,tw,h);c.globalAlpha=(near?1:rd?.62:.9)*tagR(g,S,sx,y,tw,h);c.fillStyle=near?'rgba(40,32,18,.84)':'rgba(10,8,14,.66)';c.beginPath();if(c.roundRect)c.roundRect(sx-tw/2,y-h/2,tw,h,8);else c.rect(sx-tw/2,y-h/2,tw,h);c.fill();c.lineWidth=1;c.strokeStyle=near?'rgba(253,230,170,.85)':rd?'rgba(255,255,255,.12)':'rgba(253,230,170,.4)';c.stroke();
   c.fillStyle=near?'#fef3c7':rd?'#a8a29e':'#f5e6c4';c.fillText(txt,sx,y+.5)}c.globalAlpha=1}
- const foxDone=WS().bossDone.kagero;for(const n of NPCX||(NPCX=WORLD.npcs.slice().sort((a,b)=>b.x-a.x))){const fox=n.id==='fox';if(fox&&(foxDone||g.lock)||n.id==='mumei'&&W_.duel||(n.id==='hermit'||n.id==='kane')&&W_.trial&&W_.trial.kind==='bell'||n.id==='jubei'&&W_.trial&&W_.trial.kind==='spear'||n.id==='teppo'&&W_.trial&&W_.trial.kind==='gun'||n.id==='gon'&&W_.trial&&W_.trial.kind==='stomp')continue;let sx=n.x-g.camX+ox;if(sx<-60||sx>g.W+60)continue;const y=GY-112,near=W_.near&&W_.near.o===n,mark=fox?null:questMark(n.id);
+ const foxDone=WS().bossDone.kagero;for(const n of NPCX||(NPCX=WORLD.npcs.slice().sort((a,b)=>b.x-a.x))){const fox=n.id==='fox';if(fox&&(foxDone||g.lock)||n.id==='mumei'&&W_.duel||(n.id==='hermit'||n.id==='kane')&&W_.trial&&W_.trial.kind==='bell'||n.id==='jubei'&&W_.trial&&W_.trial.kind==='spear'||n.id==='teppo'&&W_.trial&&W_.trial.kind==='gun'||n.id==='gon'&&W_.trial&&W_.trial.kind==='stomp'||n.id==='shoan'&&W_.trial&&W_.trial.kind==='ao')continue;let sx=n.x-g.camX+ox;if(sx<-60||sx>g.W+60)continue;const y=GY-112,near=W_.near&&W_.near.o===n,mark=fox?null:questMark(n.id);
   c.font='900 11px SBSerif,serif';const tw=c.measureText(n.n).width+14,h=17;sx=tagDx(g,n,sx,y,tw,h,mark?32:0);c.globalAlpha=(near?1:.92)*tagR(g,n,sx,y,tw,h,mark?32:0);c.fillStyle=fox?(near?'rgba(48,10,14,.85)':'rgba(10,8,14,.66)'):near?'rgba(40,28,6,.82)':'rgba(10,8,14,.66)';c.beginPath();if(c.roundRect)c.roundRect(sx-tw/2,y-h/2,tw,h,8);else c.rect(sx-tw/2,y-h/2,tw,h);c.fill();c.lineWidth=1;c.strokeStyle=fox?(near?'rgba(248,113,113,.9)':'rgba(248,113,113,.3)'):near?'rgba(253,224,71,.85)':'rgba(255,255,255,.14)';c.stroke();
   c.fillStyle=fox?(near?'#fecaca':'#fca5a5'):near?'#fde68a':'#e7e5e4';c.fillText(n.n,sx,y+.5);
   if(mark){const my=y-21+Math.sin(t*4)*2;c.font='900 20px SBSerif,serif';c.lineWidth=3;c.strokeStyle='rgba(0,0,0,.85)';c.strokeText(mark,sx,my);c.fillStyle=mark==='!'?'#fbbf24':'#86efac';c.fillText(mark,sx,my)}}
@@ -488,7 +491,7 @@ function bamStart(g,n){const p=g.p,x0=clamp(n.x-90,0,WORLD.R-g.W);g.lock=[x0,x0+
 function bamWave(g,T,i){const p=g.p;T.wave=i;T.next=0;BAMW[i].forEach((f,j)=>{let x=T.x0+g.W*f;if(Math.abs(x-p.x)<60){x+=x>=p.x?70:-70;if(x<T.x0+30||x>T.x0+g.W-30)x=p.x+(x<p.x?80:-80)}x=clamp(x,T.x0+30,T.x0+g.W-30);
   const th=i===2&&j===1;T.st.push({x,hp:th?2:1,th,up:0,cut:0,h:112+((i*3+j)*23)%34+(th?10:0),nt:-9,sd:j*1.7+i})});
  AU.tone(170,.25,'sine',.025,250);AU.tone(340,.12,'triangle',.012,null,.05)}
-function bamUpdate(g,dt){if(W_.trial&&W_.trial.kind==='bell'){bellUpdate(g,dt);return}if(W_.trial&&W_.trial.kind==='spear'){jbUpdate(g,dt);return}if(W_.trial&&W_.trial.kind==='gun'){tpUpdate(g,dt);return}if(W_.trial&&W_.trial.kind==='stomp'){stUpdate(g,dt);return}const R=W_.bamRest;if(R&&g.time-R.t0>2.6)W_.bamRest=null;const T=W_.trial;
+function bamUpdate(g,dt){if(W_.trial&&W_.trial.kind==='bell'){bellUpdate(g,dt);return}if(W_.trial&&W_.trial.kind==='spear'){jbUpdate(g,dt);return}if(W_.trial&&W_.trial.kind==='gun'){tpUpdate(g,dt);return}if(W_.trial&&W_.trial.kind==='stomp'){stUpdate(g,dt);return}if(W_.trial&&W_.trial.kind==='ao'){aoUpdate(g,dt);return}const R=W_.bamRest;if(R&&g.time-R.t0>2.6)W_.bamRest=null;const T=W_.trial;
  const FL=(T||R||{fall:[]});for(const f of FL.fall){if(f.rest){f.rl-=dt;continue}f.vy+=900*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.r+=f.vr*dt;
   // 断竿倒地：先撞地弹一下，再平躺
   const tip=f.y+Math.cos(f.r)*-f.h;if(f.y>=GY||tip>=GY){f.vy=-Math.abs(f.vy)*.22;f.vx*=.55;f.vr*=.4;if(!f.land){f.land=1;AU.tone(300,.1,'triangle',.022,200)}if(Math.abs(f.vy)<30){f.rest=1;f.rl=1.6;f.r=Math.sign(f.r||1)*Math.PI/2;f.y=GY-2}}}
@@ -505,7 +508,7 @@ function bamHit(g,reach,fin){const T=W_.trial;if(!T||T.kind||T.end||T.go<0)retur
   g.sparks(s.x,y,'#bef264',8,300);g.ring(s.x,y,'#ecfccb',26,2)}
  if(n){AU.tone(1250,.08,'triangle',.05,760);AU.tone(520,.22,'sine',.035,380,.02);g.hitstop=Math.max(g.hitstop,.04);g.shake=Math.max(g.shake,2);if(n>=2)g.text(p.x+p.face*60,GY-150,`一刀 ${n} 竿`,'#fde68a',1)}
  return any}
-function bamTrack(){const T=W_.trial;if(T.kind==='bell')return bellTrack();if(T.kind==='spear')return jbTrack();if(T.kind==='gun')return tpTrack();if(T.kind==='stomp')return stTrack();if(T.go<0)return '斩竹 · 握好刀……';return `斩竹 · ${T.cut}/${BAM_TOT}|余 ${Math.max(0,Math.ceil(BAM_LIM-T.t))} 息`}
+function bamTrack(){const T=W_.trial;if(T.kind==='bell')return bellTrack();if(T.kind==='spear')return jbTrack();if(T.kind==='gun')return tpTrack();if(T.kind==='stomp')return stTrack();if(T.kind==='ao')return aoTrack();if(T.go<0)return '斩竹 · 握好刀……';return `斩竹 · ${T.cut}/${BAM_TOT}|余 ${Math.max(0,Math.ceil(BAM_LIM-T.t))} 息`}
 function bamFinish(g){const T=W_.trial,w=WS();W_.trial=null;W_.bamRest={t0:g.time,st:T.st,fall:T.fall};g.lock=null;W_.spawnT=Math.max(W_.spawnT,8);
  // 回到伊作身旁再说话：试刀场东边就是鬼丸和忍者伏兵，解锁后别让玩家站在他们眼前
  const n=WORLD.npcs.find(o=>o.id==='take'),p=g.p;p.x=n.x+70;p.face=-1;p.vx=0;g.camX=clamp(p.x-g.W*.45,0,WORLD.R-g.W);
@@ -843,7 +846,7 @@ function stAsk(g,C){const w=WS(),D=stDay(w),bt=w.stBest;
 function gonTalk(g,T,C){const w=WS();
  if(!w.q.s14)T([['gon','……又一个往天守去的。先别急，过我这关。'],['gon','我叫权六，从前是天守的足轻。新兵都是我用这几根回旋木人练出来的。'],['gon','天守近卫爱用下段：枪杆、铁棒贴着地扫过来。看到「危 · 下段」，跳。'],['gon','光跳还不够。人在半空，再按一次「跳」——踩在他头上，这叫「踏头」。架势一下就塌。'],['gon','十个木人里踏中七个，我把那队的旗印给你。'],['nar','接受支线：'+SIDEQ.s14.n+' · 危·下段→跳，空中再按「跳」']],()=>{w.q.s14=1;saveSV();stAsk(g,C)});
  else C('权六拍了拍木人的横杆，木头吱呀一响。',[['上场 · 踏头','go'],['闲谈','chat'],['离开','bye']],v=>{if(v==='go')stAsk(g,C);else if(v==='chat')T([['gon',w.bossDone.saint?'剑圣走了……天守的灯，今晚是谁点的呢。':'天守里那位白鬓的剑圣，从不扫下段。他的刀，你得自己去看。'],['gon',w.q.s7===2?'剑冢那个无名，前几天来过，盯着木人看了一下午，一句话没说。':'剑冢那边住着个怪人，叫无名。他说「刀会替人回答」——我只会教人跳。']])})}
-/* 回旋木人：木桩 + 草扎的头 + 红鉢巻；贴地的横杆往后一拧（危·下段）再横扫过来；被踏中时草屑四散、木人沉回地里 */
+/* 回旋木人：木桩 + 草扎的头 + 红鉢卷；贴地的横杆往后一拧（危·下段）再横扫过来；被踏中时草屑四散、木人沉回地里 */
 function stPost(c,x,up,sink,arm,dir,t,warn){const H=ST.H*up*(1-sink*.9),b=GY+4,top=b-H;if(H<4)return;c.save();
  c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.ellipse(x,GY+2,18,4,0,0,7);c.fill();
  c.fillStyle='#5b4330';c.fillRect(x-5,top+16,10,H-16);c.fillStyle='rgba(255,230,190,.12)';c.fillRect(x-5,top+16,2,H-16);
@@ -864,4 +867,127 @@ function stDraw(c,g,t){const T=W_.trial&&W_.trial.kind==='stomp'?W_.trial:null,n
   if(warn||s.ph==='sweep'){const y=GY-ST.H-34,sc=1+Math.sin(t*30)*.06;c.save();c.translate(s.x,y);c.scale(sc,sc);c.font='900 30px SBSerif,serif';c.textAlign='center';c.lineWidth=5;c.strokeStyle='#1a0003';c.strokeText('危',0,0);c.fillStyle='#ff2a2a';c.fillText('危',0,0);
    const lab='下段 · 跳起';c.font='900 11px SBSerif,serif';const tw=c.measureText(lab).width+10;c.fillStyle='rgba(16,4,8,.82)';c.beginPath();c.roundRect?c.roundRect(-tw/2,2,tw,14,4):c.rect(-tw/2,2,tw,14);c.fill();c.lineWidth=3;c.strokeText(lab,0,13);c.fillStyle='#fbbf24';c.fillText(lab,0,13);c.restore()}
   else if(s.ph==='open'&&!s.res){const y=GY-ST.H-26+Math.sin(t*8)*2;c.save();c.font='900 12px SBSerif,serif';c.textAlign='center';const lab='踩头 · 空中再按「跳」',tw=c.measureText(lab).width+12;c.fillStyle='rgba(16,4,8,.82)';c.beginPath();c.roundRect?c.roundRect(s.x-tw/2,y-12,tw,17,4):c.rect(s.x-tw/2,y-12,tw,17);c.fill();c.lineWidth=3;c.strokeStyle='#1a0003';c.strokeText(lab,s.x,y+1);c.fillStyle='#fde68a';c.fillText(lab,s.x,y+1);c.restore()}}
+ for(const b of T.bits){c.save();c.globalAlpha=clamp(b.l/.4,0,1);c.translate(b.x,b.y);c.rotate(b.r);c.fillStyle='#d6b96a';c.fillRect(-5,-1,10,2);c.restore()}}
+/* v74 苇名渔村 · 老剑士松庵的卷藁阵（x600，支线 s15「试奥义」）：渔村是唯一没有试炼的一境，也没有人教「流派奥义」该用在哪里（军令里却要「施展流派奥义」）。
+   按你所修的刀道出题，三关、每关只给一枚灵符（不伤血，献的血也还你）：
+   明镜止水 = 卷藁接连打来，在「危」亮起后放出，一次弹开全部（普通弹刀只接一记）；天龙闪 = 卷藁排成一列，一刀穿过全部；
+   雷落 = 落在地上的紫圈里，震倒全部；修罗血祭 = 七息之内把散在四处的卷藁全部斩断。
+   钩子在 core.js：schoolArt → aoArt，galeSlash → aoGale，thunderDrop → aoSlam，斩击 → aoHit。失手三次提前结束。
+   首通 800 魂玉 + 本流派修为 +80；换一条刀道首通各 +300 魂玉、修为 +80；之后每日首通 +200 魂玉、修为 +20。 */
+const AO={x:600,H:84,miss:3,K:{PARRY:[2,3,4],GALE:[2,3,4],LIGHTNING:[2,3,4],SHURA:[3,4,5]}};
+VARS.n_shoan={body:[96,92,104],band:[226,222,214]};CAST.shoan={n:'老剑士 · 松庵',c:'#e7e5e4'};WV.shoan='n_shoan';
+WORLD.npcs.push({id:'shoan',x:AO.x,n:'老剑士·松庵'});
+SIDEQ.s15={n:'试奥义：在松庵的卷藁阵以本流派奥义连过三关',giver:'shoan',rw:'800 魂玉 + 本流派修为 +80 · 换刀道首通再得 · 之后每日首通 +200'};
+const AOH={PARRY:'危亮起再放',GALE:'站近 · 一刀穿过',LIGHTNING:'落进紫圈',SHURA:'七息内斩尽'};
+const AOT={PARRY:'卷藁接连打来 · 「危」亮起后放「明镜止水」，一次弹开全部',GALE:'卷藁排成一列 · 站近、朝着它们放「天龙闪」，一刀穿过',LIGHTNING:'放「雷落」跳起 · 落进地上的紫圈，震倒全部',SHURA:'放「修罗血祭」· 七息之内斩断全部卷藁'};
+function aoDay(w){const d=todayKey();if(!w.aoD||w.aoD.d!==d)w.aoD={d,won:0};return w.aoD}
+function aoT(){const T=W_.trial;return T&&T.kind==='ao'&&!T.end?T:null}
+function aoStart(g){const p=g.p,sc=g.school;if(!sc||!SCHOOL[sc])return;const x0=clamp(AO.x-90,0,WORLD.R-g.W);g.lock=[x0,x0+g.W];
+ for(const e of g.en.slice())if(!e.boss){const id=e.camp||e.named;if(id)delete W_.active[id];g.en.splice(g.en.indexOf(e),1)}g.proj=[];g.hz=[];
+ const bd=stBounds(g,x0),gp=aoSpot(g,x0,bd),z=aoZone(g,x0);p.y=GY;p.vy=0;p.face=1;p.vx=0;p.st='IDLE';g.camX=x0;W_.fade=.5;W_.bamRest=null;
+ W_.trial={kind:'ao',sc,x0,bd,z,gx:gp.x,gy:gp.y,gx0:AO.x,st:[],fall:[],bits:[],clk:0,go:-1.5,ri:-1,ph:'wait',pt:0,posts:[],ok:0,miss:0,end:0,used:0,ut:0,hp0:p.hp,em0:p.em,tip:0};
+ p.x=clamp((z[0]+z[1])/2-30,z[0],z[1]);p.hp=p.maxHp;g.shuraT=0;if(!g.skills.has('shura_1'))p.fire=false;
+ g.stamp('奥義',g.cx(),LH*.3,PATHS[sc].color,50);AU.play('draw',.8);g.hud()}
+// 卷藁站的空地（世界坐标）：摇杆右边到「与卷藁头同高」的按钮左边；太窄就退回整屏（按钮是半透明的）
+function aoZone(g,x0){let lo=x0+60,hi=x0+g.W-60;try{const sx=innerWidth/g.W,sy=innerHeight/LH,y0=(GY-AO.H-40)*sy,y1=(GY-AO.H+24)*sy,R=id=>{const e=$(id);if(!e||!e.offsetWidth||e.classList.contains('hide'))return null;const r=e.getBoundingClientRect();return r.top<y1&&r.bottom>y0?r:null};
+ const st=$('stickBase'),sr=st&&st.offsetWidth&&!st.classList.contains('hide')?st.getBoundingClientRect():null,bl=['bHeal','bArt','bParry','bSlash','bTool','bDash','bJump','bSwap'].map(R).filter(Boolean);
+ const a=sr?x0+sr.right/sx+10:lo,b=bl.length?x0+Math.min(...bl.map(r=>r.left))/sx-10:hi;if(b-a>=120){lo=Math.max(lo,a);hi=Math.min(hi,b)}}catch(e){}return[lo,hi]}
+// 试炼中松庵不站在摇杆下面：同权六（stGonSpot），摇杆右侧有空地就退到那里，屏幕太窄就站上摇杆上方的木台
+function aoSpot(g,x0,bd){const no={x:AO.x,y:GY};try{const e=$('stickBase');if(!e||!e.offsetWidth||e.classList.contains('hide'))return no;const r=e.getBoundingClientRect(),sx=innerWidth/g.W,sy=innerHeight/LH;if(r.right<=0||r.right>innerWidth*.5)return no;
+ const gx=x0+r.right/sx+24;if(bd[1]-Math.max(bd[0],gx+38)>=190){bd[0]=Math.max(bd[0],gx+38);return{x:gx,y:GY}}
+ const top=r.top/sy-6,x=clamp(Math.min(bd[0]-38,x0+(r.left+r.right)/2/sx),x0+26,x0+g.W*.4);if(top<GY-150||top>GY-30)return no;return{x,y:top,stand:1}}catch(e){return no}}
+function aoPos(T){if(!T||T.gx==null)return AO.x;const k=clamp(T.clk/.7,0,1),e=k*k*(3-2*k);return T.gx0+(T.gx-T.gx0)*e}
+// 一关的卷藁位置（世界坐标）：按刀道摆，留在 bd（摇杆与按钮群之间）里，不贴在玩家身上
+function aoLayout(g,T,K){const p=g.p,lo=T.z[0],hi=T.z[1],zc=(lo+hi)/2,sc=T.sc,out=[];
+ if(sc==='GALE'){const L=lo-50,H2=hi+50,rR=H2-p.x,rL=p.x-L,d=rR>=rL?1:-1,room=Math.min(230,Math.max(rR,rL)),a=Math.min(60,room-24),step=K>1?Math.max(30,(room-a)/(K-1)):0;for(let i=0;i<K;i++)out.push(p.x+d*(a+i*step));T.dir=d}
+ else if(sc==='LIGHTNING'){const c=clamp(zc+[0,-40,40][T.ri]||0,lo,hi);T.c=c;const O={2:[-80,80],3:[-100,-20,90],4:[-105,-45,45,105]}[K]||[-80,80];for(const o of O)out.push(c+o)}
+ else if(sc==='SHURA'){const L=lo-40,R2=hi+40;for(let i=0;i<K;i++){let x=L+(R2-L)*(i+.5)/K;if(Math.abs(x-p.x)<40)x+=x>=p.x?44:-44;out.push(x)}}
+ else{const O={2:[-66,66],3:[-66,66,-90],4:[-62,62,-90,90]}[K]||[-66,66];O.forEach(o=>out.push(zc+o));T.at=zc;if(Math.abs(p.x-zc)>40){p.x=zc;g.dust(p.x,6)}}
+ return out.map(x=>clamp(x,T.x0+24,T.x0+g.W-24))}
+function aoRound(g,T){const K=AO.K[T.sc][T.ri],p=g.p;T.posts=aoLayout(g,T,K).map((x,i)=>({x,i,up:0,cut:0,ct:0,h:AO.H-((i*17)%14),arm:0,dir:1,res:0,hit:0,fire:0}));T.st=T.posts;T.ph='ready';T.pt=0;T.used=0;T.ut=0;T.res=0;T.tip=0;
+ p.em=1;g.shuraT=0;if(!g.skills.has('shura_1'))p.fire=false;g.dust(p.x,4);AU.thump(70,.3,.18);AU.tone(220,.2,'sine',.02,330);g.hud()}
+// 每次放奥义（core.js schoolArt 开头）：记一次出手；修罗献的血立刻还回；试炼里的奥义不算军令「施展流派奥义」
+function aoArt(g,sc){const T=aoT();if(!T)return;if(g.rc&&g.rc.art>0)g.rc.art--;if(T.ph!=='ready'||T.res)return;T.used=1;T.ut=0;if(sc==='SHURA')setTimeout(()=>{if(W_.trial===T){g.p.hp=Math.min(g.p.maxHp,g.p.hp+1);g.hud()}},0)}
+function aoCut(g,T,s,delay){if(s.cut)return;s.cut=1;s.ct=-(delay||0)}
+function aoBreak(g,T,s){const y=GY-s.h*.55;T.fall.push({x:s.x,y,vx:rand(-60,60)+(g.p.x<s.x?90:-90),vy:rand(-260,-160),r:0,vr:rand(-6,6),h:s.h*.45,l:1.6});for(let i=0;i<14;i++)T.bits.push({x:s.x+rand(-8,8),y:y+rand(-6,6),vx:rand(-200,200),vy:rand(-300,-60),r:rand(0,6),l:rand(.5,.9)});
+ g.sparks(s.x,y,s.fire?'#fb923c':'#fde68a',8,240);AU.play('clash',.35,1.5);AU.thump(110,.2,.12)}
+// 天龙闪（core.js galeSlash）：只算这一关的那一刀
+function aoGale(g,lo,hi){const T=aoT();if(!T||T.sc!=='GALE'||!T.used||T.res||T.ut>.1)return;let k=0;for(const s of T.posts){if(s.x>=lo&&s.x<=hi){aoCut(g,T,s,.07*(++k))}}
+ const n=T.posts.filter(s=>s.cut).length;T.res=1;setTimeout(()=>{if(W_.trial===T)aoRes(g,T,n===T.posts.length,n?`只斩中 ${n}/${T.posts.length} · 站近一些，朝着整列卷藁再冲`:'没斩中 · 先朝向卷藁（推摇杆），再放天龙闪')},380+70*k)}
+// 雷落落地（core.js thunderDrop）：紫圈 = 落点 180 步内
+function aoSlam(g,x){const T=aoT();if(!T||T.sc!=='LIGHTNING'||!T.used||T.res)return;let n=0;for(const s of T.posts)if(Math.abs(s.x-x)<=150){aoCut(g,T,s,.04*(++n))}T.res=1;
+ setTimeout(()=>{if(W_.trial===T)aoRes(g,T,n===T.posts.length,`震倒 ${n}/${T.posts.length} · 跳起后推摇杆，落进紫圈里`)},500)}
+// 斩击（core.js 普通斩）：修罗只有在血祭（业火）中才斩得断；其他刀道提示用奥义
+function aoHit(g,reach){const T=aoT();if(!T||T.ph!=='ready'||T.res)return false;const p=g.p;let any=false;
+ for(const s of T.posts){if(s.cut||s.up<.6)continue;const dx=(s.x-p.x)*p.face;if(dx<-30||dx>reach+12)continue;any=true;
+  if(T.sc==='SHURA'&&g.shuraT>0){s.fire=1;aoCut(g,T,s,0)}else if(g.time-T.tip>1.2){T.tip=g.time;g.text(s.x,GY-s.h-30,T.sc==='SHURA'?'先放「修罗血祭」· 业火之刃才斩得断':'卷藁太硬 · 用奥义「'+SCHOOL[T.sc].art+'」','#cbd5e1',1)}}
+ if(T.sc==='SHURA'&&T.posts.every(s=>s.cut)){T.res=1;setTimeout(()=>{if(W_.trial===T)aoRes(g,T,1)},450)}return any}
+function aoRes(g,T,ok,why){if(T.end||T.ph!=='ready')return;T.ph=ok?'clear':'fail';T.pt=0;const p=g.p;
+ if(ok){T.ok++;g.text(g.cx(),GY-170,T.ok>=3?'三关皆过':'第 '+T.ok+' 关 · 過','#fde68a',1.1);AU.play('sheath',.6,1.2,0,.3)}
+ else{T.miss++;for(const s of T.posts)if(!s.cut){s.res=1;s.gone=1}AU.play('thud',.6,1.2);AU.thump(90,.35,.2);vib([30]);g.text(p.x,GY-128,why||'未成','#cbd5e1',1.3)}}
+function aoUpdate(g,dt){const T=W_.trial;if(!T||T.kind!=='ao')return;const p=g.p;T.clk+=dt;T.ut+=dt;
+ for(const b of T.bits){b.x+=b.vx*dt;b.y+=b.vy*dt;b.vy+=900*dt;b.r+=dt*8;b.l-=dt}T.bits=T.bits.filter(b=>b.l>0);
+ for(const f of T.fall){f.vy+=900*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.r+=f.vr*dt;if(f.y>GY-4){f.y=GY-4;f.vy*=-.2;f.vx*=.5;f.vr*=.4}f.l-=dt}T.fall=T.fall.filter(f=>f.l>0);
+ for(const s of T.posts){if(s.cut&&s.ct<1){const was=s.ct;s.ct+=dt;if(was<0&&s.ct>=0)aoBreak(g,T,s)}else if(!s.cut)s.up=Math.min(1,s.up+dt*3.5);if(s.gone&&!s.cut)s.sink=Math.min(1,(s.sink||0)+dt*2.2)}
+ if(T.end){T.endT-=dt;if(T.endT<=0)aoFinish(g);return}
+ if(T.go<0){T.go+=dt;if(T.go>=0){T.ri=0;aoRound(g,T)}return}
+ T.pt+=dt;
+ if(T.ph==='ready'){
+  if(T.sc==='PARRY'){// 卷藁 1.3 息后起刀，每 0.22 息打一记；打中时身上要有明镜止水（p.stance）
+   for(const s of T.posts){if(s.res)continue;const at=1.3+s.i*.22;s.dir=p.x>=s.x?1:-1;s.arm=T.pt<at?Math.min(1,T.pt/(at*.7)):1;
+    if(T.pt>=at){s.res=1;s.hit=1;const dx=Math.abs(p.x-s.x);
+     if(dx>140){aoRes(g,T,0,'躲开不算 · 站住，用明镜止水接下');break}
+     if(p.stance>0){s.def=1;g.sparks(p.x+(s.x-p.x)*.4,p.y-62,'#fbbf24',10,300);g.stamp('弾',s.x,GY-s.h-14,'#fbbf24',24);AU.parry(s.i);g.ring(s.x,GY-s.h*.6,'#fbbf24',40,3)}
+     else{const why=p.defW>0?'弹刀只接一记 · 要用奥义「明镜止水」一次接下全部':T.used?'放早了 · 明镜止水只有一息，等「危」亮起再放':'被打中 · 「危」亮起时放「明镜止水」';g.sparks(p.x,p.y-60,'#e2e8f0',6,200);aoRes(g,T,0,why);break}}}
+   if(T.ph==='ready'&&T.posts.every(s=>s.res)){if(T.posts.every(s=>s.def)){for(const s of T.posts)aoCut(g,T,s,.08*s.i+.05);aoRes(g,T,1)}}}
+  else if(!T.used&&T.pt>=12)aoRes(g,T,0,'时机已过 · 用奥义「'+SCHOOL[T.sc].art+'」');
+  else if(T.used&&!T.res){if(T.sc==='SHURA'){if(T.ut>.3&&g.shuraT<=0){const n=T.posts.filter(s=>!s.cut).length;T.res=1;aoRes(g,T,0,`血祭已尽 · 还剩 ${n} 根 · 七息里要一路斩过去`)}}
+   else if(T.ut>2.6)aoRes(g,T,0,T.sc==='LIGHTNING'?'还没落地 · 雷落要落回地面才震得倒':'未成')}}
+ else if(T.ph==='clear'&&T.pt>=1){if(T.ok>=3){aoEnd(g,T)}else{T.ri++;aoRound(g,T)}}
+ else if(T.ph==='fail'&&T.pt>=1.1){if(T.miss>=AO.miss)aoEnd(g,T);else aoRound(g,T)}}
+function aoEnd(g,T){if(T.end)return;T.end=1;T.ok2=T.ok>=3;T.endT=1.4;T.ph='done';if(T.ok2){g.stamp('過',g.cx(),LH*.36,PATHS[T.sc].color,64);AU.play('sheath',.9,1,0,.4)}else{g.stamp('止',g.cx(),LH*.36,'#a8a29e',70);AU.tone(196,.6,'sine',.04,150)}}
+function aoTrack(){const T=W_.trial,A=SCHOOL[T.sc].art;if(T.go<0)return '试奥义 · 松庵摆好了卷藁……';if(T.end)return `试奥义 · ${A} · ${T.ok}/3 关`;return `${A} · 第 ${Math.min(3,T.ri+1)}/3 关|${AOH[T.sc]}${T.miss?` · 失手 ${T.miss}/${AO.miss-1}`:''}`}
+function aoFinish(g){const T=W_.trial,w=WS(),sc=T.sc;W_.trial=null;g.lock=null;W_.spawnT=Math.max(W_.spawnT,8);const p=g.p;p.hp=Math.min(p.maxHp,T.hp0);p.em=Math.min(p.maxEm,T.em0);g.shuraT=0;if(!g.skills.has('shura_1'))p.fire=false;
+ p.x=AO.x+70;p.y=GY;p.face=-1;p.vx=0;g.camX=clamp(p.x-g.W*.45,0,WORLD.R-g.W);
+ const A=SCHOOL[sc].art,S=w.aoS||(w.aoS={}),first=T.ok2&&w.q.s15!==2,newSc=T.ok2&&!first&&!S[sc];let msg,lines,sm=0;
+ if(!T.ok2){lines=[['shoan',`……过了 ${T.ok} 关。`],['shoan',{PARRY:'明镜止水只有一息。早了，刀还没来；晚了，刀已经到了。等「危」亮起再架。',GALE:'天龙闪冲得再快，朝错了方向也只是逃。先看清卷藁在哪一边，再站近。',LIGHTNING:'跳起来以后，人还能挪。落点要选——别落在原地。',SHURA:'业火只烧七息。献了血，就别停下来看。'}[sc]],['shoan','卷藁我再扎。再来。']];msg=`试奥义 · ${T.ok}/3 关，未成`}
+ else if(first){w.q.s15=2;aoDay(w).won=1;S[sc]=1;g.soulRun+=800;sm=80;
+  lines=[['shoan','……嗯。'],['shoan',`「${A}」，用在了该用的地方。`],['shoan','奥义靠灵符，灵符靠处决和弹刀攒。别在一个浪人身上用完——留给围上来的那一群，留给首领起刀的那一瞬。'],['shoan','我年轻时只修过一条刀道。你若换了别的流派，再来这里试试；每一条，我都另有一份心得。'],['nar',`支线完成 · +800 魂玉 · ${PATHS[sc].name} 修为 +80`]];msg=`支线完成：试奥义 · ${A} · +800 魂玉 · 修为 +80`}
+ else if(newSc){S[sc]=1;g.soulRun+=300;sm=80;const D=aoDay(w);D.won=1;lines=[['shoan',`换了刀道……「${A}」，也过了。`],['shoan','刀道不同，道理一样：先看清对面，再出手。']];msg=`试奥义 · 新刀道「${PATHS[sc].name}」首通 · +300 魂玉 · 修为 +80`}
+ else{const D=aoDay(w);lines=[['shoan',T.miss?'过是过了，失手了 '+T.miss+' 次。真打起来，没有第二枚灵符。':'一次都没失手。去吧——外面的人可不会排成一列等你。']];msg=`试奥义 · ${A} · 三关皆过`;if(!D.won){D.won=1;g.soulRun+=200;sm=20;msg+='<br>今日首通 +200 魂玉 · 修为 +20'}else msg+='<br>今日奖励已领过'}
+ worldSave(g);g.hud();
+ const go=()=>{if(g.mode!=='world')return;if(g.state==='LVL'||g.state==='TALK'||g.state==='PAUSE'){setTimeout(go,400);return}g.state='TALK';$('ctl').classList.add('hide');g.p.vx=0;
+  talk(lines,()=>{g.state='PLAY';$('ctl').classList.remove('hide');if(sm)g.smAdd(sm);g.hud();toast(msg)})};setTimeout(go,300)}
+function aoAsk(g,C){const w=WS(),D=aoDay(w),sc=g.school,S=w.aoS||{};
+ if(g.en.some(e=>e.hp>0&&e.aggro&&Math.abs(e.x-g.p.x)<380)){toast('敌人就在近旁……先解决他们，再来试奥义');AU.tone(180,.25,'triangle',.04,140);return}
+ const rw=w.q.s15!==2?'首通：800 魂玉 + 本流派修为 +80':!S[sc]?'这条刀道首通：300 魂玉 + 修为 +80':D.won?'今日奖励已领':'今日首通 +200 魂玉 · 修为 +20';
+ C(`渔村 · 松庵的卷藁阵 · <span style="color:${PATHS[sc].color}">${SCHOOL[sc].art}</span><div class="tsub">${AOT[sc]}<br>三关 · 每关一枚灵符 · 失手 ${AO.miss} 次结束 · 不伤血<br>${rw}</div>`,[['上场 · 试奥义','go'],['离开','bye']],v=>{if(v==='go')aoStart(g)})}
+function shoanTalk(g,T,C){const w=WS(),sc=g.school;
+ if(!sc||!SCHOOL[sc]){T([['shoan','……拔刀的样子还算端正。你修的是哪一流？'],['shoan','还没有自己的刀道？回村外，在「流派」里选一条，再来找我。奥义是刀道给的，没有刀道，就没有奥义。']]);return}
+ if(!w.q.s15)T([['shoan','……拔刀的样子还算端正。'+PATHS[sc].name+'？'],['shoan','我叫松庵。年轻时在城下开过道场，如今只剩这几捆卷藁。'],['shoan','流派的奥义不是拿来乱放的。一枚灵符，一次出手——要用在它最该用的那一瞬。'],['shoan',{PARRY:'明镜止水，一息之间接下所有的刀。卷藁会一根接一根打来——等「危」亮起再架，一次全部弹开。普通的弹刀，只接得住一记。',GALE:'天龙闪一冲二百六十步，路上的都要断。卷藁排成一列——站近，朝着它们，一刀穿过去。',LIGHTNING:'雷落从天上砸下来，落点一圈都要倒。地上画了紫圈——跳起来，落进圈里。',SHURA:'修罗血祭让刀染上业火，只烧七息。卷藁散在四处——七息之内全部斩断。在这里献的血，我还给你。'}[sc]],['shoan','三关，每关只给你一枚灵符。过了，我把道场的心得说给你听。'],['nar','接受支线：'+SIDEQ.s15.n]],()=>{w.q.s15=1;saveSV();aoAsk(g,C)});
+ else C('松庵把一捆新扎的卷藁插进土里，拍了拍。',[['上场 · 试奥义','go'],['闲谈','chat'],['离开','bye']],v=>{if(v==='go')aoAsk(g,C);else if(v==='chat')T([['shoan',w.bossDone&&w.bossDone.saint?'剑圣走了……我当年也想上天守，向他讨一刀。如今只能扎卷藁了。':'天守里那位白鬓的剑圣，据说一刀能断九捆卷藁。我只断过五捆。'],['shoan',w.q.s10===2?'竹林的伊作说你斩竹斩得干净。斩竹靠刀，斩卷藁靠心——差不多。':'竹林口有个伊作，用青竹试刀。去那儿练练「斩」，再回来练奥义。']])})}
+/* 卷藁：木桩 + 草卷 + 草绳；被斩断时上半截飞出去、草屑四散；修罗的业火斩会留火星。明镜关的卷藁带一根木刀臂，起刀时亮「危」 */
+function aoMaki(c,s,t){const b=GY+4,up=s.up*(1-(s.sink||0)*.95),H=s.h*up;if(H<4)return;const x=s.x,top=b-H,cutY=b-s.h*.55,broken=s.cut&&s.ct>=0;c.save();
+ c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.ellipse(x,GY+2,15,4,0,0,7);c.fill();
+ c.fillStyle='#4a3626';c.fillRect(x-3,top,6,H);
+ const sTop=broken?Math.max(top+16,cutY):top+4,sBot=b-24;if(sBot>sTop){c.fillStyle=s.fire&&broken?'#a16207':'#c8a85a';c.beginPath();c.roundRect?c.roundRect(x-8,sTop,16,sBot-sTop,broken?2:6):c.rect(x-8,sTop,16,sBot-sTop);c.fill();
+  c.fillStyle='rgba(255,240,200,.18)';c.fillRect(x-7,sTop+2,3,sBot-sTop-4);c.strokeStyle='rgba(110,82,36,.6)';c.lineWidth=1;c.beginPath();for(let i=-1;i<=1;i++){c.moveTo(x+i*4,sTop+3);c.lineTo(x+i*4,sBot-2)}c.stroke();
+  c.fillStyle='#6b4f2a';for(const k of[.25,.6,.9]){const y=sTop+(sBot-sTop)*k;if(y<sBot-3)c.fillRect(x-9,y,18,2.5)}
+  if(broken){c.fillStyle=s.fire?'#fb923c':'#e9d8a6';c.beginPath();c.moveTo(x-8,sTop+3);c.lineTo(x+8,sTop-2);c.lineTo(x+8,sTop+2);c.lineTo(x-8,sTop+6);c.fill();if(s.fire){c.save();c.globalCompositeOperation='lighter';c.fillStyle=`rgba(251,146,60,${.35+.2*Math.sin(t*18+x)})`;c.beginPath();c.arc(x,sTop,7,0,7);c.fill();c.restore()}}}
+ if(s.arm!=null&&s.parry&&!broken&&up>.6){const ay=top+12,a=-Math.PI*.5+s.dir*(s.hit?1.6:-.9*s.arm),L=46;c.strokeStyle=s.warn?'#7f1d1d':'#5b4330';c.lineWidth=5;c.lineCap='round';c.beginPath();c.moveTo(x,ay);c.lineTo(x+Math.cos(a)*L,ay+Math.sin(a)*L);c.stroke();
+  if(s.warn){c.save();c.globalCompositeOperation='lighter';c.strokeStyle=`rgba(255,40,40,${.3+.25*Math.sin(t*24)})`;c.lineWidth=9;c.beginPath();c.moveTo(x,ay);c.lineTo(x+Math.cos(a)*L,ay+Math.sin(a)*L);c.stroke();c.restore()}}
+ c.restore()}
+function aoLabel(c,x,y,lab,col){c.save();c.font='900 11px SBSerif,serif';c.textAlign='center';const tw=c.measureText(lab).width+12;c.fillStyle='rgba(16,4,8,.82)';c.beginPath();c.roundRect?c.roundRect(x-tw/2,y-11,tw,16,4):c.rect(x-tw/2,y-11,tw,16);c.fill();c.lineWidth=3;c.strokeStyle='#1a0003';c.strokeText(lab,x,y+1);c.fillStyle=col;c.fillText(lab,x,y+1);c.restore()}
+function aoDraw(c,g,t){const T=W_.trial&&W_.trial.kind==='ao'?W_.trial:null,n=WORLD.npcs.find(o=>o.id==='shoan'),stand=T&&T.gy<GY,nx=T?stand?T.gx:aoPos(T):n.x,ny=stand?T.gy:GY;if(stand)stStand(c,nx,ny);
+ // 平时：松庵身旁插着两捆卷藁
+ if(!T){aoMaki(c,{x:n.x+52,up:1,h:AO.H,cut:0},t);aoMaki(c,{x:n.x+92,up:1,h:AO.H-10,cut:1,ct:1},t)}
+ const face=T?1:g.p.x>=nx?1:-1;c.fillStyle='rgba(0,0,0,.5)';c.beginPath();c.ellipse(nx,ny+2,20,4,0,0,7);c.fill();drawFrame(c,'_1','n_shoan',nx,ny,face,.92);
+ if(!T)return;const sc=T.sc,col=PATHS[sc].color;
+ if(sc==='LIGHTNING'&&T.c!=null&&T.ph==='ready'&&!T.res){c.save();c.globalCompositeOperation='lighter';c.strokeStyle=`rgba(192,132,252,${.45+.15*Math.sin(t*4)})`;c.lineWidth=3;c.setLineDash([10,7]);c.beginPath();c.ellipse(T.c,GY+3,150,11,0,0,7);c.stroke();c.setLineDash([]);c.fillStyle='rgba(192,132,252,.10)';c.beginPath();c.ellipse(T.c,GY+3,150,11,0,0,7);c.fill();c.restore();if(!T.used)aoLabel(c,T.c,GY-AO.H-26,'雷落 · 落在圈里',col)}
+ if(sc==='GALE'&&T.ph==='ready'&&!T.used&&T.posts.length){const d=T.dir||1,a=T.posts[0].x-d*40,y=GY-AO.H-22;c.save();c.strokeStyle='rgba(34,211,238,.55)';c.lineWidth=2;c.setLineDash([6,6]);c.beginPath();c.moveTo(a,y);c.lineTo(T.posts[T.posts.length-1].x+d*20,y);c.stroke();c.setLineDash([]);c.restore();aoLabel(c,(a+T.posts[T.posts.length-1].x)/2,y-10,'一刀穿过',col)}
+ for(const s of T.posts){s.parry=sc==='PARRY';const at=1.3+s.i*.22;s.warn=s.parry&&T.ph==='ready'&&!s.res&&T.pt>at-.75;aoMaki(c,s,t);
+  if(s.warn){const y=GY-s.h-30-(s.i>=2?26:0),k=1+Math.sin(t*30)*.06;c.save();c.translate(s.x,y);c.scale(k,k);c.font='900 26px SBSerif,serif';c.textAlign='center';c.lineWidth=5;c.strokeStyle='#1a0003';c.strokeText('危',0,0);c.fillStyle='#ff2a2a';c.fillText('危',0,0);c.restore()}}
+ if(sc==='PARRY'&&T.ph==='ready'&&!T.used&&T.posts.some(s=>s.warn))aoLabel(c,T.at||g.p.x,GY-AO.H-62,'明镜止水 · 一次接下',col);
+ if(sc==='SHURA'&&T.ph==='ready'&&g.shuraT>0){const k=clamp(g.shuraT/7,0,1),x=g.p.x,y=GY-150;c.save();c.strokeStyle='rgba(0,0,0,.5)';c.lineWidth=5;c.beginPath();c.arc(x,y,11,0,7);c.stroke();c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(x,y,11,-Math.PI/2,-Math.PI/2+k*Math.PI*2);c.stroke();c.font='900 11px SBSerif,serif';c.textAlign='center';c.fillStyle='#fecaca';c.fillText(Math.ceil(g.shuraT),x,y+4);c.restore()}
+ for(const f of T.fall){c.save();c.globalAlpha=clamp(f.l/.5,0,1);c.translate(f.x,f.y);c.rotate(f.r);c.fillStyle='#c8a85a';c.fillRect(-8,-f.h,16,f.h);c.fillStyle='#6b4f2a';c.fillRect(-9,-f.h*.5,18,2.5);c.restore()}
  for(const b of T.bits){c.save();c.globalAlpha=clamp(b.l/.4,0,1);c.translate(b.x,b.y);c.rotate(b.r);c.fillStyle='#d6b96a';c.fillRect(-5,-1,10,2);c.restore()}}
