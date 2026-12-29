@@ -91,9 +91,9 @@ function openPanel(id){
  if(id==='ach'){checkAch();const one=a=>{let pr='';if(a.p&&!SV.ach[a.id]){try{const[c,m]=a.p(SV.stats,SV);pr=`<i>${Math.min(c,m)}/${m}</i>`}catch(e){}}return`<div class="ach${SV.ach[a.id]?' done':''}">${icon(SV.ach[a.id]?'trophy':'achievement')}<div><b>${a.n}</b><small>${a.d}${pr}</small></div><span>${SV.ach[a.id]?'✓':'+'+a.r}</span></div>`};
   const grp=(g,t)=>{const L=ACH.filter(a=>(a.g||'')===g);return`<div class="achg">${t}<em>${L.filter(a=>SV.ach[a.id]).length}/${L.length}</em></div>`+L.map(one).join('')};
   panel('成 就',`<div class="achs">${grp('','刀道 · 战绩')}${grp('w','六境 · 大世界')}</div>`);return}
- if(id==='set'){const T=(k,n,opts)=>`<div class="setrow"><span>${n}</span>${opts.map((o,i)=>`<button class="smallbtn${(SV.set[k]??1)===i?' on':''}" data-k="${k}" data-v="${i}">${o}</button>`).join('')}</div>`;
-  panel('设 置',T('snd','声音',['关','开'])+T('amb','环境音',['关','开'])+T('vib','震动',['关','开'])+T('fx','特效粒子',['精简','华丽'])+T('nums','伤害数字',['隐藏','显示'])+T('btn','按键大小',['小','中','大'])+T('fps','帧率',['省电 30','流畅 60'])+`<div class="setrow"><small>高刷屏自动限 60 帧；暂停、菜单和对话时自动降帧，更省电不发烫。</small></div>`+`<div class="setrow"><span>键盘操作（电脑）</span><small>A/D 移动 · W 跳 · J 斩 · K 弹刀 · L 闪 · I 奥义 · U 忍具 · O 切换 · H 药</small></div><div class="setrow"><span>存档</span><button class="smallbtn" id="wipe">清空存档</button></div>`,p=>{
-   p.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{SV.set[b.dataset.k]=+b.dataset.v;saveSV();if(b.dataset.k==='btn'&&window.layoutCtl)layoutCtl();AU.init();openPanel('set')});$('wipe').onclick=()=>{if(confirm('确定清空全部存档？')){localStorage.removeItem('sb2_save');location.reload()}}});return}
+ if(id==='set'){const T=(k,n,opts)=>`<div class="setrow"><span>${n}</span>${opts.map((o,i)=>`<button class="smallbtn${(SV.set[k]??(k==='vol'?2:1))===i?' on':''}" data-k="${k}" data-v="${i}">${o}</button>`).join('')}</div>`;
+  panel('设 置',T('snd','声音',['关','开'])+T('vol','音量',['轻','中','响'])+T('amb','环境音',['关','开'])+T('vib','震动',['关','开'])+T('fx','特效粒子',['精简','华丽'])+T('nums','伤害数字',['隐藏','显示'])+T('btn','按键大小',['小','中','大'])+T('fps','帧率',['省电 30','流畅 60'])+`<div class="setrow"><small>高刷屏自动限 60 帧；暂停、菜单和对话时自动降帧，更省电不发烫。</small></div>`+`<div class="setrow"><span>键盘操作（电脑）</span><small>A/D 移动 · W 跳 · J 斩 · K 弹刀 · L 闪 · I 奥义 · U 忍具 · O 切换 · H 药</small></div><div class="setrow"><span>存档</span><button class="smallbtn" id="wipe">清空存档</button></div>`,p=>{
+   p.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{SV.set[b.dataset.k]=+b.dataset.v;saveSV();if(b.dataset.k==='btn'&&window.layoutCtl)layoutCtl();AU.init();AU.setVol();openPanel('set')});$('wipe').onclick=()=>{if(confirm('确定清空全部存档？')){localStorage.removeItem('sb2_save');location.reload()}}});return}
  if(id==='inst'){$('inst').classList.remove('hide');return}}
 function dailyRoll(){const d=todayKey();if(!SV.dt||SV.dt.d!==d){const r=seeded(d*7+3);const pool=BOUNTIES.slice().sort(()=>r()-.5).slice(0,3);SV.dt={d,list:pool.map(b=>({id:b.id,goal:b.g[2]*2,prog:0,r:b.r*3,claimed:0}))};saveSV()}}
 function dailyAdd(rc){dailyRoll();for(const x of SV.dt.list){const B=BOUNTIES.find(b=>b.id===x.id);if(!B)continue;x.prog+=B.k==='maxc'?0:(rc[B.k]||0);if(B.k==='maxc')x.prog=Math.max(x.prog,rc.maxc||0)}}
@@ -180,3 +180,11 @@ function drillOK(){return!G.mode||G.mode==='drill'}
 function drillRestore(){if(G.drSV){try{const o=JSON.parse(G.drSV);SV.stats=o.stats;SV.codex=o.codex}catch(e){}G.drSV=null}}
 function startDrill(bk,mv){if(!BOSSES[bk]||!MOVES[mv])return;closeDossier();if(G.mode==='drill'){drillRestore();$('pause').classList.add('hide')}G.state='PLAY';startMode('drill',{bk,mv})}
 function drillLeave(){const bk=G.opt&&G.opt.bk;drillRestore();G.dr=null;$('pause').classList.add('hide');G.state='PLAY';toHub();openPanel('codex');if(bk)showDossier(bk,0)}
+
+/* v76 暂停快捷设置：手机上想调小声音、关震动、换省电帧率或按键大小，不用退出到标题。
+   声音合成一组（关/轻/中/响 = snd 0 或 snd 1 + vol 0..2），与设置面板同一份 SV.set。 */
+function pauseSetUI(){const el=$('pauseSet');if(!el)return;const S=SV.set,cur={snd:S.snd?(S.vol??2)+1:0,vib:S.vib??1,fps:S.fps??1,btn:S.btn??1};
+ const grp=(n,k,opts)=>`<div class="pg"><span>${n}</span>${opts.map((o,i)=>`<button type="button" data-pk="${k}" data-v="${i}" class="${i===cur[k]?'on':''}" aria-pressed="${i===cur[k]}">${o}</button>`).join('')}</div>`;
+ el.innerHTML=grp('声音','snd',['关','轻','中','响'])+grp('震动','vib',['关','开'])+grp('帧率','fps',['省电','流畅'])+grp('按键','btn',['小','中','大']);
+ el.querySelectorAll('button').forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.pk,v=+b.dataset.v;if(k==='snd'){S.snd=v?1:0;if(v)S.vol=v-1}else S[k]=v;saveSV();AU.init();AU.setVol();
+  if(k==='snd'&&v)AU.tone(587,.14,'sine',.16);if(k==='vib'&&v)vib(18);if(k==='btn'&&window.layoutCtl)layoutCtl();pauseSetUI()})}
