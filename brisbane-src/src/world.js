@@ -12,6 +12,8 @@ let seed = 20261201;
 export const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 export const rr = (a, b) => a + rnd() * (b - a);
 export const pick = a => a[Math.floor(rnd() * a.length)];
+export const RIVER_BANK = [[11, 'rgba(118,110,90,.28)']]; // v190 地面图上河边的淡灰褐过渡（线宽 m, 颜色）；null = 关
+export const BANK = { on: 1, w: 3.2, n: 0 }; // v190 河岸护坡条（水边 3.2 m 宽的碎石/石砌带，进 320 m 地块网格 ck 'bank'）
 export const ROOF_CAP = 1; // v182 屋脊盖瓦 + 檐沟开关
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -249,6 +251,10 @@ export function buildCity(scene) {
   const cbd = DISTRICTS[0]; const rg = gx.createRadialGradient(cbd.x, cbd.z, 300, cbd.x, cbd.z, 900); rg.addColorStop(0, 'rgba(165,160,150,1)'); rg.addColorStop(1, 'rgba(165,160,150,0)'); gx.fillStyle = rg; gx.fillRect(BX0, BZ0, BX1 - BX0, BZ1 - BZ0);
   gx.strokeStyle = '#a19c92'; gx.lineCap = 'round'; for (const e of edges) { if (e.y > 1) continue; const A = nodes[e.a], B = nodes[e.b]; gx.lineWidth = e.w + (e.c <= 1 ? 4 : 9); gx.beginPath(); gx.moveTo(A.x, A.z); gx.lineTo(B.x, B.z); gx.stroke() }
   const PC = ['#5f9a45', '#5c9443', '#4f9e3e', '#56904a', '#6a9a4c', '#3f6b35']; eachPoly(PK, 2, (p, [k]) => { gx.fillStyle = PC[k] || PC[0]; gx.beginPath(); p.forEach(([a, b], i) => i ? gx.lineTo(a, b) : gx.moveTo(a, b)); gx.fill() });
+  // v190 河岸：以前草地/公园直接切到水面，河边像一条剪刀剪出来的绿边。先沿水面三角形描两道宽边（外 ~8 m 半透明灰褐、内 ~4 m 深一点），
+  // 再画水面盖住内侧 → 水边留下一条石砌护岸/泥滩色带；它不是绿色，地面着色器按裸地处理（碎石细节 + 斑渍，CBD 段走铺地 = 河滨步道）。不调用 rnd()
+  if (RIVER_BANK) { gx.lineJoin = 'round'; const wpath = () => { gx.beginPath(); for (let i = 0; i < WT.length; i += 6) { gx.moveTo(WT[i] / 10, WT[i + 1] / 10); gx.lineTo(WT[i + 2] / 10, WT[i + 3] / 10); gx.lineTo(WT[i + 4] / 10, WT[i + 5] / 10); gx.closePath() } };
+    for (const [lw, col] of RIVER_BANK) { gx.lineWidth = lw; gx.strokeStyle = col; wpath(); gx.stroke() } }
   gx.fillStyle = '#4c4636'; gx.beginPath(); for (let i = 0; i < WT.length; i += 6) { gx.moveTo(WT[i] / 10, WT[i + 1] / 10); gx.lineTo(WT[i + 2] / 10, WT[i + 3] / 10); gx.lineTo(WT[i + 4] / 10, WT[i + 5] / 10); gx.closePath() } gx.fill();
   const gt = new THREE.CanvasTexture(gc); gt.flipY = false; gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8; // 着色器按世界 z 直接取样（画布第 0 行 = BZ0），默认 flipY 会把整张地面图沿 z 镜像
   // CBD 裸地 → 混凝土铺地：CBD 里没有建筑也不是公园的地块（地图里大片米色空地）按 1.6 m 方形铺板画，接缝随 CBD 主街网方向（由附近道路的主方向算出），远处接缝淡出防闪烁
@@ -267,7 +273,24 @@ export function buildCity(scene) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uT;varying vec3 vWPw;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nvec2 w=vWPw.xz;vec2 q1=w*.045+vec2(uT*.03,uT*.017),q2=w*.13-vec2(uT*.05,-uT*.04),q3=w*.41+vec2(uT*.11,uT*.07);float h1=sin(q1.x*3.1+sin(q1.y*2.3))*cos(q1.y*2.7+sin(q1.x*1.7)),h2=sin(q2.x*2.2+q2.y*1.3+sin(q2.y*3.1))*.6,h3=sin(q3.x*1.9-q3.y*2.4)*cos(q3.x*.7+q3.y*1.6)*.35;normal=normalize(normal+vec3(h1*.05+h2*.04+h3*.03,0.,(h1-h2)*.04+h3*.035));') };
   const water = new THREE.Mesh(wg, riverShade(wmat, U)); scene.add(water);
   // ===== 道路 =====
-  const TILE = 320; const CH = new Map(); const chunk = (x, z) => { const k = Math.floor(x / TILE) * 4096 + Math.floor(z / TILE); let c = CH.get(k); if (!c) CH.set(k, c = { tx: Math.floor(x / TILE), tz: Math.floor(z / TILE), road: new GB(), walk: new GB(), line: new GB(), plaza: new GB(), deck: new GB(), walls: [0, 1, 2, 3, 4, 5].map(() => new GB()), flat: new GB(), tin: new GB(), shop: new GB(), prop: new GB() }); return c };
+  const TILE = 320; const CH = new Map(); const chunk = (x, z) => { const k = Math.floor(x / TILE) * 4096 + Math.floor(z / TILE); let c = CH.get(k); if (!c) CH.set(k, c = { tx: Math.floor(x / TILE), tz: Math.floor(z / TILE), road: new GB(), walk: new GB(), line: new GB(), plaza: new GB(), deck: new GB(), walls: [0, 1, 2, 3, 4, 5].map(() => new GB()), flat: new GB(), tin: new GB(), shop: new GB(), prop: new GB(), bank: new GB() }); return c };
+  // v190 河岸护坡：水面三角形里只属于一个三角形的边 = 岸线。每条岸线边沿外法线铺一条 BANK.w 宽的碎石带（水下 .3 m 起，近水深色湿痕 → 1 m 处偏绿褐 → 外侧浅灰褐），
+  // 顶点外推方向取相邻两条岸线边法线的平均（斜接，最长 2 倍），转角不留缝。外侧点落在车行道栅格里就收窄到 .5 m（不盖路）。y .012–.03，polygonOffset 压过地面。不调用 rnd()
+  if (BANK.on) { const E = new Map(), key = (a, b) => a < b ? a + '|' + b : b + '|' + a, vk = (i) => WT[i] + ',' + WT[i + 1];
+    for (let i = 0; i < WT.length; i += 6) for (let k = 0; k < 3; k++) { const a = i + k * 2, b = i + ((k + 1) % 3) * 2, c = i + ((k + 2) % 3) * 2; const K = key(vk(a), vk(b)); const o = E.get(K); if (o) o.n++; else E.set(K, { n: 1, a, b, c }) }
+    const VN = new Map(), bnd = []; for (const e of E.values()) { if (e.n !== 1) continue; const ax = WT[e.a] / 10, az = WT[e.a + 1] / 10, bx = WT[e.b] / 10, bz = WT[e.b + 1] / 10, L = Math.hypot(bx - ax, bz - az); if (L < .05) continue;
+      let nx = -(bz - az) / L, nz = (bx - ax) / L; const cx = WT[e.c] / 10, cz = WT[e.c + 1] / 10; if ((cx - ax) * nx + (cz - az) * nz > 0) { nx = -nx; nz = -nz } bnd.push([ax, az, bx, bz, nx, nz]);
+      for (const k of [vk(e.a), vk(e.b)]) { const v = VN.get(k); if (v) { v[0] += nx; v[1] += nz; v[2]++ } else VN.set(k, [nx, nz, 1]) } }
+    const off = (x, z) => { const v = VN.get(Math.round(x * 10) + ',' + Math.round(z * 10)); let ox = v[0], oz = v[1]; const l = Math.hypot(ox, oz); if (l < .2) return [0, 0]; ox /= l; oz /= l; const sc = v[2] === 2 ? Math.min(2, 2 / l) : 1; return [ox * sc, oz * sc] };
+    const wAt = (x, z, ox, oz) => { const k = rIdx(x + ox * BANK.w, z + oz * BANK.w), k2 = rIdx(x + ox * BANK.w * .5, z + oz * BANK.w * .5); return (k >= 0 && RAST[k] & 6) || (k2 >= 0 && RAST[k2] & 6) ? .5 : BANK.w };
+    const T3 = (g, a, b, c, ca, cb, cc) => { if ((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) < 0) { [b, c] = [c, b];[cb, cc] = [cc, cb] } for (const [q, k] of [[a, ca], [b, cb], [c, cc]]) { g.p.push(...q); g.n.push(0, 1, 0); g.u.push(q[0] / 3.1, q[2] / 3.1); g.c.push(...k) } };
+    const WET = [.36, .35, .31], MID = [.55, .54, .46], DRY = [.78, .74, .65], upN = [0, 1, 0];
+    for (const [ax, az, bx, bz, nx, nz] of bnd) { const [oax, oaz] = off(ax, az), [obx, obz] = off(bx, bz); const wa = wAt(ax, az, oax, oaz), wb = wAt(bx, bz, obx, obz); const g = chunk((ax + bx) / 2, (az + bz) / 2).bank;
+      const R = (x, z, ox, oz, d, y) => [x + ox * d, y, z + oz * d];
+      const RW3 = w => [[-.3, .03, WET], [Math.min(.35, w * .3), .028, WET], [Math.min(1.1, w * .4), .024, MID], [w, .012, DRY]], rows = RW3(wa), rowsB = RW3(wb);
+      for (let r = 0; r < 3; r++) { const A0 = R(ax, az, oax, oaz, rows[r][0], rows[r][1]), B0 = R(bx, bz, obx, obz, rowsB[r][0], rowsB[r][1]), B1 = R(bx, bz, obx, obz, rowsB[r + 1][0], rowsB[r + 1][1]), A1 = R(ax, az, oax, oaz, rows[r + 1][0], rows[r + 1][1]);
+        T3(g, A0, B0, B1, rows[r][2], rowsB[r][2], rowsB[r + 1][2]);
+        T3(g, A0, B1, A1, rows[r][2], rowsB[r + 1][2], rows[r + 1][2]) } BANK.n++ } }
   const up = [0, 1, 0]; const ROADC = { 0: '#e8e9ec', 1: '#eceef0', 2: '#f0f0f2', 3: '#f3f3f4', 4: '#f6f6f6', 5: '#fafaf8', 6: '#fcfbf8', 7: '#ffffff', 9: '#e07a66', 10: '#eceef0' };
   // dirUV: 人行道板缝沿街道方向——uv 存 (角度+10, 板缝起点=路缘线的侧向坐标)，planar_walk 着色器据此旋转贴图
   const strip = (gb, A, B, o1, o2, y1, y2, col, dirUV) => { const dx = B.x - A.x, dz = B.z - A.z, L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L; const k = dirUV ? [Math.atan2(dz, dx) + 10, A.x * nx + A.z * nz + (o1 > 0 ? o1 : o2)] : null; gb.quad([A.x + nx * o1, y1, A.z + nz * o1], [B.x + nx * o1, y2, B.z + nz * o1], [B.x + nx * o2, y2, B.z + nz * o2], [A.x + nx * o2, y1, A.z + nz * o2], up, k, k, k, k, col) };
@@ -365,7 +388,7 @@ export function buildCity(scene) {
       if (h > 120) ch.flat.box(cx, h + 9, cz, 1.2, 18, 1.2, C3(0xdddddd)) } });
   const wallMats = BT.walls.map(([m, e], i) => { const o = { map: m, emissiveMap: e, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true }; const mat = i === 0 ? new THREE.MeshStandardMaterial({ ...o, metalness: .55, roughness: .26 }) : i === 1 ? new THREE.MeshStandardMaterial({ ...o, metalness: .12, roughness: .7 }) : new THREE.MeshLambertMaterial(o); aoWall(mat, 'w' + i, i === 0); NIGHT_MATS.push([mat, i === 3 ? .55 : .7]); return mat });
   const tinMat = wetRoof(new THREE.MeshLambertMaterial({ map: BT.tin, vertexColors: true }), 'tin'); const flatMat = wetRoof(new THREE.MeshLambertMaterial({ map: BT.roofFlat, vertexColors: true }), 'flat');
-  const roadMat = wetRoad(planarMat(BT.asphalt, 7, 'road', true), U); ROADMAT = roadMat; const _rm = 0, walkMat = planarMat(BT.sidewalk, 5, 'walk'), plazaMat = planarMat(BT.pavers, 4, 'walk'); const lineMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const roadMat = wetRoad(planarMat(BT.asphalt, 7, 'road', true), U); ROADMAT = roadMat; const bankMat = planarMat(BT.gravel, 3.1, 'bank'); bankMat.polygonOffset = true; bankMat.polygonOffsetFactor = -1; bankMat.polygonOffsetUnits = -1; const _rm = 0, walkMat = planarMat(BT.sidewalk, 5, 'walk'), plazaMat = planarMat(BT.pavers, 4, 'walk'); const lineMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const shopMat = new THREE.MeshLambertMaterial({ map: BT.shop[0], emissiveMap: BT.shop[1], vertexColors: true, emissive: 0xffffff, emissiveIntensity: .3 }); NIGHT_MATS.push([{ set emissiveIntensity(v) { shopMat.emissiveIntensity = .3 + v } }, .5]); // 白天店内也亮灯（只有室内区域在 emissiveMap 里）
   // v132: 两条路相接的弯道节点，两段人行道都是方头，弯道外侧留下一块三角形草地缺口 —— 用一个梯形把外侧补上（内侧本来就重叠）
   BENDFILL = 0; for (const N of nodes) { if (N.edges.length !== 2 || N.y > .3) continue; const es = N.edges.map(k => edgeOf(N.id, k)); if (es.some(e => !e || e.c < 2 || e.c > 7 || e.y > .3 || nodes[e.a].y > .5 || nodes[e.b].y > .5)) continue;
@@ -388,7 +411,7 @@ export function buildCity(scene) {
   // 分块网格要在街道小品放进 ch.prop 之后才 build（v88 之前先 build 后放，垃圾桶/消防栓/停车牌一直是看不见的碰撞体）
   // 远景合并 (v88): 2×2 个 320 m 块的同材质几何体放进同一组顶点缓冲；每个块的网格只用自己的 drawRange（共享属性，不多占显存），
   // 另有一个画整组的合并网格。相机离这一组足够远时 farChunks() 只显示合并网格（1 次 draw call 代替最多 4 次）。
-  const KINDS = [[c => c.road, roadMat, 0, 'road'], [c => c.walk, walkMat, 0, 'walk'], [c => c.plaza, plazaMat, 0, 'plaza'], [c => c.line, lineMat, 0, 'line', { cullD: 240 }], [c => c.deck, lam, 1, 'deck'], ...[0, 1, 2, 3, 4, 5].map(i => [c => c.walls[i], wallMats[i], 1, 'wall' + i]), [c => c.flat, flatMat, 1, 'flat'], [c => c.tin, tinMat, 1, 'tin'], [c => c.shop, shopMat, 0, 'shop', { cullDay: 420 }], [c => c.prop, lam, 1, 'prop', { cullD: 220 }]];
+  const KINDS = [[c => c.road, roadMat, 0, 'road'], [c => c.walk, walkMat, 0, 'walk'], [c => c.plaza, plazaMat, 0, 'plaza'], [c => c.line, lineMat, 0, 'line', { cullD: 240 }], [c => c.deck, lam, 1, 'deck'], ...[0, 1, 2, 3, 4, 5].map(i => [c => c.walls[i], wallMats[i], 1, 'wall' + i]), [c => c.flat, flatMat, 1, 'flat'], [c => c.tin, tinMat, 1, 'tin'], [c => c.shop, shopMat, 0, 'shop', { cullDay: 420 }], [c => c.prop, lam, 1, 'prop', { cullD: 220 }], [c => c.bank, bankMat, 0, 'bank']];
   // v94: 两级 —— 4×4 个块一组共用一个顶点缓冲（按 2×2 子组连续排列），2×2 子组和单块都只是其中的 drawRange；
   // 整个 4×4 组都在远处时 farChunks() 可以用一次 draw call 画完（多画的看不见的三角形有上限）。
   const SG = new Map(); for (const c of CH.values()) { const k = (c.tx >> 2) * 4096 + (c.tz >> 2); let l = SG.get(k); if (!l) SG.set(k, l = []); l.push(c) }
