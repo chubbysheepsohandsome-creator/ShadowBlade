@@ -456,14 +456,14 @@ export function buildCity(scene) {
   for (const e of edges) { if (e.c < 3 || e.c > 7 || e.y > .3) continue; const A = nodes[e.a], B = nodes[e.b]; const nx = -(B.z - A.z) / e.L, nz = (B.x - A.x) / e.L; for (let s = 6; s < e.L - 6; s += rr(10, 16)) for (const sd of [-1, 1]) { if (rnd() > .5) continue; const o = sd * (e.w / 2 + (e.c <= 4 ? 2.2 : 1.6)); const x = A.x + (B.x - A.x) * s / e.L + nx * o, z = A.z + (B.z - A.z) * s / e.L + nz * o; if (okTree(x, z)) trees.push([x, z, rr(.6, 1), e.c >= 5 && rnd() < .3 ? 1 : 0]) } }
   { const sb = LL(-27.4772, 153.0218); for (let i = 0; i < 120; i++) { const x = sb.x + rr(-160, 160), z = sb.z + rr(-260, 260); if (okTree(x, z)) trees.push([x, z, rr(.9, 1.2), 3]) } }
   if (trees.length > 14000) trees.length = 14000;
-  const tg = new THREE.CylinderGeometry(.18, .3, 1, 5); tg.translate(0, .5, 0); /* v178: 远处树瓦片的树干：3 棱、无顶底盖（6 面 vs 20 面），粗一点补回剪影 */ const tg0 = new THREE.CylinderGeometry(.2, .33, 1, 3, 1, true); tg0.translate(0, .5, 0); const cg = crownGeo(2), cgL = crownGeo(1), cgL0 = crownGeo(0); TREE_LOD.length = 0; const pg = palmGeo(); let pgLo = null; PALM_LOD.length = 0; const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b5442 }); trunkMat.onBeforeCompile = sh => treeCutSh(sh, false); trunkMat.customProgramCacheKey = () => 'trunkcut'; wetProp(trunkMat); const crownMat = foliageMat(BT.leaves);
+  const tg = new THREE.CylinderGeometry(.18, .3, 1, 5); tg.translate(0, .5, 0); /* v178: 远处树瓦片的树干：3 棱、无顶底盖（6 面 vs 20 面），粗一点补回剪影 */ const tg0 = new THREE.CylinderGeometry(.2, .33, 1, 3, 1, true); tg0.translate(0, .5, 0); const cgL = crownGeo(1), cg = shLodGeo(crownGeo(2), cgL), cgL0 = crownGeo(0); TREE_LOD.length = 0; const pg = palmGeo(); let pgLo = null; PALM_LOD.length = 0; const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b5442 }); trunkMat.onBeforeCompile = sh => treeCutSh(sh, false); trunkMat.customProgramCacheKey = () => 'trunkcut'; wetProp(trunkMat); const crownMat = foliageMat(BT.leaves);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), V = new THREE.Vector3(), CC = new THREE.Color();
   const TCH = new Map(); for (const t of trees) { const k = Math.floor(t[0] / 400) * 4096 + Math.floor(t[1] / 400); let l = TCH.get(k); if (!l) TCH.set(k, l = []); l.push(t) }
   for (const list of TCH.values()) { const norm = list.filter(t => t[3] !== 3), palms = list.filter(t => t[3] === 3);
     if (norm.length) { const trunk = new THREE.InstancedMesh(tg, trunkMat, norm.length), crown = new THREE.InstancedMesh(cg, crownMat, norm.length);
       norm.forEach(([x, z, s, sp], i) => { const th = sp === 2 ? 4.5 : 3.2; M.compose(V.set(x, 0, z), Q.identity(), S.set(s * 1.3, th * s, s * 1.3)); trunk.setMatrixAt(i, M); const cr = (sp === 2 ? 4.2 : 2.9) * s; const col = CC.setHex(sp === 1 ? pick([0x8f6bd6, 0xa07de0, 0x7d5cc4]) : sp === 2 ? pick([0x37632e, 0x3e6a31]) : pick([0x4f7f3a, 0x5a8a3e, 0x6b8f45, 0x7d9a50, 0x46703a])).offsetHSL(0, 0, rr(-.04, .04));
         Q.setFromEuler(new THREE.Euler(rr(-.15, .15), rnd() * 6, rr(-.15, .15))); M.compose(V.set(x, th * s + cr * .6, z), Q, S.set(cr * rr(.9, 1.15), cr * (sp === 1 ? .72 : .9), cr * rr(.9, 1.15))); crown.setMatrixAt(i, M); crown.setColorAt(i, col); addSolid(x, z, .7 * s, .7 * s, 3) });
-      for (const m of [trunk, crown]) { m.castShadow = true; m.computeBoundingSphere(); scene.add(m) }
+      for (const m of [trunk, crown]) { m.castShadow = true; m.computeBoundingSphere(); scene.add(m) } shLodHook(crown);
       // 远景低模树冠（80 面 vs 320 面），同一材质；treeLOD() 按相机距离把实例分给高/低模
       const lo = new THREE.InstancedMesh(cgL, crownMat, norm.length); lo.setColorAt(0, CC); lo.boundingSphere = crown.boundingSphere.clone(); lo.visible = false; scene.add(lo);
       const px = new Float32Array(norm.length * 2); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; norm.forEach(([x, z], i) => { px[i * 2] = x; px[i * 2 + 1] = z; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z) });
@@ -562,6 +562,11 @@ function hipRoof(gb, r, y, col, cap) { const ov = .5, a = r.L / 2 + ov, b = r.W 
 // ===== 树冠 LOD =====
 // 每个 400 m 树块有高模(320 面, 投影子)和低模(80 面, 不投影子)两个 InstancedMesh。离相机 < TREE_LOD_CFG.d 的树用高模，
 // 其余用低模；整块都近/都远时只切可见性，跨界的块按树重排实例（近的写进高模、远的写进低模）。相机移动 > 8 m 才重算。
+// v203: 近处高模树冠（320 面）在阴影遍里只画同一形状的 80 面版本 —— 合并成一个几何体，主遍 drawRange = 高模段，
+// onBeforeShadow 把 drawRange 换到低模段、onAfterShadow 换回（同 v1xx 市政厅阴影的做法）。不加 draw call，阴影轮廓几乎不变。TREE_SHLOD.on=false → 旧行为
+export const TREE_SHLOD = { on: true };
+function shLodGeo(hi, lo) { let g = null; try { g = mergeGeometries([hi, lo]) } catch (e) { } if (!g || !hi.index || !lo.index) return hi; const nh = hi.index.count, nl = lo.index.count; g.setDrawRange(0, nh); g.userData.shR = [nh, nl]; return g }
+function shLodHook(m) { const g = m.geometry, r = g.userData.shR; if (!r) return; m.onBeforeShadow = () => { if (TREE_SHLOD.on) { g.drawRange.start = r[0]; g.drawRange.count = r[1] } }; m.onAfterShadow = () => { g.drawRange.start = 0; g.drawRange.count = r[0] } }
 export const TREE_LOD = []; export const TREE_LOD_CFG = { d: 140, d2: 260, tf: true }; /* v170: d2 = 整块（400 m）树瓦片都在 d2 外时，低模树冠换成 20 面（同一材质、同一次 draw call） */ let tlX = 1e9, tlZ = 1e9;
 // v193: 棕榈 LOD（南岸 ~100 棵，原来每棵 460 面在两遍渲染里全画）：离相机 > PALM_LOD_CFG.d 的棕榈写进低模实例（同材质，+1 call/块，只在有远棕榈时）
 export const PALM_LOD = []; export const PALM_LOD_CFG = { on: true, d: 90 };
