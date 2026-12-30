@@ -1,9 +1,10 @@
+# v198: van / ambulance / bus (box truck) are checked too.
 # v192 dash glow: same session DASH off/on on the player car at night: close shots through the side / rear glass + chase cam,
 # tris / calls. PASS when at night the driven sedan-generator car has the 'hero-dash' mesh visible on its model node,
 # it is hidden by day and on foot, the extra cost is ≤ +1 call / < 400 tris, and no page errors. CARS="hatch sport" OUT=<dir>
 import asyncio,os,base64,json
 from playwright.async_api import async_playwright
-OUT=os.environ.get('OUT','/tmp'); TYPES=os.environ.get('CARS','hatch sedan sport suv lux ute').split()
+OUT=os.environ.get('OUT','/tmp'); TYPES=os.environ.get('CARS','hatch sedan sport suv lux ute van ambulance bus').split()
 async def shot(pg,a,path,D,y,ly):
   d=await pg.evaluate(f"(()=>{{const c=__G.P.car,cam=__G.camera;const p=c.mesh.position;cam.position.set(p.x+Math.sin(c.h+{a})*{D},p.y+{y},p.z+Math.cos(c.h+{a})*{D});cam.lookAt(p.x,p.y+{ly},p.z);__G.renderer.render(__G.scene,cam);return __G.renderer.domElement.toDataURL('image/png')}})()")
   open(path,'wb').write(base64.b64decode(d.split(',')[1]))
