@@ -143,7 +143,7 @@ function talk(lines,done){const el=$('talk');$('hud').classList.add('hide');el.c
  const next=()=>{if(typing){clearInterval(typing);typing=null;tx.textContent=full;return}i++;if(i>=lines.length){finish();return}show()};
  const finish=()=>{clearInterval(typing);el.classList.add('hide');el.onpointerdown=null;$('tSkip').onpointerdown=null;TALK=null;if(G&&G.state!=='TITLE')$('hud').classList.remove('hide');done&&done()};
  el.onpointerdown=e=>{e.preventDefault();AU.init();next()};$('tSkip').onpointerdown=e=>{e.preventDefault();e.stopPropagation();finish()};TALK={next,finish};show()}
-function talkChoice(q,opts,cb){const el=$('talk');el.classList.remove('hide','nar');el.classList.add('choice');$('tName').style.display='none';$('tPort').style.display='none';$('tText').innerHTML=`<div class="tq serif">${q}</div>`+opts.map(([t,v])=>`<button class="bigbtn tch" data-v="${v}">${t}</button>`).join('');
+function talkChoice(q,opts,cb){const el=$('talk');el.classList.remove('hide','nar');el.classList.add('choice');$('tName').style.display='none';$('tPort').style.display='none';$('tText').innerHTML=`<div class="tq serif">${q}</div>`+opts.map(([t,v,c])=>`<button class="bigbtn tch${c?' '+c:''}" data-v="${v}">${t}</button>`).join('');
  el.onpointerdown=null;el.querySelectorAll('.tch').forEach(b=>b.onpointerdown=e=>{e.stopPropagation();el.classList.remove('choice');AU.play('draw',.8);cb(b.dataset.v)})}
 function bossP2Talk(bk){const L={enki:'业火，烧尽一切！',oboro:'……我不会再手下留情。',hyoga:'吼——！！',genmei:'血月啊，赐我不死！',saint:'很好。那老夫也拿出真本事。'};if(L[bk]&&G)G.text(G.boss?G.boss.x:G.W/2,GY-180,L[bk],(CAST[bk]||{}).c||'#fff',2.2)}
 /* ===== 首领卷：每一招拆成应对节拍（弹/见切/跳/闪/离/回/绕/斩），图鉴里点首领、首领战暂停时都能看 ===== */

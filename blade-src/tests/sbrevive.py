@@ -40,7 +40,7 @@ async def run(b,name,w,h):
     nid=await pg.evaluate("WS().bty.list.find(b=>b.k==='named').id")
     X=await pg.evaluate(f"WORLD.named.find(n=>n.id==='{nid}').x")
     r=await board(pg,bad,'b1',f'{OUT}/{name}_board.png')
-    if not any('再临' in x[1] and '（0/1）' in x[1] for x in r):bad.append(f'board line {r}')
+    if not any('再临' in x[1] and ('（0/1）' in x[1] or '0/1 ·' in x[1]) for x in r):bad.append(f'board line {r}')
     await pick(pg,'bye');await pg.wait_for_timeout(300)
     # 3) map marker
     await go(pg,1500);await pg.evaluate("worldMap()");await pg.wait_for_timeout(500)
