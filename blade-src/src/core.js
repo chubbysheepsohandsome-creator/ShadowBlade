@@ -171,7 +171,7 @@ class Game{
   if(this.mode==='story'&&!this.opt.noTalk){const k='ch'+this.ci+'_'+this.si;if(STORY[k]){this.state='TALK';$('ctl').classList.add('hide');talk(STORY[k],()=>{this.state='PLAY';$('ctl').classList.remove('hide');this.p.inv=1})}}}
  spawnBoss(key,hpMul,side){const b=BOSSES[key];const e=this.spawn('BOSS',{bk:key,hpMul,side});e.name=b.n;if(!this.boss){this.boss=e;$('bossName').textContent=b.n;$('boss').classList.remove('hide')}this.stamp(b.n.split('·')[1]||b.n,this.cx(),LH*.42,'#e11d48',52);AU.danger();this.shake=14;this.see('B_'+key);return e}
  see(k){if(!SV.codex[k])SV.codex[k]={seen:1,k:0}}
- pause(){if(this.state!=='PLAY')return;this.state='PAUSE';$('pause').classList.remove('hide');$('quit').textContent=this.mode==='drill'?'返回图鉴':'返回标题';$('pauseBuild').textContent=this.awaken?'★ '+PATHS[this.awaken].ult:Object.entries(this.pc).filter(e=>e[1]).map(([k,v])=>PATHS[k].name+' '+v+'/'+(k===this.school?this.awkN||4:4)).join('  ')||'尚未参悟秘卷';{const pb=this.en.filter(e=>e.boss&&!e.clone&&e.hp>0&&BOSSES[e.bk]).sort((a,b)=>Math.abs(a.x-this.p.x)-Math.abs(b.x-this.p.x))[0],bd=$('pDoss');if(bd){const nb=!pb&&this.mode==='world'&&this.en.filter(e=>e.named&&NAMEDK[e.named]&&e.hp>0&&!e.dead&&(e.aggro||e.met)&&Math.abs(e.x-this.p.x)<this.W).sort((a,b)=>Math.abs(a.x-this.p.x)-Math.abs(b.x-this.p.x))[0];bd.classList.toggle('hide',!pb&&!nb);if(pb){bd.innerHTML=`首领卷 · ${BOSSES[pb.bk].n.split('·').pop()}`;bd.onclick=()=>showDossier(pb.bk,this.mode==='drill'?0:pb.phase3&&pb.fin?3:pb.phase2?2:1)}else if(nb){bd.innerHTML=`首领卷 · ${nb.name.split('·').pop()}`;bd.onclick=()=>showDossier('N_'+nb.named,0)}}}$('pauseIcons').innerHTML=[...this.skills].map(id=>{const s=SKILLS.find(x=>x.id==id);return s?`<span style="color:${PATHS[s.path].color}">${icon(s.icon)}</span>`:''}).join('');if(typeof pauseSetUI==='function')pauseSetUI()}
+ pause(){if(this.state!=='PLAY')return;this.state='PAUSE';$('pause').classList.remove('hide');$('quit').textContent=this.mode==='drill'?'返回图鉴':'返回标题';pauseBuildUI(this);{const pb=this.en.filter(e=>e.boss&&!e.clone&&e.hp>0&&BOSSES[e.bk]).sort((a,b)=>Math.abs(a.x-this.p.x)-Math.abs(b.x-this.p.x))[0],bd=$('pDoss');if(bd){const nb=!pb&&this.mode==='world'&&this.en.filter(e=>e.named&&NAMEDK[e.named]&&e.hp>0&&!e.dead&&(e.aggro||e.met)&&Math.abs(e.x-this.p.x)<this.W).sort((a,b)=>Math.abs(a.x-this.p.x)-Math.abs(b.x-this.p.x))[0];bd.classList.toggle('hide',!pb&&!nb);if(pb){bd.innerHTML=`首领卷 · ${BOSSES[pb.bk].n.split('·').pop()}`;bd.onclick=()=>showDossier(pb.bk,this.mode==='drill'?0:pb.phase3&&pb.fin?3:pb.phase2?2:1)}else if(nb){bd.innerHTML=`首领卷 · ${nb.name.split('·').pop()}`;bd.onclick=()=>showDossier('N_'+nb.named,0)}}}$('pauseIcons').innerHTML=[...this.skills].map(id=>{const s=SKILLS.find(x=>x.id==id);return s?`<span style="color:${PATHS[s.path].color}">${icon(s.icon)}</span>`:''}).join('');if(typeof pauseSetUI==='function')pauseSetUI()}
  resume(){closeDossier();if(this.state==='PAUSE'){this.state='PLAY';$('pause').classList.add('hide')}}
  banner(t){this.stamps.push({t,x:this.cx(),y:LH*.36,life:2,max:2,size:30,c:'#f5d38a',banner:true})}
 
@@ -657,3 +657,13 @@ this.en.splice(i,1);if(e.clone)return;if(!silent)this.smAdd(e.boss?10:e.named?6:
   if(this.boss){const b=this.boss;$('bhp').firstChild.style.width=Math.max(0,b.hp/b.maxHp*100)+'%';$('bpost').firstChild.style.width=Math.min(100,b.post/b.maxPost*100)+'%';$('bpost').classList.toggle('hot',b.post/b.maxPost>.7);$('bLives').textContent=b.lives>1?'◆'.repeat(b.lives):''}}
 }
 const todayKey=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
+
+/* v77 暂停页「秘卷」行：按下方图标实际列出的秘卷逐流派计数（各流派用自己的颜色），写明离觉醒还差几卷；
+   以前只读 G.pc，图标一排却写着「尚未参悟秘卷」（如直接放入秘卷时）；觉醒后写明已觉醒的奥义。 */
+function pauseBuildUI(g){const el=$('pauseBuild');if(!el)return;const n={};for(const id of g.skills){const s=SKILLS.find(x=>x.id==id);if(s&&s.path&&PATHS[s.path])n[s.path]=(n[s.path]||0)+1}
+ for(const k in g.pc)if(PATHS[k]&&(g.pc[k]||0)>(n[k]||0))n[k]=g.pc[k];
+ const sh=k=>PATHS[k].name.split('·').pop(),AN=k=>k===g.school?g.awkN||4:4,ks=Object.keys(PATHS).filter(k=>n[k]);
+ if(g.awaken&&PATHS[g.awaken]){el.innerHTML=`<span style="color:${PATHS[g.awaken].color}">★ 已觉醒 · ${PATHS[g.awaken].ult}</span>`;return}
+ if(!ks.length){el.textContent='尚未参悟秘卷 · 升级时选秘卷';return}
+ const best=ks.reduce((a,k)=>AN(k)-n[k]<AN(a)-n[a]?k:a,ks[0]),left=AN(best)-n[best];
+ el.innerHTML=ks.map(k=>`<span style="color:${PATHS[k].color}">${sh(k)} ${Math.min(n[k],AN(k))}/${AN(k)}</span>`).join('　')+(left>0?`<span>　· ${sh(best)}再得 ${left} 卷觉醒</span>`:'')}
