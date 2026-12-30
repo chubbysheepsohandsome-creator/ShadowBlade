@@ -13,6 +13,7 @@ export const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 export const rr = (a, b) => a + rnd() * (b - a);
 export const pick = a => a[Math.floor(rnd() * a.length)];
 export const RIVER_BANK = [[11, 'rgba(118,110,90,.28)']]; // v190 地面图上河边的淡灰褐过渡（线宽 m, 颜色）；null = 关
+export const WET_BANK = !/[?&]wetbank=0/.test(typeof location !== 'undefined' ? location.search : ''); // v203 河岸碎石带淋雨变湿；?wetbank=0 = 关
 export const BANK = { on: 1, w: 3.2, n: 0 }; // v190 河岸护坡条（水边 3.2 m 宽的碎石/石砌带，进 320 m 地块网格 ck 'bank'）
 export const ROOF_CAP = 1; // v182 屋脊盖瓦 + 檐沟开关
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -409,7 +410,7 @@ export function buildCity(scene) {
       if (h > 120) ch.flat.box(cx, h + 9, cz, 1.2, 18, 1.2, C3(0xdddddd)) } });
   const wallMats = BT.walls.map(([m, e], i) => { const o = { map: m, emissiveMap: e, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true }; const mat = i === 0 ? new THREE.MeshStandardMaterial({ ...o, metalness: .55, roughness: .26 }) : i === 1 ? new THREE.MeshStandardMaterial({ ...o, metalness: .12, roughness: .7 }) : new THREE.MeshLambertMaterial(o); aoWall(mat, 'w' + i, i === 0); NIGHT_MATS.push([mat, i === 3 ? .55 : .7]); return mat });
   const tinMat = wetRoof(new THREE.MeshLambertMaterial({ map: BT.tin, vertexColors: true }), 'tin'); const flatMat = wetRoof(new THREE.MeshLambertMaterial({ map: BT.roofFlat, vertexColors: true }), 'flat');
-  const roadMat = wetRoad(planarMat(BT.asphalt, 7, 'road', true), U); ROADMAT = roadMat; const bankMat = planarMat(BT.gravel, 3.1, 'bank'); bankMat.polygonOffset = true; bankMat.polygonOffsetFactor = -1; bankMat.polygonOffsetUnits = -1; const _rm = 0, walkMat = planarMat(BT.sidewalk, 5, 'walk'), plazaMat = planarMat(BT.pavers, 4, 'walk'); const lineMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const roadMat = wetRoad(planarMat(BT.asphalt, 7, 'road', true), U); ROADMAT = roadMat; const bankMat = WET_BANK ? wetProp(planarMat(BT.gravel, 3.1, 'bank')) : planarMat(BT.gravel, 3.1, 'bank'); /* v203 河岸碎石带下雨变湿（wetProp） */ bankMat.polygonOffset = true; bankMat.polygonOffsetFactor = -1; bankMat.polygonOffsetUnits = -1; const _rm = 0, walkMat = planarMat(BT.sidewalk, 5, 'walk'), plazaMat = planarMat(BT.pavers, 4, 'walk'); const lineMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const shopMat = new THREE.MeshLambertMaterial({ map: BT.shop[0], emissiveMap: BT.shop[1], vertexColors: true, emissive: 0xffffff, emissiveIntensity: .3 }); NIGHT_MATS.push([{ set emissiveIntensity(v) { shopMat.emissiveIntensity = .3 + v } }, .5]); // 白天店内也亮灯（只有室内区域在 emissiveMap 里）
   // v132: 两条路相接的弯道节点，两段人行道都是方头，弯道外侧留下一块三角形草地缺口 —— 用一个梯形把外侧补上（内侧本来就重叠）
   BENDFILL = 0; for (const N of nodes) { if (N.edges.length !== 2 || N.y > .3) continue; const es = N.edges.map(k => edgeOf(N.id, k)); if (es.some(e => !e || e.c < 2 || e.c > 7 || e.y > .3 || nodes[e.a].y > .5 || nodes[e.b].y > .5)) continue;
