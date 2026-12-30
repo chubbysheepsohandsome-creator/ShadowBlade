@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { KIT, kitCar, FCBASE } from './assets.js';
-import { wetCarLampMat } from './extras.js';
+import { wetCarLampMat, wetPaint } from './extras.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MeshoptSimplifier } from 'meshoptimizer/meshopt_simplifier.module.js';
 import { box, cyl, merge, colorGeo, nodes, edges, CELL, HALF, ROADW, rnd, rr, pick, clamp, collideCircle, ground, onBridge, inRiver, inBuilding, N, edgeOf, roadAt, surfaceY, edgesNear } from './world.js';
@@ -199,7 +199,7 @@ function fcLod(g) { if (!FCLOD.on || !FCLOD.ready) return g; let r = FCLOD.map.g
       FCLOD.tris[0] += was / 3; FCLOD.tris[1] += tot / 3 } } } catch (e) { r = null }
   FCLOD.map.set(g.uuid, r); return r || g }
 function fcBatch(scene, p, need) { let b = FARCAR.B.get(p.key); if (b && b.cap >= need) return b; if (b) { scene.remove(b.im); b.im.dispose() }
-  const cap = Math.max(16, Math.ceil(need * 1.5)); let mat = p.base; if (p.paint) { mat = p.base.clone(); mat.color.setRGB(1, 1, 1) }
+  const cap = Math.max(16, Math.ceil(need * 1.5)); let mat = p.base; if (p.paint) { mat = wetPaint(p.base.clone(), 1); mat.color.setRGB(1, 1, 1) }
   const im = new THREE.InstancedMesh(fcLod(p.o.geometry), mat, cap); im.name = 'farcar'; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = p.o.receiveShadow; im.renderOrder = p.o.renderOrder; im.count = 0; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   if (p.paint) im.setColorAt(0, FCC.setRGB(1, 1, 1)); scene.add(im); b = { im, cap, n: 0, col: p.paint, src: p.o.geometry }; FARCAR.B.set(p.key, b); return b }
 const fcHide = (p, h) => { if (p.hid === h) return; p.hid = h; if (h) p.o.layers.disableAll(); else p.o.layers.mask = p.mask };

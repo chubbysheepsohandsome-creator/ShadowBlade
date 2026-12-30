@@ -167,6 +167,17 @@ export function ndStreetFurniture(scene, W, GB, C3) {
   const mat = wetProp(new THREE.MeshLambertMaterial({ vertexColors: true })); for (const p of chunks.values()) { const m = new THREE.Mesh(p.build(), mat); m.receiveShadow = true; scene.add(m) }
 }
 let GS = null; export function groundShadowTex() { if (GS) return GS; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 1, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,0.87)'); g.addColorStop(.56, 'rgba(0,0,0,0.65)'); g.addColorStop(.85, 'rgba(0,0,0,0.22)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return GS = new THREE.CanvasTexture(c) }
+// v201: 雨天车身湿润光泽 —— 车漆 / 车窗随 ndWet 变得更光滑（roughness ×.28，朝上的车顶/引擎盖最明显），
+// 车漆颜色略深略饱和（湿漆）；不变暗成哑光。ndWet=0 时整段跳过（晴天不变）。WET_PAINT.on=false（?wetpaint=0）关闭。
+export const WET_PAINT = { on: !/[?&]wetpaint=0/.test(typeof location !== 'undefined' ? location.search : ''), n: 0 };
+const WC_DONE = new WeakSet();
+export function wetPaint(m, deep) { if (!WET_PAINT.on || !m || !m.isMeshStandardMaterial || WC_DONE.has(m)) return m; WC_DONE.add(m); WET_PAINT.n++;
+  const prev = m.onBeforeCompile, own = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey'), pk = own ? m.customProgramCacheKey.bind(m) : null, ps = prev.toString(), dk = deep ? '1.' : '0.';
+  m.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); sh.uniforms.ndWet = ndWet;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float ndWet;').replace('#include <lights_physical_fragment>', `if(ndWet>.002){float wcu=smoothstep(.15,.8,dot(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz)));float wck=ndWet*(.6+.4*wcu);
+roughnessFactor=mix(roughnessFactor,max(.035,roughnessFactor*.28),wck);vec3 wcc=diffuseColor.rgb;float wcl=dot(wcc,vec3(.3,.59,.11));diffuseColor.rgb=mix(wcc,max(mix(vec3(wcl),wcc,1.12),0.)*.9,ndWet*${dk});}
+#include <lights_physical_fragment>`) };
+  m.customProgramCacheKey = () => (pk ? pk() : ps) + '|wetpaint' + dk; return m }
 // 雨天路面水膜反光
 // v191: 雨天道具变湿 —— 棕榈、路灯杆/红绿灯杆、街道家具、桥体、铁路、屋顶女儿墙压顶、界线路障等 vertex-colour / Kenney 道具材质，
 // 随 ndWet 整体略深、略增饱和，朝上的面更深（积水）。ndWet=0 时整段跳过（晴天不变）。WET_PROP.on=false（?wetprop=0）关闭。

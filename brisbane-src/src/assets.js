@@ -3,6 +3,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { U, poleNearSh } from './world.js';
+import { wetPaint } from './extras.js';
+const WETN = { paint: 1, trim: 1, glass: 0, window: 0 };
 
 // Kenney CC0 模型（car-kit / city-kit-commercial / city-kit-suburban），打包为单个 meshopt glb
 export const KIT = { ok: false, models: {}, geo: {}, mats: {} };
@@ -83,7 +85,7 @@ export async function loadHQ(map) {
       const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;
       const gltf = await new Promise((ok, err) => loader.parse(bin, '', ok, err));
       const node = gltf.scene.getObjectByName('car_' + type) || gltf.scene; const names = [];
-      node.traverse(o => { names.push(o.name); if (o.isMesh) { const m = o.material; m.envMapIntensity = m.name === 'glass' ? 1.6 : m.name === 'window' ? 1.8 : m.name === 'paint' ? 1.3 : 1; if (m.name === 'head' || m.name === 'tail') m.emissiveIntensity = 1.4 } });
+      node.traverse(o => { names.push(o.name); if (o.isMesh) { const m = o.material; m.envMapIntensity = m.name === 'glass' ? 1.6 : m.name === 'window' ? 1.8 : m.name === 'paint' ? 1.3 : 1; if (m.name === 'head' || m.name === 'tail') m.emissiveIntensity = 1.4; if (m.name in WETN) wetPaint(m, WETN[m.name]) } });
       if (['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right', 'body'].every(n => names.includes(n))) HQ[type] = node;
     } catch (e) { console.warn('hq car', type, e) }
   }
@@ -93,7 +95,7 @@ function hqCar(type, paint, len) {
   const src = HQ[type]; const g = src.clone(true); const b = new THREE.Box3().setFromObject(src); const k = len / (b.max.z - b.min.z); g.scale.setScalar(k);
   const w = {}; g.traverse(o => { if (/^wheel-/.test(o.name)) w[o.name] = o });
   // 固定涂装（出租车/警车等）保持模型自带颜色；其余车身漆可被 Vehicle.setPaint 改色（userData.paint 指向材质颜色）
-  if (paint != null && !LIVERY.includes(type)) { const pc = new THREE.Color(paint); g.traverse(o => { if (o.isMesh && o.material.name === 'paint') { FCBASE.set(o, o.material); o.material = o.material.clone(); o.material.color.copy(pc); o.material.userData.paint = o.material.color } }) }
+  if (paint != null && !LIVERY.includes(type)) { const pc = new THREE.Color(paint); g.traverse(o => { if (o.isMesh && o.material.name === 'paint') { FCBASE.set(o, o.material); o.material = wetPaint(o.material.clone(), 1); o.material.color.copy(pc); o.material.userData.paint = o.material.color } }) }
   const wrap = new THREE.Group(); wrap.add(g); const fl = w['wheel-front-left'], fr = w['wheel-front-right'];
   return { group: wrap, wheels: [fl, fr, w['wheel-back-left'], w['wheel-back-right']], front: [fl, fr], scale: k, hq: 1, node: g }
 }
@@ -103,8 +105,8 @@ export function kitCar(type, paint, len) {
   const g = src.clone(true); const b = new THREE.Box3().setFromObject(src); const L = b.max.z - b.min.z; const k = len / L; g.scale.setScalar(k);
   const wheels = { fl: null, fr: null, bl: null, br: null }; let body = null;
   g.traverse(o => { const n = (o.name || '').replace(/_\d+$/, ''); if (n === 'wheel-front-left') wheels.fl = o; if (n === 'wheel-front-right') wheels.fr = o; if (n === 'wheel-back-left') wheels.bl = o; if (n === 'wheel-back-right') wheels.br = o; if (n === 'body') body = o });
-  if (body) body.traverse(o => { if (o.isMesh && !o.material.isMeshStandardMaterial) { const s = new THREE.MeshStandardMaterial({ map: o.material.map, color: o.material.color, metalness: .31, roughness: .27, envMapIntensity: 1.24 }); o.material = s } });
-  if (body && paint != null && !LIVERY.includes(type)) { const pc = new THREE.Color(paint); body.traverse(o => { if (o.isMesh) { const m = o.material.clone(); m.userData.paint = pc; m.onBeforeCompile = sh => { sh.uniforms.uPaint = { value: pc }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uPaint;').replace('#include <map_fragment>', '#include <map_fragment>\n{vec3 c=diffuseColor.rgb;float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b));float sat=(mx-mn)/(mx+1e-3);if(sat>.35&&mx>.25){float l=dot(c,vec3(.3,.59,.11));diffuseColor.rgb=uPaint*(.55+l*1.1);}}') }; m.customProgramCacheKey = () => 'paint'; o.material = m } }) }
+  if (body) body.traverse(o => { if (o.isMesh && !o.material.isMeshStandardMaterial) { const s = new THREE.MeshStandardMaterial({ map: o.material.map, color: o.material.color, metalness: .31, roughness: .27, envMapIntensity: 1.24 }); o.material = wetPaint(s, 1) } });
+  if (body && paint != null && !LIVERY.includes(type)) { const pc = new THREE.Color(paint); body.traverse(o => { if (o.isMesh) { const m = o.material.clone(); m.userData.paint = pc; m.onBeforeCompile = sh => { sh.uniforms.uPaint = { value: pc }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uPaint;').replace('#include <map_fragment>', '#include <map_fragment>\n{vec3 c=diffuseColor.rgb;float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b));float sat=(mx-mn)/(mx+1e-3);if(sat>.35&&mx>.25){float l=dot(c,vec3(.3,.59,.11));diffuseColor.rgb=uPaint*(.55+l*1.1);}}') }; m.customProgramCacheKey = () => 'paint'; o.material = wetPaint(m, 1) } }) }
   const wrap = new THREE.Group(); wrap.add(g);
   return { group: wrap, wheels: [wheels.fl, wheels.fr, wheels.bl, wheels.br].filter(Boolean), front: [wheels.fl, wheels.fr].filter(Boolean), scale: k }
 }
