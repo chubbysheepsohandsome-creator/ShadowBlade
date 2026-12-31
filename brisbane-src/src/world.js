@@ -13,6 +13,7 @@ export const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 export const rr = (a, b) => a + rnd() * (b - a);
 export const pick = a => a[Math.floor(rnd() * a.length)];
 export const RIVER_BANK = [[11, 'rgba(118,110,90,.28)']]; // v190 地面图上河边的淡灰褐过渡（线宽 m, 颜色）；null = 关
+export const WET_FERRY = { on: !/[?&]wetferry=0/.test(typeof location !== 'undefined' ? location.search : '') }; // v211 渡轮/快艇淋雨变湿（wetProp）；?wetferry=0 = 关
 export const WET_BANK = !/[?&]wetbank=0/.test(typeof location !== 'undefined' ? location.search : ''); // v203 河岸碎石带淋雨变湿；?wetbank=0 = 关
 export const BANK = { on: 1, w: 3.2, n: 0 }; // v190 河岸护坡条（水边 3.2 m 宽的碎石/石砌带，进 320 m 地块网格 ck 'bank'）
 export const ROOF_CAP = 1; // v182 屋脊盖瓦 + 檐沟开关
@@ -743,5 +744,6 @@ function buildLandmarks(scene, lam) { const out = {}; const g = new GB();
   for (let i = 0; i < 26; i++) { const t = i / 25; const a = LL(-27.4745 - t * .0080, 153.0322 + Math.sin(t * 3) * .0006); if (inRiver(a.x, a.z) || inBuilding(a.x, a.z)) continue; g.box(a.x, 7, a.z, 9, 14 + rnd() * 6, 9, C3(0x8a6f58, rr(-.05, .05)), rnd()) }
   scene.add(new THREE.Mesh(g.build(), lam));
   // 渡轮（CityCat）
-  const ferries = []; for (let k = 0; k < 6; k++) { let f; if (KIT.ok && KIT.models['boat_ship-small']) { f = new THREE.Group(); const m = KIT.models[k % 2 ? 'boat_boat-speed-a' : 'boat_ship-small'].clone(true); m.scale.setScalar(k % 2 ? 2.2 : 2.4); m.rotation.y = -Math.PI / 2; f.add(m) } else { const fg = merge([box(18, 2, 5, 0, 1, 0, 0x1d3f8a), box(12, 2.2, 4, -1, 3, 0, 0xf2f2f2), box(14, .4, 4.4, -1, 4.3, 0, 0x1d3f8a)]); f = new THREE.Mesh(fg, lam) } f.userData.t = k / 6; f.userData.dir = k % 2 ? 1 : -1; scene.add(f); ferries.push(f) }
+  const FW = new Map(); const ferryWetMat = mt => { if (!mt) return mt; let w = FW.get(mt); if (!w) { w = wetProp(mt.clone()); FW.set(mt, w) } return w }; /* v211 每个源材质克隆一次，共享的 Kenney 材质不动 */
+  const ferries = []; for (let k = 0; k < 6; k++) { let f; if (KIT.ok && KIT.models['boat_ship-small']) { f = new THREE.Group(); const m = KIT.models[k % 2 ? 'boat_boat-speed-a' : 'boat_ship-small'].clone(true); if (WET_FERRY.on) m.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(ferryWetMat) : ferryWetMat(o.material) }); m.scale.setScalar(k % 2 ? 2.2 : 2.4); m.rotation.y = -Math.PI / 2; f.add(m) } else { const fg = merge([box(18, 2, 5, 0, 1, 0, 0x1d3f8a), box(12, 2.2, 4, -1, 3, 0, 0xf2f2f2), box(14, .4, 4.4, -1, 4.3, 0, 0x1d3f8a)]); f = new THREE.Mesh(fg, lam) } f.userData.t = k / 6; f.userData.dir = k % 2 ? 1 : -1; scene.add(f); ferries.push(f) }
   out.ferries = ferries; return out }
