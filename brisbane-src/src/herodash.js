@@ -1,7 +1,7 @@
 // v192 dash glow: at night the car the player is driving gets a lit instrument cluster (two dials with needles, behind the
 // RHD steering wheel on the instrument hood's rear face) and a centre screen (on the upper dash slab's rear face), seen
 // through the tinted glass from the chase cam and up close. One shared unlit mesh, moved onto the driven car's model node;
-// sedan-generator bodies, van / ambulance and box truck (positions from tools/build_sedan.mjs: hood / upper slab centres per type, model space).
+// sedan-generator bodies, van / ambulance, box truck and (v208) the CarConcept super (positions from tools/build_sedan.mjs: hood / upper slab centres per type, model space).
 // Hidden by day, on foot and in other cars (0 calls then); +1 call / ~170 tris at night while driving. DASH.on = false -> off.
 import * as THREE from 'three';
 import { HQ } from './assets.js';
@@ -12,16 +12,26 @@ export const DASH = { on: true, min: .15, mesh: null, car: null };
 const T = { sedan: [1.11395, .5, 1.05224, .54], taxi: [1.11395, .5, 1.05224, .54], police: [1.11395, .5, 1.05224, .54], hatch: [1.08307, .5, 1.02125, .54],
   suv: [1.21513, .56, 1.15418, .6], lux: [1.25925, .62, 1.19824, .66], ute: [1.30207, .58, 1.24135, .62], sport: [.91953, .3, .85702, .34],
   van: [1.35, 1.86, 1.27, 1.84, -.5, .4, .06, .3, .08], ambulance: [1.35, 1.86, 1.27, 1.84, -.5, .4, .06, .3, .08],
-  bus: [1.6, 3.06, 1.53, 3.06, -.5, .5, .06, .35, .07] };
+  bus: [1.6, 3.06, 1.53, 3.06, -.5, .5, .06, .35, .07],
+  // v208: 赛道超跑 'super' (CarConcept, centre driving position): cluster straight on the central dash face behind the wheel
+  // (face z 1.336 at y .66, normal (0, .16, -.99), ray-probed on assets/car_super.glb's body); the screen can't sit under
+  // the wheel (steering column), so it goes on the +x side panel, yawed to its normal (.24, -.25, -.94), smaller (SS .7).
+  super: [.66, 1.336, 0, 0, 0, .16, 0, 0, 0] };
+// optional screen frame for bodies whose slab isn't a plain X-tilted face: [face point, face normal, scale]
+const SF = { super: [[.27, .565, 1.401], [.24, -.25, -.94], .7] };
 const GEO = new Map();
-function build(t) { const [hy, hz, sy, sz, hx = -.37, ht = .35, hd = .06, st = .25, sd = .1] = T[t], p = [], c = [], idx = [];
+function build(t) { const [hy, hz, sy, sz, hx = -.37, ht = .35, hd = .06, st = .25, sd = .1] = T[t], sf = SF[t], p = [], c = [], idx = [];
   const V = (q, col) => { p.push(q[0], q[1], q[2]); c.push(col[0], col[1], col[2]); return p.length / 3 - 1 };
   // face frame: centre on the box's rear face, pushed 4 mm out along its normal; u = +X, v = up the face
-  const frame = (cy, cz, tilt, hd) => { const s = Math.sin(tilt), co = Math.cos(tilt), n = [0, s, -co]; return { o: [0, cy + hd * s + n[1] * .004, cz - hd * co + n[2] * .004], v: [0, co, s], n } };
-  const lift = (f, d) => ({ o: [0, f.o[1] + f.n[1] * d, f.o[2] + f.n[2] * d], v: f.v, n: f.n });
-  const P = (f, x, a, b) => [x + a, f.o[1] + f.v[1] * b, f.o[2] + f.v[2] * b];
+  const frame = (cy, cz, tilt, hd) => { const s = Math.sin(tilt), co = Math.cos(tilt), n = [0, s, -co]; return { o: [0, cy + hd * s + n[1] * .004, cz - hd * co + n[2] * .004], u: [1, 0, 0], v: [0, co, s], n, ox: 0, k: 1 } };
+  // v208 general frame from a face point + normal (v = world up projected onto the face, u = n x v), centred at x = ox in quad() calls
+  const frameN = (q, nn, ox, k) => { const l = Math.hypot(...nn), n = nn.map(e => e / l), d = n[1], vv = [-n[0] * d, 1 - n[1] * d, -n[2] * d], lv = Math.hypot(...vv), v = vv.map(e => e / lv),
+    u = [n[1] * v[2] - n[2] * v[1], n[2] * v[0] - n[0] * v[2], n[0] * v[1] - n[1] * v[0]]; return { o: q.map((e, i) => e + n[i] * .004), u, v, n, ox, k } };
+  const lift = (f, d) => ({ o: f.o.map((e, i) => e + f.n[i] * d), u: f.u, v: f.v, n: f.n, ox: f.ox, k: f.k });
+  // old X-tilted frames: o.x = 0, u = +X, ox = 0, k = 1 -> exactly [x + a, o.y + v.y b, o.z + v.z b] as before
+  const P = (f, x, a, b) => { const A = f.k === 1 ? x - f.ox + a : (x - f.ox + a) * f.k, B = f.k === 1 ? b : b * f.k; return [f.o[0] + f.u[0] * A + f.v[0] * B, f.o[1] + f.u[1] * A + f.v[1] * B, f.o[2] + f.u[2] * A + f.v[2] * B] };
   const quad = (f, x, a0, b0, a1, b1, c0, c1) => { const i = [V(P(f, x, a0, b0), c0), V(P(f, x, a1, b0), c0), V(P(f, x, a1, b1), c1), V(P(f, x, a0, b1), c1)]; idx.push(i[0], i[2], i[1], i[0], i[3], i[2]) };
-  const H = frame(hy, hz, ht, hd), S = frame(sy, sz, st, sd);
+  const H = frame(hy, hz, ht, hd), S = sf ? frameN(sf[0], sf[1], .02, sf[2]) : frame(sy, sz, st, sd);
   // cluster backing (dark blue) + two dials: bright ring, dim face, orange needle
   quad(H, hx, -.125, -.027, .125, .027, [.02, .04, .07], [.03, .06, .1]);
   const N = 16, ring = [.55, .82, 1], face = [.05, .1, .17], ndl = [1, .42, .08];
