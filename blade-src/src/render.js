@@ -142,6 +142,7 @@ Object.assign(Game.prototype,{
   const S=this.S,ox=this.kx||0,box=[];
   if(live){const X=x=>(x-this.camX+ox)*S;
    for(const e of this.en){if(e.dead||e.hp<=0)continue;const hw=Math.max(18,(e.w||40)*.5),wu=e.st==='WINDUP'||e.st==='FUSE'||e.st==='AIM';box.push([X(e.x-hw),(GY-(e.h||100)-(wu?62:14))*S,X(e.x+hw),GY*S])}
+   {const p=this.p;if(p&&p.hp>0)box.push([X(p.x-17),(p.y-86)*S,X(p.x+17),(p.y-4)*S])}
    for(const pr of this.proj)if(pr.own!=='p')box.push([X(pr.x-16),(pr.y-16)*S,X(pr.x+16),(pr.y+16)*S]);
    if(this.vill&&!this.vill.dead){const v=this.vill,thr=v.flash>0||this.en.some(e=>e.tgt==='v'&&!e.dead&&Math.abs(e.x-v.x)<160);box.push([X(v.x-28),(GY-130)*S,X(v.x+28),(GY-(thr?0:101))*S])}
    for(const h of this.hz)box.push([X(h.x-h.w/2),(GY-(h.erupt?150:24))*S,X(h.x+h.w/2),(GY+8)*S])
