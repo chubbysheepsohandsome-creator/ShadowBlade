@@ -1,5 +1,9 @@
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,rand=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)],lerp=(a,b,t)=>a+(b-a)*t;
+// v80 浮字在屏上的框（世界坐标，含 HUD 避让的偏移），与 render.js 画字的位置一致
+const tBox=o=>{const k=(o.s||1)*(1+(o.pop||0)),fs=15*k,hw=numW(o.t,k)/2,x=o.x+(o.ox||0),y=o.y+(o.oy||0);return {o,x0:x-hw,x1:x+hw,y0:y-fs*.85,y1:y+fs*.3}};
+// v80 浮字宽度估算：汉字 15px、数字/字母约 9px（×字号），用于浮字/伤害数字互相避让
+const numW=(t,s)=>{let w=0;for(const ch of String(t))w+=ch.charCodeAt(0)>255?15:ch===' '?5:9;return w*s};
 const store={get(k,d){try{const v=localStorage.getItem('sb2_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('sb2_'+k,JSON.stringify(v))}catch(e){}}};
 const icon=(n,s)=>`<svg class="ic" viewBox="0 0 512 512"${s?` style="${s}"`:''}>${ASSETS.icons[n]||''}</svg>`;
 const F=ASSETS.frames;const IMG={};
@@ -465,13 +469,27 @@ this.en.splice(i,1);if(e.clone)return;if(!silent)this.smAdd(e.boss?10:e.named?6:
  dust(x,n){for(let i=0;i<n;i++)this.parts.push({x:x+rand(-14,14),y:GY-2,vx:rand(-90,90),vy:rand(-60,-10),l:.5,ml:.5,c:'rgba(160,150,140,.45)',s:rand(3,7),g:60,smoke:1})}
  bloodFx(x,y,dir,k,big){this.blood.push({x,y,dir,t:0,set:big?['b17','b18','b19','b20']:['b11','b12','b13','b14','b15'],sc:k*(big?.9:.55)});const n=Math.round(14*k*(SV.set.fx?1:.4));for(let i=0;i<n;i++){const a=(dir>0?0:Math.PI)+rand(-.9,.9);const s=rand(120,420)*k;this.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-rand(80,200),l:rand(.4,.9),ml:.9,c:pick(['#7f0a14','#b3122e','#e11d48','#5a0510']),s:rand(2,4.5)*k,g:1100,blood:1})}}
  decal(x,k){this.decals.push({x,w:rand(30,60)*k,h:rand(4,8)*k,l:8,a:rand(.5,.8)});if(this.decals.length>30)this.decals.shift()}
- num(x,y,v,crit){this.texts.push({x:x+rand(-10,10),y,vy:-90,t:(crit?'会心 ':'')+v,c:crit?'#fde047':'#fff',s:crit?1.3:.95,l:.8,num:1})}
+ num(x,y,v,crit){const L=this.texts,cr=!!crit;
+  // v80 伤害数字不再叠成一团：同一个敌人 0.25 秒内的连击并成一个数（轻弹一下），旁边的数字/提示往上错开一行
+  for(const o of L)if(o.num&&o.cr===cr&&o.l>.55&&Math.abs(o.x0-x)<26&&Math.abs(o.y0-y)<30){o.v+=v;o.t=(cr?'会心 ':'')+o.v;o.pop=.25;return}
+  const s=cr?1.3:.95,t=(cr?'会心 ':'')+v,w=numW(t,s),h=19*s,H=this.hudRects(),cx=this.camX;let X=x+rand(-10,10),Y=y;
+  // 找最近的空处：原处、上一两行、左右错开（不进顶部 HUD，不出屏）；都占满就留在原处，由 textSep 让旧数字淡掉
+  const fs=15*s,free=(X,Y)=>!L.some(o=>{if(o.l<=.15)return false;const b=tBox(o);return b.y0<Y+fs*.3+2&&b.y1>Y-fs*.85-2&&b.x0<X+w/2+4&&b.x1>X-w/2-4}),ok=(X,Y)=>X-cx-w/2>2&&X-cx+w/2<this.W-2&&Y-fs*.85>4&&!H.some(r=>X-cx+w/2>r[0]&&X-cx-w/2<r[2]&&Y-fs*.85<r[3]);
+  if(!free(X,Y)){let best=null;for(const dy of [0,-(fs*1.15+3),-(fs*1.15+3)*2])for(const dx of [0,-40,40,-80,80,-120,120]){const c=Math.abs(dx)+Math.abs(dy)*1.3;if(best&&c>=best[2])continue;if(ok(X+dx,Y+dy)&&free(X+dx,Y+dy))best=[dx,dy,c]}if(best){X+=best[0];Y+=best[1]}}
+  L.push({x:X,y:Y,x0:x,y0:y,v,cr,vy:-90,t,c:cr?'#fde047':'#fff',s,l:.8,num:1})}
  text(x,y,t,c,s){s=s||1;const L=this.texts;
   // 同一句提示（如连续「被格开！先弹刀」）在原处刷新并轻弹一下，不再叠成一团糊字
   for(const o of L)if(!o.num&&o.t===t&&o.l>.2&&Math.abs(o.x-x)<140){o.x=x;o.y=Math.max(y-12,Math.min(o.y,y));o.vy=-50;o.l=1;o.pop=.22;return}
   // 不同的提示互相避让：与仍在屏上的文字重叠时往上错开一行
-  const w=t.length*15*s,h=19*s;for(let k=0;k<4;k++){const hit=L.find(o=>o.l>.15&&Math.abs(o.y-y)<(h+19*(o.s||1))/2&&Math.abs(o.x-x)<(w+o.t.length*15*(o.s||1))/2);if(!hit)break;y=hit.y-(h+19*(hit.s||1))/2-2}
+  const w=numW(t,s),fs=15*s;for(let k=0;k<5;k++){const hit=L.map(o=>o.l>.15&&tBox(o)).find(b=>b&&b.y0<y+fs*.3+2&&b.y1>y-fs*.85-2&&b.x0<x+w/2&&b.x1>x-w/2);if(!hit)break;y=hit.y0-2-fs*.3}
   L.push({x,y,vy:-50,t,c,s,l:1});if(L.length>28){const i=L.findIndex(o=>o.num);L.splice(i>=0?i:0,1)}}
+ // v80 浮字逐帧分开：后出的数字升得快，会追上先出、已减速的那一个；按屏上位置自下而上，压在上面的那个再往上让一行
+ // v80 浮字逐帧分开：后出的数字升得快，会追上先出、已减速的那一个。按屏上位置自下而上：压在上面的数字往上让一行；
+ // 让进顶部 HUD 的旧数字 0.15 秒内淡掉（最旧的让路）；提示（被格开！先弹刀…）比数字要紧：数字顶到提示下沿时数字留在提示下面（压得深、或下面也没地方就淡掉），提示不动
+ textSep(){const A=this.texts.filter(o=>o.l>.15);if(A.length<2)return;const H=this.hudRects(),cx=this.camX;
+  const B=A.map(tBox).sort((a,b)=>b.y1-a.y1),inHud=b=>b.y0<4||H.some(r=>b.x1-cx>r[0]&&b.x0-cx<r[2]&&b.y0<r[3]);
+  for(let i=0;i<B.length;i++){const a=B[i];if(a.o.l<=.15)continue;for(let j=i+1;j<B.length;j++){const b=B[j];if(b.o.l<=.15||Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)<=-4)continue;const d=b.y1-a.y0+2;if(d<=0)continue;
+   if(!a.o.num&&!b.o.num)continue;if(!b.o.num&&a.o.num){if(d<=12&&!B.slice(0,i).some(c=>c.o.l>.15&&Math.min(a.x1,c.x1)-Math.max(a.x0,c.x0)>2&&c.y0<a.y1+d&&c.y1>a.y0+d)){a.o.y+=d;a.y0+=d;a.y1+=d;continue}a.o.l=Math.min(a.o.l,.15);break}b.o.y-=d;b.y0-=d;b.y1-=d;if(b.o.num&&inHud(b))b.o.l=Math.min(b.o.l,.15)}}}
  stamp(t,x,y,c,size){this.stamps.push({t,x,y,c,size,life:.9,max:.9})}
 
  /* ---------- 更新 ---------- */
@@ -531,7 +549,7 @@ this.en.splice(i,1);if(e.clone)return;if(!silent)this.smAdd(e.boss?10:e.named?6:
  corpseUpd(dt){for(const c of this.corpses){c.t+=dt;c.x+=c.vx*dt;c.vx*=Math.pow(.05,dt)}this.corpses=this.corpses.filter(c=>c.t<2.6)}
  particles(dt){for(const q of this.parts){q.vy+=(q.g||0)*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.l-=dt;if(q.blood&&q.y>GY+4&&q.vy>0){q.l=0;if(Math.random()<.3)this.decals.push({x:q.x,w:rand(4,10),h:rand(1.5,3),l:6,a:.6})}if(q.smoke){q.vx*=.96;q.s+=dt*8}}this.parts=this.parts.filter(q=>q.l>0);if(this.parts.length>600)this.parts.splice(0,this.parts.length-600);
   for(const r of this.rings){r.l-=dt*3;r.r+=(r.mr-r.r)*Math.min(1,dt*10)}this.rings=this.rings.filter(r=>r.l>0);
-  for(const t of this.texts){t.y+=t.vy*dt;t.vy*=.96;t.l-=dt;if(t.pop)t.pop=Math.max(0,t.pop-dt*1.2)}this.texts=this.texts.filter(t=>t.l>0);
+  for(const t of this.texts){t.y+=t.vy*dt;t.vy*=.96;t.l-=dt;if(t.pop)t.pop=Math.max(0,t.pop-dt*1.2)}this.textSep();this.texts=this.texts.filter(t=>t.l>0);
   for(const b of this.bolts)b.life-=dt;this.bolts=this.bolts.filter(b=>b.life>0);
   for(const b of this.blood)b.t+=dt;this.blood=this.blood.filter(b=>b.t<b.set.length*.05);
   for(const s of this.slashes)s.t+=dt;this.slashes=this.slashes.filter(s=>s.t<s.d);
