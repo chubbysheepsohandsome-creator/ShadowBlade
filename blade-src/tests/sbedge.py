@@ -3,7 +3,7 @@ import asyncio,os,sys,json
 from playwright.async_api import async_playwright
 OUT=sys.argv[1] if len(sys.argv)>1 else '/tmp/sbedge';os.makedirs(OUT,exist_ok=True)
 SIZES=[('se',667,375),('i14',844,390),('pm',932,430)]
-PLATE="""(()=>{const E=G._eg,S=G.S,W=G.W,r=[];for(const sd of['l','r']){const o=E[sd];if(o.a<.5)continue;const m=14,pw=36,x0=sd==='l'?m:W*S-m-pw;const cy=(sd==='l'?E.yl:E.y)*S;r.push({sd,a:o.a,n:o.n,aim:!!o.aim,rect:[x0-12,cy-E.h*S/2,x0+pw+12,cy+E.h*S/2]})}return r})()"""
+PLATE="""(()=>{const E=G._eg,S=G.S,W=G.W,r=[];for(const sd of['l','r']){const o=E[sd];if(o.a<.5)continue;const m=14,pw=36,x0=sd==='l'?m:(E.xr!=null?E.xr*S:W*S-m-pw);const cy=(sd==='l'?E.yl:E.y)*S;r.push({sd,a:o.a,n:o.n,aim:!!o.aim,rect:[x0-12,cy-E.h*S/2,x0+pw+12,cy+E.h*S/2]})}return r})()"""
 BAD="""(r)=>{const ids=['bSlash','bParry','bJump','bDash','bArt','bTool','bHeal','bAct','pl','rt','mid','stickBase','combo'];const out=[];for(const p of r){const[l,t,rr,b]=p.rect;if(l<0||rr>innerWidth||t<0||b>innerHeight)out.push(p.sd+' off-screen');for(const id of ids){const e=document.getElementById(id);if(!e||!e.offsetWidth||e.classList.contains('hide'))continue;const R=e.getBoundingClientRect();if(id==='combo'&&!(G.combo>0))continue;if(R.left<rr-2&&R.right>l+2&&R.top<b-2&&R.bottom>t+2)out.push(p.sd+'/'+id)}}return out}"""
 async def run(b,name,w,h):
     ctx=await b.new_context(viewport={'width':w,'height':h},device_scale_factor=2,is_mobile=True,has_touch=True)

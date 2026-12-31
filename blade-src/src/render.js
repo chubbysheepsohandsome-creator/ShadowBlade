@@ -76,7 +76,7 @@ Object.assign(Game.prototype,{
  drawTexts(c){
   // 暂停/世界图/升级卡时不画画布上的大字与浮字：它们的计时已停，否则会冻结在「暂 停」等标题后面
   const holdTx=this.state==='PAUSE'||this.state==='LVL';
-  c.textAlign='center';const hudR=holdTx||!this.texts.length?[]:this.hudRects().concat((this._lbF||[]).map(r=>{const q=[r[0],r[1],r[2],r[3]];q.lb=1;return q})),txNow=performance.now(),txA=1-Math.exp(-Math.min(.1,(txNow-(this._txN||txNow-16))/1000)*16);this._txN=txNow;const txDim=this.mode==='world'&&typeof W_!=='undefined'&&W_.fade>0?1-W_.fade*.5:1;if(!holdTx)for(const tx of this.texts){c.globalAlpha=Math.min(1,tx.l*2)*txDim;c.font=`900 ${Math.round(15*tx.s*(1+(tx.pop||0)))}px SBSerif,serif`;let X=tx.x,Y=tx.y;if(this.zoom<1.01){const hw=c.measureText(tx.t).width/2+6;if(!tx.num)X=hw*2<this.W?clamp(X,this.camX+hw,this.camX+this.W-hw):this.camX+this.W/2;
+  c.textAlign='center';const hudR=holdTx||!this.texts.length?[]:this.hudRects().concat((this._lbF||[]).map(r=>{const q=[r[0],r[1],r[2],r[3]];q.lb=1;return q}),this.zoom<1.01&&this.state==='PLAY'?(this._egR||[]):[]),txNow=performance.now(),txA=1-Math.exp(-Math.min(.1,(txNow-(this._txN||txNow-16))/1000)*16);this._txN=txNow;const txDim=this.mode==='world'&&typeof W_!=='undefined'&&W_.fade>0?1-W_.fade*.5:1;if(!holdTx)for(const tx of this.texts){c.globalAlpha=Math.min(1,tx.l*2)*txDim;c.font=`900 ${Math.round(15*tx.s*(1+(tx.pop||0)))}px SBSerif,serif`;let X=tx.x,Y=tx.y;if(this.zoom<1.01){const hw=c.measureText(tx.t).width/2+6;if(!tx.num)X=hw*2<this.W?clamp(X,this.camX+hw,this.camX+this.W-hw):this.camX+this.W/2;tx.kx=X-tx.x;
     // 浮字避开顶部 HUD（连斩数、战功栏、关卡/目标条、首领血条…）：重叠时横移或下移到最近的空处，平滑过去不跳动
     // v65 也避开本帧敌人的「危」/招式名标签与护送村人名牌（_lbF）：「被格开！先弹刀」等浮字压在警示上时，往上或左右挪到最近的空处（不往下压到敌人身上，除非别处都没地方），警示永远看得清
     const fs=15*tx.s*(1+(tx.pop||0)),R=hudR,sx=X-this.camX;let ox=0,oy=0;if(R.length){const hitAt=(dx,dy)=>R.find(r=>sx+dx+hw>r[0]&&sx+dx-hw<r[2]&&Y+dy+fs*.3>r[1]&&Y+dy-fs*.85<r[3]);const okAt=(dx,dy)=>!(sx+dx-hw<0||sx+dx+hw>this.W||Y+dy>GY-20||hitAt(dx,dy));if(hitAt(0,0)){let best=tx.tg&&(tx.tg[0]||tx.tg[1])&&okAt(tx.tg[0],tx.tg[1])?[tx.tg[0],tx.tg[1],0]:null,dy0=0;if(!best)for(let k=0;k<4;k++){const h=hitAt(0,dy0);if(!h){if(Y+dy0<=GY-20)best=[0,dy0];break}const dn=h[3]+fs*.85+3-Y;const up=h.lb?h[1]-fs*.3-3-Y:null,cs=[[h[0]-hw-3-sx,dy0],[h[2]+hw+3-sx,dy0]];if(up!==null&&Y+up-fs*.85>2)cs.push([0,up]);if(!h.lb||!cs.some(q=>okAt(q[0],q[1])))cs.push([0,dn]);for(const [dx,dy] of cs){if(!okAt(dx,dy))continue;const d=Math.abs(dx)+Math.abs(dy)*1.3;if(!best||d<best[2])best=[dx,dy,d]}if(best)break;dy0=dn}if(best){ox=best[0];oy=best[1]}}}tx.tg=[ox,oy];
@@ -154,14 +154,18 @@ Object.assign(Game.prototype,{
   const live=this.state==='PLAY'&&this.zoom<=1.01&&!$('ctl').classList.contains('hide');
   E.t-=dt;if(live&&(E.t<=0||!E.h)){E.t=.5;const ht=$('hudTop'),bj=$('bJump');const top=(ht&&ht.offsetHeight?ht.getBoundingClientRect().bottom:90)+40;
    const bot=bj&&bj.offsetWidth&&!bj.classList.contains('hide')?bj.getBoundingClientRect().top-6:innerHeight*.5;const h=Math.max(32,Math.min(46,bot-top));E.h=h/S;E.y=(bot-top>=h?(top+bot)/2:top+h/2)/S;
-   const pl=$('pl');E.yl=pl&&pl.offsetHeight?Math.min(E.y,(pl.getBoundingClientRect().bottom+12+h/2)/S):E.y}
-  const L=this.camX,R=this.camX+W,far=560,best={l:null,r:null},cnt={l:0,r:0};
+   const pl=$('pl');E.yl=pl&&pl.offsetHeight?Math.min(E.y,(pl.getBoundingClientRect().bottom+12+h/2)/S):E.y;
+   // v81 右侧牌子与「交谈/读碑…」(bAct) 同高时会被按钮盖住：横移到按钮左边（箭头仍朝右）
+   const ba=$('bAct');E.xr=null;if(ba&&ba.offsetWidth&&!ba.classList.contains('hide')){const B=ba.getBoundingClientRect(),cy=E.y*S;if(B.top<cy+h/2+4&&B.bottom>cy-h/2-4&&B.left<innerWidth-14-36-12)E.xr=(B.left-14-36)/S}}
+  const L=this.camX,R=this.camX+W,far=560,best={l:null,r:null},cnt={l:0,r:0};const egR=this._egR=[];
   if(live)for(const e of this.en){if(e.dead||e.hp<=0||e.tele||(e.alpha!=null&&e.alpha<.3))continue;if(this.mode==='world'&&!e.aggro)continue;
    const hw=(e.w||40)*.3;let sd,d;if(e.x+hw<L){sd='l';d=L-e.x}else if(e.x-hw>R){sd='r';d=e.x-R}else continue;if(d>far)continue;cnt[sd]++;
    const sc=(e.st==='AIM'?1e4:0)+(e.ranged?2e3:0)+(e.boss||e.elite||e.named?1e3:0)-d;if(!best[sd]||sc>best[sd].sc)best[sd]={sc,d,v:e.v,aim:e.st==='AIM',k:e.st==='AIM'?Math.min(1,e.wT/(e.wD||1)):0,rg:!!e.ranged,el:!!(e.boss||e.elite||e.named)}}
   for(const sd of['l','r']){const o=E[sd],b=best[sd];if(b){Object.assign(o,b);o.n=cnt[sd]}const tgt=b?1:0;o.a+=(tgt-o.a)*Math.min(1,dt*(tgt?10:6));if(o.a<.02||!o.v)continue;
-   const dir=sd==='l'?-1:1,m=14/S,pw=36/S,ph=E.h,x0=sd==='l'?m:W-m-pw,cy=sd==='l'?E.yl:E.y,y0=cy-ph/2,cx=x0+pw/2,t=this.time;
+   const dir=sd==='l'?-1:1,m=14/S,pw=36/S,ph=E.h,x0=sd==='l'?m:E.xr!=null?E.xr:W-m-pw,cy=sd==='l'?E.yl:E.y,y0=cy-ph/2,cx=x0+pw/2,t=this.time;
    const near=o.d<200?1:.6+.4*Math.max(0,1-(o.d-200)/360);c.save();c.globalAlpha=o.a*near;
+   // v81 记下本帧牌子（含外侧箭头与人数角标）的位置：下一帧浮字（「被格开！先弹刀」、伤害数）当它是警示牌，挪到旁边或上方，不再压在牌子上
+   if(o.a*near>.08){const q=[x0-12/S,y0-9/S,x0+pw+12/S,y0+ph+2/S];q.lb=1;q.eg=1;egR.push(q)}
    const col=o.aim?'248,113,113':o.rg?'251,191,36':o.el?'252,211,77':'226,232,240';
    if(o.aim){const pu=.35+.25*Math.sin(t*6.3)+.3*o.k;const g=c.createRadialGradient(cx,cy,4,cx,cy,ph*.9);g.addColorStop(0,`rgba(248,80,80,${pu*.55})`);g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(cx-ph,cy-ph,ph*2,ph*2)}
    c.fillStyle='rgba(10,8,14,.74)';c.strokeStyle=`rgba(${col},${o.aim?.95:.8})`;c.lineWidth=(o.aim?2:1.4)/S*1.25;c.beginPath();c.roundRect?c.roundRect(x0,y0,pw,ph,6/S):c.rect(x0,y0,pw,ph);c.fill();const bg=c.createLinearGradient(0,y0,0,y0+ph);bg.addColorStop(0,`rgba(${col},.06)`);bg.addColorStop(1,`rgba(${col},.26)`);c.fillStyle=bg;c.fill();c.stroke();

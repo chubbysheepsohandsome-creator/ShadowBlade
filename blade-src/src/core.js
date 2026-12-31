@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,rand=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)],lerp=(a,b,t)=>a+(b-a)*t;
-// v80 浮字在屏上的框（世界坐标，含 HUD 避让的偏移），与 render.js 画字的位置一致
-const tBox=o=>{const k=(o.s||1)*(1+(o.pop||0)),fs=15*k,hw=numW(o.t,k)/2,x=o.x+(o.ox||0),y=o.y+(o.oy||0);return {o,x0:x-hw,x1:x+hw,y0:y-fs*.85,y1:y+fs*.3}};
+// v80 浮字在屏上的框（世界坐标，含 HUD 避让的偏移），与 render.js 画字的位置一致；v81 也含提示被夹回屏内的横移（kx），屏外敌人的「被格开！」不再被当成在屏外
+const tBox=o=>{const k=(o.s||1)*(1+(o.pop||0)),fs=15*k,hw=numW(o.t,k)/2,x=o.x+(o.kx||0)+(o.ox||0),y=o.y+(o.oy||0);return {o,x0:x-hw,x1:x+hw,y0:y-fs*.85,y1:y+fs*.3}};
 // v80 浮字宽度估算：汉字 15px、数字/字母约 9px（×字号），用于浮字/伤害数字互相避让
 const numW=(t,s)=>{let w=0;for(const ch of String(t))w+=ch.charCodeAt(0)>255?15:ch===' '?5:9;return w*s};
 const store={get(k,d){try{const v=localStorage.getItem('sb2_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('sb2_'+k,JSON.stringify(v))}catch(e){}}};
@@ -474,8 +474,12 @@ this.en.splice(i,1);if(e.clone)return;if(!silent)this.smAdd(e.boss?10:e.named?6:
   for(const o of L)if(o.num&&o.cr===cr&&o.l>.55&&Math.abs(o.x0-x)<26&&Math.abs(o.y0-y)<30){o.v+=v;o.t=(cr?'会心 ':'')+o.v;o.pop=.25;return}
   const s=cr?1.3:.95,t=(cr?'会心 ':'')+v,w=numW(t,s),h=19*s,H=this.hudRects(),cx=this.camX;let X=x+rand(-10,10),Y=y;
   // 找最近的空处：原处、上一两行、左右错开（不进顶部 HUD，不出屏）；都占满就留在原处，由 textSep 让旧数字淡掉
-  const fs=15*s,free=(X,Y)=>!L.some(o=>{if(o.l<=.15)return false;const b=tBox(o);return b.y0<Y+fs*.3+2&&b.y1>Y-fs*.85-2&&b.x0<X+w/2+4&&b.x1>X-w/2-4}),ok=(X,Y)=>X-cx-w/2>2&&X-cx+w/2<this.W-2&&Y-fs*.85>4&&!H.some(r=>X-cx+w/2>r[0]&&X-cx-w/2<r[2]&&Y-fs*.85<r[3]);
-  if(!free(X,Y)){let best=null;for(const dy of [0,-(fs*1.15+3),-(fs*1.15+3)*2])for(const dx of [0,-40,40,-80,80,-120,120]){const c=Math.abs(dx)+Math.abs(dy)*1.3;if(best&&c>=best[2])continue;if(ok(X+dx,Y+dy)&&free(X+dx,Y+dy))best=[dx,dy,c]}if(best){X+=best[0];Y+=best[1]}}
+  // v81 也不生在屏外来敌牌上（牌子位置取上一帧 drawEdge 记下的 _egR）
+  const EG=this.zoom<1.01?this._egR||[]:[],okE=(X,Y)=>!EG.some(r=>X-cx+w/2+6>r[0]&&X-cx-w/2-6<r[2]&&Y+fs*.3>r[1]&&Y-fs*.85<r[3]);
+  const fs=15*s,free=(X,Y)=>!L.some(o=>{if(o.l<=.15)return false;const b=tBox(o);return b.y0<Y+fs*.3+2&&b.y1>Y-fs*.85-2&&b.x0<X+w/2+4&&b.x1>X-w/2-4}),ok=(X,Y)=>X-cx-w/2>2&&X-cx+w/2<this.W-2&&Y-fs*.85>4&&!H.some(r=>X-cx+w/2>r[0]&&X-cx-w/2<r[2]&&Y-fs*.85<r[3])&&okE(X,Y);
+  // v81 屏幕边上的敌人：数字先夹回屏内（不再半个字在屏外）
+  if(w+16<this.W)X=clamp(X,cx+w/2+8,cx+this.W-w/2-8);
+  if(!free(X,Y)||!okE(X,Y)){let best=null;for(const dy of [0,-(fs*1.15+3),-(fs*1.15+3)*2])for(const dx of [0,-40,40,-80,80,-120,120]){const c=Math.abs(dx)+Math.abs(dy)*1.3;if(best&&c>=best[2])continue;if(ok(X+dx,Y+dy)&&free(X+dx,Y+dy))best=[dx,dy,c]}if(best){X+=best[0];Y+=best[1]}}
   L.push({x:X,y:Y,x0:x,y0:y,v,cr,vy:-90,t,c:cr?'#fde047':'#fff',s,l:.8,num:1})}
  text(x,y,t,c,s){s=s||1;const L=this.texts;
   // 同一句提示（如连续「被格开！先弹刀」）在原处刷新并轻弹一下，不再叠成一团糊字
@@ -483,7 +487,6 @@ this.en.splice(i,1);if(e.clone)return;if(!silent)this.smAdd(e.boss?10:e.named?6:
   // 不同的提示互相避让：与仍在屏上的文字重叠时往上错开一行
   const w=numW(t,s),fs=15*s;for(let k=0;k<5;k++){const hit=L.map(o=>o.l>.15&&tBox(o)).find(b=>b&&b.y0<y+fs*.3+2&&b.y1>y-fs*.85-2&&b.x0<x+w/2&&b.x1>x-w/2);if(!hit)break;y=hit.y0-2-fs*.3}
   L.push({x,y,vy:-50,t,c,s,l:1});if(L.length>28){const i=L.findIndex(o=>o.num);L.splice(i>=0?i:0,1)}}
- // v80 浮字逐帧分开：后出的数字升得快，会追上先出、已减速的那一个；按屏上位置自下而上，压在上面的那个再往上让一行
  // v80 浮字逐帧分开：后出的数字升得快，会追上先出、已减速的那一个。按屏上位置自下而上：压在上面的数字往上让一行；
  // 让进顶部 HUD 的旧数字 0.15 秒内淡掉（最旧的让路）；提示（被格开！先弹刀…）比数字要紧：数字顶到提示下沿时数字留在提示下面（压得深、或下面也没地方就淡掉），提示不动
  textSep(){const A=this.texts.filter(o=>o.l>.15);if(A.length<2)return;const H=this.hudRects(),cx=this.camX;
