@@ -283,9 +283,31 @@ function roofFlat() { const W = 512, H = 512; const [c, x] = cv(W, H); let q = 4
 // 平屋顶：沙砾 + 接缝
 function gravel() { const W = 256, H = 256; const [c, x] = cv(W, H); x.fillStyle = '#bdbab2'; x.fillRect(0, 0, W, H); noise(x, W, H, 50, 30000);
   x.strokeStyle = 'rgba(0,0,0,.15)'; x.lineWidth = 2; for (let k = 0; k < W; k += 64) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k, H); x.stroke(); x.beginPath(); x.moveTo(0, k); x.lineTo(W, k); x.stroke() } return T(c) }
-// 石板路（步行街）
-function pavers() { const W = 256, H = 256; const [c, x] = cv(W, H); x.fillStyle = '#b9b2a6'; x.fillRect(0, 0, W, H);
-  for (let r = 0; r < 16; r++) for (let k = 0; k < 9; k++) { const t = rr(-14, 14); x.fillStyle = `rgb(${190 + t},${182 + t},${168 + t})`; x.fillRect(k * 32 + (r % 2) * 16 + 1, r * 16 + 1, 30, 14) } noise(x, W, H, 18, 5000); return T(c) }
+// 石板路（步行街 / 广场）v207：旧版 = 256² 随机色块砖、无缝、偏白，远看像迷彩噪点。
+// 新版 512² / 4 m：0.4×0.2 m 花岗岩条石错缝铺（10×20 块），2 px 填砂暗缝 + 斜光倒角（上左亮、下右暗），
+// 每块色调 ±（偶尔一块深灰 / 偏暖），云母黑点 + 石英白点颗粒，低频污渍、口香糖点、雨渍。
+// 自带 PRNG，并空转旧版用掉的 20144 次 R()，后面的贴图随机序列不变。?pavers=0 → 旧版。
+function pavers() { if (/[?&]pavers=0/.test(location.search)) return paversOld(); for (let i = 0; i < 20144; i++) R();
+  const W = 512, H = 512, NC = 10, NR = 20, PW = W / NC, PH = H / NR; const [c, x] = cv(W, H); let q = 90731; const L = () => (q = (q * 16807) % 2147483647) / 2147483647;
+  const wrap = (f) => { for (const ox of [-W, 0, W]) for (const oy of [-H, 0, H]) f(ox, oy) };
+  const blob = (cx, cy, r, col, a, sy = 1) => wrap((ox, oy) => { x.save(); x.translate(cx + ox, cy + oy); x.scale(1, sy); const g = x.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(-r, -r, r * 2, r * 2); x.restore() });
+  x.fillStyle = '#6f6a61'; x.fillRect(0, 0, W, H); // 缝里的砂
+  for (let r = 0; r < NR; r++) for (let k = -1; k < NC; k++) { const x0 = k * PW + (r % 2) * PW / 2, y0 = r * PH, u = L(), t = (L() - .5) * 12, w = (L() - .5) * 6;
+    let R0 = 166 + t + w, G0 = 161 + t, B0 = 152 + t - w; if (u < .035) { R0 -= 26; G0 -= 25; B0 -= 23 } else if (u < .12) { R0 += 6; G0 += 1; B0 -= 8 } else if (u < .16) { R0 += 9; G0 += 9; B0 += 9 }
+    const f = (dx) => { const X = x0 + dx; x.fillStyle = `rgb(${R0 | 0},${G0 | 0},${B0 | 0})`; x.fillRect(X + 1, y0 + 1, PW - 2, PH - 2);
+      x.fillStyle = 'rgba(255,252,244,.16)'; x.fillRect(X + 1, y0 + 1, PW - 2, 1.2); x.fillRect(X + 1, y0 + 1, 1.2, PH - 2);
+      x.fillStyle = 'rgba(30,26,20,.2)'; x.fillRect(X + 1, y0 + PH - 2.2, PW - 2, 1.2); x.fillRect(X + PW - 2.2, y0 + 1, 1.2, PH - 2) };
+    f(0); if (x0 + PW > W) f(-W) }
+  // 低频斑驳（亮 / 暗）、雨渍 / 油渍
+  for (let k = 0; k < 60; k++) { const dk = L() < .6; blob(L() * W, L() * H, 20 + L() * 80, dk ? '60,55,48' : '236,232,222', .03 + L() * .05) }
+  for (let k = 0; k < 8; k++) blob(L() * W, L() * H, 10 + L() * 30, L() < .3 ? '74,84,66' : '48,43,38', .07 + L() * .08, .5 + L() * .5);
+  // 花岗岩颗粒：黑云母 / 石英 / 长石
+  for (let k = 0; k < 30000; k++) { const u = L(), v = u < .45 ? 40 + L() * 40 | 0 : u < .9 ? 205 + L() * 50 | 0 : 0; x.fillStyle = v ? `rgba(${v},${v - 2},${v - 5},${.08 + L() * .2})` : `rgba(170,120,100,${.08 + L() * .12})`; const z = .6 + L() * 1.3; x.fillRect(L() * W, L() * H, z, z) }
+  // 口香糖点
+  for (let k = 0; k < 40; k++) { x.fillStyle = `rgba(${60 + L() * 30 | 0},${58 + L() * 26 | 0},${54 + L() * 22 | 0},${.25 + L() * .3})`; x.beginPath(); x.arc(L() * W, L() * H, 1 + L() * 2, 0, 7); x.fill() }
+  const t = T(c); t.name = 'pavers'; return t }
+function paversOld() { const W = 256, H = 256; const [c, x] = cv(W, H); x.fillStyle = '#b9b2a6'; x.fillRect(0, 0, W, H);
+  for (let r = 0; r < 16; r++) for (let k = 0; k < 9; k++) { const t = rr(-14, 14); x.fillStyle = `rgb(${190 + t},${182 + t},${168 + t})`; x.fillRect(k * 32 + (r % 2) * 16 + 1, r * 16 + 1, 30, 14) } noise(x, W, H, 18, 5000); const t = T(c); t.name = 'pavers'; return t }
 
 function asphalt() { const W = 512, H = 512; const [c, x] = cv(W, H); x.fillStyle = '#5b5b5c'; x.fillRect(0, 0, W, H);
   for (let i = 0; i < 60000; i++) { const v = rr(60, 150) | 0; x.fillStyle = `rgba(${v},${v},${v - 4},${rr(.15, .5)})`; const s = rr(.6, 2.2); x.fillRect(R() * W, R() * H, s, s) }
