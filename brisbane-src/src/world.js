@@ -571,7 +571,7 @@ function hipRoof(gb, r, y, col, cap) { const ov = .5, a = r.L / 2 + ov, b = r.W 
 export const TREE_SHLOD = { on: true };
 function shLodGeo(hi, lo) { let g = null; try { g = mergeGeometries([hi, lo]) } catch (e) { } if (!g || !hi.index || !lo.index) return hi; const nh = hi.index.count, nl = lo.index.count; g.setDrawRange(0, nh); g.userData.shR = [nh, nl]; return g }
 function shLodHook(m) { const g = m.geometry, r = g.userData.shR; if (!r) return; m.onBeforeShadow = () => { if (TREE_SHLOD.on) { g.drawRange.start = r[0]; g.drawRange.count = r[1] } }; m.onAfterShadow = () => { g.drawRange.start = 0; g.drawRange.count = r[0] } }
-export const TREE_LOD = []; export const TREE_LOD_CFG = { d: 140, d2: 260, tf: true }; /* v170: d2 = 整块（400 m）树瓦片都在 d2 外时，低模树冠换成 20 面（同一材质、同一次 draw call） */ let tlX = 1e9, tlZ = 1e9;
+export const TREE_LOD = []; export const TREE_LOD_CFG = { d: 140, d2: 260, tf: true, th: true }; /* v210: th = 整块树瓦片都在 d2 外时干脆不画树干（远处 <1 px 宽，又在雾里；每块 -1 draw call） */ /* v170: d2 = 整块（400 m）树瓦片都在 d2 外时，低模树冠换成 20 面（同一材质、同一次 draw call） */ let tlX = 1e9, tlZ = 1e9;
 // v193: 棕榈 LOD（南岸 ~100 棵，原来每棵 460 面在两遍渲染里全画）：离相机 > PALM_LOD_CFG.d 的棕榈写进低模实例（同材质，+1 call/块，只在有远棕榈时）
 export const PALM_LOD = []; export const PALM_LOD_CFG = { on: true, d: 90 };
 function palmLOD(x, z) { const D2 = PALM_LOD_CFG.d ** 2; for (const c of PALM_LOD) { let nh = 0, nl = 0, sig = 0; const hm = c.hi.instanceMatrix.array, lm = c.lo.instanceMatrix.array; const all = PALM_LOD_CFG.d <= 0;
@@ -579,7 +579,7 @@ function palmLOD(x, z) { const D2 = PALM_LOD_CFG.d ** 2; for (const c of PALM_LO
     sig = sig * 1000 + nh; if (sig === c.sig) continue; c.sig = sig; c.hi.count = nh; c.hi.visible = nh > 0; c.lo.count = nl; c.lo.visible = nl > 0; c.hi.instanceMatrix.needsUpdate = true; c.lo.instanceMatrix.needsUpdate = true } }
 export function treeLOD(x, z, force) { if (!force && Math.abs(x - tlX) + Math.abs(z - tlZ) < 8) return; tlX = x; tlZ = z; const D = TREE_LOD_CFG.d, D2 = D * D; palmLOD(x, z);
   for (const c of TREE_LOD) { const dx = Math.max(c.x0 - x, 0, x - c.x1), dz = Math.max(c.z0 - z, 0, z - c.z1); const fx = Math.max(Math.abs(x - c.x0), Math.abs(x - c.x1)), fz = Math.max(Math.abs(z - c.z0), Math.abs(z - c.z1));
-    const F2 = Math.max(TREE_LOD_CFG.d2, D); const lg = TREE_LOD_CFG.d2 > 0 && dx * dx + dz * dz > F2 * F2 ? c.g0 : c.g1; if (c.lo.geometry !== lg) c.lo.geometry = lg; if (c.tr) { const tgx = lg === c.g0 && TREE_LOD_CFG.tf ? c.t0 : c.t1; if (c.tr.geometry !== tgx) c.tr.geometry = tgx }
+    const F2 = Math.max(TREE_LOD_CFG.d2, D); const lg = TREE_LOD_CFG.d2 > 0 && dx * dx + dz * dz > F2 * F2 ? c.g0 : c.g1; if (c.lo.geometry !== lg) c.lo.geometry = lg; if (c.tr) { const tgx = lg === c.g0 && TREE_LOD_CFG.tf ? c.t0 : c.t1; if (c.tr.geometry !== tgx) c.tr.geometry = tgx; const tv = !(lg === c.g0 && TREE_LOD_CFG.th); if (c.tr.visible !== tv) c.tr.visible = tv }
     const mode = dx * dx + dz * dz > D2 ? 'lo' : fx * fx + fz * fz < D2 ? 'hi' : 'mix'; if (mode !== 'mix' && mode === c.mode) continue; c.mode = mode;
     const hm = c.hi.instanceMatrix.array, hc = c.hi.instanceColor.array, lm = c.lo.instanceMatrix.array, lc = c.lo.instanceColor.array; let nh = 0, nl = 0;
     for (let i = 0; i < c.n; i++) { const ex = c.px[i * 2] - x, ez = c.px[i * 2 + 1] - z; const near = mode === 'hi' || (mode === 'mix' && ex * ex + ez * ez < D2);

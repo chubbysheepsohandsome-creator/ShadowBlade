@@ -1,13 +1,14 @@
 # v178 gate: far tree trunks (world.js TREE_LOD_CFG.tf: trunks of tiles beyond d2 use a 6-tri open 3-sided trunk). Same session, same frame, tf off vs on, traffic hidden:
+# (v210: far trunks are now hidden outright by TREE_LOD_CFG.th; this A/B runs with th=false so the 6-tri trunk swap is still checked.)
 # PASS when the swap saves triangles (>= 2 % at 2+ spots), draw calls do not rise, and the images differ <= 0.3 % of pixels.
 # SHOTS=<dir> writes fartrunk_<hr>_<spot>_{off,on}.png for a visual check.
 import asyncio,os,base64
 from playwright.async_api import async_playwright
 URL=os.environ.get('B3D','file://'+os.path.abspath('dist/index.html'))
 SPOTS=[('spawn',None),('wheel','-27.4762,153.0212,2.4'),('park','-27.4648,153.0352,0.4'),('subs','-27.4835,153.0120,1.0')]
-AB="""(async()=>{const G=__G,R=G.renderer,c=G.camera,C=G.W.TREE_LOD_CFG,tf=C.tf,out={},img={};for(const md of ['off','on']){C.tf=md==='on';G.W.treeLOD(c.position.x,c.position.z,true);
+AB="""(async()=>{const G=__G,R=G.renderer,c=G.camera,C=G.W.TREE_LOD_CFG,tf=C.tf,th=C.th,out={},img={};C.th=false;for(const md of ['off','on']){C.tf=md==='on';G.W.treeLOD(c.position.x,c.position.z,true);
 G.FOGCULL.begin(G.scene,c,false);R.render(G.scene,c);G.FOGCULL.end();const i=R.info.render;let far=0;for(const t of G.W.TREE_LOD)if(t.tr&&t.tr.geometry===t.t0)far+=t.tr.count;out[md]={calls:i.calls,tris:i.triangles,far};img[md]=R.domElement.toDataURL('image/png')}
-C.tf=tf;G.W.treeLOD(c.position.x,c.position.z,true);const ld=s=>new Promise(r=>{const m=new Image();m.onload=()=>r(m);m.src=s});const [a,b]=[await ld(img.off),await ld(img.on)];const w=a.width,h=a.height;
+C.tf=tf;C.th=th;G.W.treeLOD(c.position.x,c.position.z,true);const ld=s=>new Promise(r=>{const m=new Image();m.onload=()=>r(m);m.src=s});const [a,b]=[await ld(img.off),await ld(img.on)];const w=a.width,h=a.height;
 const px=m=>{const cv=document.createElement('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d');x.drawImage(m,0,0);return x.getImageData(0,0,w,h).data};const A=px(a),B=px(b);let d=0;for(let k=0;k<A.length;k+=4)if(Math.abs(A[k]-B[k])+Math.abs(A[k+1]-B[k+1])+Math.abs(A[k+2]-B[k+2])>24)d++;
 out.diff=+(100*d/(w*h)).toFixed(3);out.img=img;return out})()"""
 async def main():
