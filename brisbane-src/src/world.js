@@ -13,6 +13,7 @@ export const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 export const rr = (a, b) => a + rnd() * (b - a);
 export const pick = a => a[Math.floor(rnd() * a.length)];
 export const RIVER_BANK = [[11, 'rgba(118,110,90,.28)']]; // v190 地面图上河边的淡灰褐过渡（线宽 m, 颜色）；null = 关
+export const PAVER_DIR = { on: !/[?&]pavedir=0/.test(typeof location !== 'undefined' ? location.search : '') }; // v212 广场/步行街铺石缝沿步行街方向（dirUV，同 v167 人行道）；?pavedir=0 = 旧版世界坐标对齐
 export const WET_FERRY = { on: !/[?&]wetferry=0/.test(typeof location !== 'undefined' ? location.search : '') }; // v211 渡轮/快艇淋雨变湿（wetProp）；?wetferry=0 = 关
 export const WET_BANK = !/[?&]wetbank=0/.test(typeof location !== 'undefined' ? location.search : ''); // v203 河岸碎石带淋雨变湿；?wetbank=0 = 关
 export const BANK = { on: 1, w: 3.2, n: 0 }; // v190 河岸护坡条（水边 3.2 m 宽的碎石/石砌带，进 320 m 地块网格 ck 'bank'）
@@ -323,7 +324,7 @@ export function buildCity(scene) {
       if (Math.abs(A.y + (B.y - A.y) * (lo + hi) / 2 - r.y) > 2.5) continue; const nx2 = []; for (const [s0, s1] of out) { if (hi <= s0 || lo >= s1) { nx2.push([s0, s1]); continue } ZEBOV++; if (lo > s0) nx2.push([s0, lo]); if (hi < s1) nx2.push([hi, s1]) } out = nx2 }
     return out.filter(([s0, s1]) => (s1 - s0) * e.L > .4) };
   for (const e of edges) { const A = nodes[e.a], B = nodes[e.b]; const mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2; const ch = chunk(mx, mz); const hw = e.w / 2; const raised = A.y > .5 || B.y > .5;
-    if (e.c === 8) { strip(ch.plaza, A, B, -hw, hw, A.y + .07, B.y + .07); continue }
+    if (e.c === 8) { strip(ch.plaza, A, B, -hw, hw, A.y + .07, B.y + .07, undefined, PAVER_DIR.on); continue }
     if (e.c === 9) strip(ch.road, A, B, -hw, hw, A.y + .052, B.y + .052, C3(0xc9867a)); else strip(ch.road, A, B, -hw, hw, A.y + .06, B.y + .06, C3(0xa9a9a9));
     if (raised) { // 桥面侧墙 + 栏杆 + 桥墩
       const dx = B.x - A.x, dz = B.z - A.z, nx = -dz / e.L, nz = dx / e.L;
@@ -346,7 +347,7 @@ export function buildCity(scene) {
       const ts = tz + dir * 3.4 / e.L, sa = Math.min(ts, ts + dir * .4 / e.L), sb = Math.max(ts, ts + dir * .4 / e.L); for (const [o0, o1] of stopOv(e, A, B, (sa + sb) / 2, e.ow ? -hw : 0, hw, OVC)) seg(ch.line, A, B, sa, sb, o0, o1, .085, WHITE) } }
   for (const n of nodes) { if (n.edges.length < 2 || !n.W) continue; const es = n.edges.map(j => edgeOf(n.id, j)); if (es.every(e => e.c === 8)) continue; const ch = chunk(n.x, n.z); const rs = es.filter(e => e.c !== 8); const r = rs.length === 2 && n.edges.length === 2 ? Math.min(rs[0].w, rs[1].w) / 2 : Math.max(...rs.map(e => e.w)) / 2; /* v125：路口圆盘只按车行/步道宽度（不含 c8 广场）；两段路换宽度的弯点用窄的那段，不再在窄路的人行道上鼓出一块沥青 */ const col = es.every(e => e.c === 9) ? C3(0xc9867a) : C3(0xa9a9a9); const dy = es.every(e => e.c === 9) ? .052 : .06; for (let k = 0; k < 12; k++) { const a1 = k / 12 * Math.PI * 2, a2 = (k + 1) / 12 * Math.PI * 2; ch.road.tri([n.x, n.y + dy, n.z], [n.x + Math.sin(a1) * r, n.y + dy, n.z + Math.cos(a1) * r], [n.x + Math.sin(a2) * r, n.y + dy, n.z + Math.cos(a2) * r], up, null, null, null, col) } }
   for (const [x, z, r, y] of XINGS) { const ch = chunk(x, z); for (let k = 0; k < 14; k++) { const a1 = k / 14 * Math.PI * 2, a2 = (k + 1) / 14 * Math.PI * 2; ch.road.tri([x, y + .062, z], [x + Math.sin(a1) * r, y + .062, z + Math.cos(a1) * r], [x + Math.sin(a2) * r, y + .062, z + Math.cos(a2) * r], up, null, null, null, C3(0xa9a9a9)) } }
-  for (const n of nodes) { if (!n.edges.length) continue; const es = n.edges.map(j => edgeOf(n.id, j)); if (!es.some(e => e.c === 8)) continue; const r = Math.max(...es.filter(e => e.c === 8).map(e => e.w)) / 2; const ch = chunk(n.x, n.z); for (let k = 0; k < 10; k++) { const a1 = k / 10 * Math.PI * 2, a2 = (k + 1) / 10 * Math.PI * 2; ch.plaza.tri([n.x, n.y + .07, n.z], [n.x + Math.sin(a1) * r, n.y + .07, n.z + Math.cos(a1) * r], [n.x + Math.sin(a2) * r, n.y + .07, n.z + Math.cos(a2) * r], up) } }
+  for (const n of nodes) { if (!n.edges.length) continue; const es = n.edges.map(j => edgeOf(n.id, j)); if (!es.some(e => e.c === 8)) continue; const r = Math.max(...es.filter(e => e.c === 8).map(e => e.w)) / 2; const ch = chunk(n.x, n.z); let pk = null; if (PAVER_DIR.on) { const e8 = es.filter(e => e.c === 8).reduce((p, q) => q.w > p.w ? q : p), A = nodes[e8.a], B = nodes[e8.b], dx = B.x - A.x, dz = B.z - A.z, L = Math.hypot(dx, dz) || 1; pk = [Math.atan2(dz, dx) + 10, A.x * -dz / L + A.z * dx / L + e8.w / 2] } /* v212 路口圆盘铺石与最宽那条步行街同向同缝 */ for (let k = 0; k < 10; k++) { const a1 = k / 10 * Math.PI * 2, a2 = (k + 1) / 10 * Math.PI * 2; ch.plaza.tri([n.x, n.y + .07, n.z], [n.x + Math.sin(a1) * r, n.y + .07, n.z + Math.cos(a1) * r], [n.x + Math.sin(a2) * r, n.y + .07, n.z + Math.cos(a2) * r], up, pk, pk, pk) } }
   // 铁路
   // v180：OSM 里铁路与车行道的交叉全是立交（路桥跨铁路 / 铁路隧道），但非高架的路桥 y=0，铁轨（.16 m）和道砟就画在路面上，像一条跑道横过 Milton Rd / Upper Roma St / Hale St 等。
   // 沿每段铁路 .5 m 采样，道砟中线或两侧 ±2 m 落在地面车行道（非 c8 步道、y<1）上的区间不画，只把剩下的连续区间画成长条（三角形几乎不增加）；高架桥下的铁路照旧。RAIL_CUT=0 可关掉。
