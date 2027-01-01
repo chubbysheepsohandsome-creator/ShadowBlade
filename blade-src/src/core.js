@@ -40,7 +40,7 @@ function stripBlade(x,W,H){const d=x.getImageData(0,0,W,H),p=d.data,br=new Uint8
  for(let i=0,j=0;i<p.length;i+=4,j++){if(!p[i+3])continue;const r=p[i],g=p[i+1],b=p[i+2];if(Math.max(r,g,b)>=75&&!(r>110&&r-g>55&&r-b>55))br[j]=1}
  let best=0,bestN=0,id=0;const st=[];for(let s=0;s<br.length;s++){if(!br[s]||lab[s])continue;id++;let n=0;lab[s]=id;st.push(s);while(st.length){const q=st.pop();n++;const qx=q%W,qy=(q/W)|0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=qx+dx,ny=qy+dy;if(nx<0||ny<0||nx>=W||ny>=H)continue;const k=ny*W+nx;if(br[k]&&!lab[k]){lab[k]=id;st.push(k)}}}if(n>bestN){bestN=n;best=id}}
  if(bestN<300)return;for(let j=0;j<lab.length;j++)if(lab[j]===best)p[j*4+3]=0;x.putImageData(d,0,0)}
-const SPR=.5;
+const SPR=.5;const RIMO=[[-1.3,.3,.36],[1.3,0,.3],[0,-1.3,.3]];
 function drawFrame(ctx,name,variant,x,y,face,sc,alpha,rot){const f=F[name];if(!f)return;const c=frameCv(name,variant);ctx.save();ctx.translate(x,y);if(rot)ctx.rotate(rot);ctx.scale(face*sc*SPR,sc*SPR);if(alpha!=null)ctx.globalAlpha=alpha;ctx.drawImage(c,-f[4],-f[3]);ctx.restore()}
 function vib(p){if(!SV.set.vib)return;try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 
@@ -597,7 +597,7 @@ this.en.splice(i,1);if(e.clone)return;if(!silent)this.smAdd(e.boss?10:e.named?6:
   if(this.awaken){const col=PATHS[this.awaken].color;c.save();c.globalCompositeOperation='lighter';const g=c.createRadialGradient(p.x,p.y-50,5,p.x,p.y-50,70);g.addColorStop(0,col+'55');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(p.x-70,p.y-120,140,140);c.strokeStyle=col;c.globalAlpha=.6;c.lineWidth=1.5;c.setLineDash([6,5]);c.beginPath();c.ellipse(p.x,GY,36,8,0,t*2,t*2+6);c.stroke();c.setLineDash([]);c.restore()}
   if(p.fire&&Math.random()<.5)this.parts.push({x:p.x+p.face*rand(10,40),y:p.y-rand(40,70),vx:rand(-20,20),vy:rand(-80,-30),l:.35,ml:.35,c:pick(['#fb923c','#fde047']),s:rand(2,4),g:-40,add:1});
   const sq=p.ground&&p.st==='IDLE'&&Math.abs(p.vx)<30?1+Math.sin(t*4)*.012:1;const sc=W.id==='odachi'?1.06:1;
-  this.ribbon(c,p,t);c.save();if(blink)c.globalAlpha=.62+.12*Math.sin(t*9);if(p.smoke>0)c.globalAlpha=.35;c.translate(p.x,p.y);c.scale(1,sq);if(SV.set.fx)drawFrame(c,fr,this.rimCol(),1.6,-1.2,p.face,sc,.5,rot);drawFrame(c,fr,'base',0,0,p.face,sc,null,rot);c.restore();
+  this.ribbon(c,p,t);c.save();if(blink)c.globalAlpha=.62+.12*Math.sin(t*9);if(p.smoke>0)c.globalAlpha=.35;c.translate(p.x,p.y);c.scale(1,sq);if(SV.set.fx){const rc=this.rimCol(),ga=c.globalAlpha;/* v84: 全身细描边（左/右/上各 1.3 px，淡）+ 原月光侧主轮廓：暗地面、暗背景上也能看清自己的腿和背 */for(const o of RIMO)drawFrame(c,fr,rc,o[0],o[1],p.face,sc,o[2]*ga,rot);drawFrame(c,fr,rc,1.6,-1.2,p.face,sc,.5*ga,rot)}drawFrame(c,fr,'base',0,0,p.face,sc,null,rot);c.restore();
   if(p.umb>0){c.save();c.translate(p.x+p.face*22,p.y-70);c.fillStyle='#7f1d1d';c.strokeStyle='#fca5a5';c.lineWidth=2;c.beginPath();c.ellipse(0,0,14,48,0,0,7);c.fill();c.stroke();c.strokeStyle='rgba(252,165,165,.6)';for(let i=-3;i<=3;i++){c.beginPath();c.moveTo(0,0);c.lineTo(Math.sign(p.face)*6,i*14);c.stroke()}c.restore()}
   if(p.defW>0){c.save();c.globalCompositeOperation='lighter';c.strokeStyle='#fbbf24';c.lineWidth=4;c.globalAlpha=Math.min(1,p.defW*6);c.beginPath();c.arc(p.x+p.face*16,p.y-56,40,p.face>0?-1.2:Math.PI-1.2,(p.face>0?1.2:Math.PI+1.2));c.stroke();c.restore()}
   if(p.shield){c.save();c.globalCompositeOperation='lighter';c.globalAlpha=.35+.1*Math.sin(t*6);c.drawImage(frameCv('_39','#9b6bff'),p.x-55,p.y-110,110,110);c.restore()}}
