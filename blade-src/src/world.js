@@ -429,9 +429,12 @@ function tagR(g,o,sx,y,tw,h,up){const r=[sx-tw/2,y-h/2-(up||0),sx+tw/2,y+h/2];le
    被挤开的名牌也算障碍（g._tagM），它左边的名牌跟着让开，不会叠在一起（人物名牌从右往左排）
    v74 镜头在动时，要往左让开的名牌直接到位（缓动追不上平移中的镜头，名牌会在「交谈」键下压着近一秒）；一帧超过 10 步（传送/复活）时全部直接就位；镜头不动时仍平滑滑开 */
 let NPCX=null;
-function tagDx(g,o,sx,y,tw,h,up){const R=(g.ctlRects?g.ctlRects():[]).concat(g._tagM||[]),L=sx-tw/2,T=y-h/2-(up||0),Rt=sx+tw/2,B=y+h/2;let dx=0;
+/* v83 屏外来敌牌（g._egR，上一帧 drawEdge 记下，含箭头与人数角标）也算障碍：右侧牌子（含 v81 让到「交谈」左边的那块）压着名牌时，名牌往左让开；左侧牌子压着时往右让开。
+   之前右牌常盖住「铁匠·源五郎」「村长」等名牌与「！」，两样都看不清 */
+function tagDx(g,o,sx,y,tw,h,up){const EG=g.zoom<1.01?g._egR||[]:[],R=(g.ctlRects?g.ctlRects():[]).concat(g._tagM||[],EG.filter(q=>q[0]>g.W/2)),L=sx-tw/2,T=y-h/2-(up||0),Rt=sx+tw/2,B=y+h/2;let dx=0;
+ for(const q of EG)if(q[0]<=g.W/2&&L<q[2]+3&&Rt>q[0]-3&&T<q[3]+3&&B>q[1]-3)dx=Math.max(dx,q[2]+3-L);
  for(let i=0;i<6;i++){const q=R.find(r=>L+dx<r[2]+3&&Rt+dx>r[0]-3&&T<r[3]+3&&B>r[1]-3);if(!q)break;dx=q[0]-3-Rt}
- dx=Math.max(dx,Math.min(0,4-L));if(dx<0)(g._tagM||(g._tagM=[])).push([L+dx,T,Rt+dx,B]);const a0=o._tdx===undefined||o._tdN!==g._tagN0||g._tagSnap?dx:o._tdx;o._tdx=g._tagMv&&dx<a0?dx:a0+(dx-a0)*g._tagK;if(Math.abs(o._tdx-dx)<.3)o._tdx=dx;o._tdN=g._tagN;return sx+o._tdx}
+ dx=Math.max(dx,Math.min(0,4-L));if(dx!==0)(g._tagM||(g._tagM=[])).push([L+dx,T,Rt+dx,B]);const a0=o._tdx===undefined||o._tdN!==g._tagN0||g._tagSnap?dx:o._tdx;o._tdx=g._tagMv&&dx<a0?dx:a0+(dx-a0)*g._tagK;if(Math.abs(o._tdx-dx)<.3)o._tdx=dx;o._tdN=g._tagN;return sx+o._tdx}
 function drawNpcTags(c,g){g._tagR=[];g._tagM=[];if(g.zoom>1.01||g.state==='TALK')return;{const now=performance.now();g._tagK=1-Math.exp(-Math.min(.1,(now-(g._tagN||now-16))/1000)*18);g._tagN0=g._tagN;g._tagN=now;const cm=g._tagC!=null?Math.abs(g.camX-g._tagC):0;g._tagSnap=cm>10;g._tagMv=cm>.5;g._tagC=g.camX}const t=g.time,ox=g.kx||0;c.save();c.textAlign='center';c.textBaseline='middle';
  if(!g.lock){const w=WS();for(const L of WORLD.lairs){if(!w.bossDone[L.bk])continue;let o=remObj(L),sx=L.x+130-g.camX+ox;if(sx<-60||sx>g.W+60)continue;const y=GY-112,near=W_.near&&W_.near.o===o;
   c.font='900 11px SBSerif,serif';const tw=c.measureText(o.n).width+14,h=17;sx=tagDx(g,o,sx,y,tw,h);c.globalAlpha=(near?1:.88)*tagR(g,o,sx,y,tw,h);c.fillStyle=near?'rgba(48,10,14,.85)':'rgba(10,8,14,.66)';c.beginPath();if(c.roundRect)c.roundRect(sx-tw/2,y-h/2,tw,h,8);else c.rect(sx-tw/2,y-h/2,tw,h);c.fill();c.lineWidth=1;c.strokeStyle=near?'rgba(248,113,113,.9)':'rgba(248,113,113,.3)';c.stroke();
