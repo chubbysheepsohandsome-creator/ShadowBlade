@@ -522,6 +522,8 @@ this.en.splice(i,1);if(e.clone)return;if(!silent)this.smAdd(e.boss?10:e.named?6:
   if(p.nmT>0)p.nmT-=dt;if(p.dashT>0){p.dashT-=dt;if(p.dashT<=0&&!(p.nmT>0))p.galeCut=0;p.vx=p.face*(this.skills.has('light_3')?720:620);if(Math.random()<.7)this.after.push({x:p.x,y:p.y,f:'_12',face:p.face,a:.45,c:this.pathCol()})}
   else if(!busy&&p.hookT<=0){let tgt=ax*270*(this.school==='GALE'?1.12:1);if(p.st==='ATTACK'||p.st==='DEFLECT')tgt*=.25;if(p.hurtT>0)tgt=p.vx;const acc=p.ground?2800:1700;p.vx+=clamp(tgt-p.vx,-acc*dt,acc*dt);if(ax&&p.st!=='ATTACK'&&p.st!=='DEFLECT'&&p.hurtT<=0)p.face=Math.sign(ax)}
   else p.vx*=Math.pow(.01,dt);
+  // v85 自己不跳出屏幕顶：视野只有 LH=300 高，二段跳/雷落/跳+雷落 曾把人送到 y<0（整个人看不见）。上升速度按离天花板 PCEIL 的剩余高度封顶（v²=2gd），顶点最高到脚 y=96、头约 y=10，单跳（顶点 ~127）不受影响
+  if(p.vy<0){const mx=Math.sqrt(3500*Math.max(0,p.y-96));if(-p.vy>mx)p.vy=-mx}
   if(!p.ground||p.vy<0){p.vy+=1750*dt;if(p.st==='ATTACK'&&p.vy>0)p.vy*=.9;p.y+=p.vy*dt;if(p.y>=GY){p.y=GY;p.vy=0;p.ground=true;p.jumps=0;this.dust(p.x,6);if(p.plunge){p.plunge=0;this.thunderDrop(p.x)}AU.tone(90,.1,'sine',.3,50);if(this.skills.has('shura_4')&&(p.st==='STOMP'||p.airAtk)){this.fireRing(p.x);p.airAtk=false}}}
   else p.coyote=.1;if(!p.ground)p.coyote-=dt;
   p.x+=p.vx*dt;p.x=clamp(p.x,this.L()+26,this.R()-26);if(p.ground&&Math.abs(p.vx)>20){p.runD+=Math.abs(p.vx)*dt;if(Math.floor(p.runD/60)!==Math.floor((p.runD-Math.abs(p.vx)*dt)/60))AU.tone(rand(70,90),.05,'sine',.15,40)}
