@@ -202,6 +202,31 @@ function fcBatch(scene, p, need) { let b = FARCAR.B.get(p.key); if (b && b.cap >
   const cap = Math.max(16, Math.ceil(need * 1.5)); let mat = p.base; if (p.paint) { mat = wetPaint(p.base.clone(), 1); mat.color.setRGB(1, 1, 1) }
   const im = new THREE.InstancedMesh(fcLod(p.o.geometry), mat, cap); im.name = 'farcar'; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = p.o.receiveShadow; im.renderOrder = p.o.renderOrder; im.count = 0; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   if (p.paint) im.setColorAt(0, FCC.setRGB(1, 1, 1)); scene.add(im); b = { im, cap, n: 0, col: p.paint, src: p.o.geometry }; FARCAR.B.set(p.key, b); return b }
+// v217 far-car multi-draw: the far batches above are one InstancedMesh per (geometry, material), i.e. ~4 calls per car model
+// on screen (21–33 of ~180–260 calls per frame in the city). Each HQ model has its own copies of materials that are identical
+// (glass / window / wheel / paint of the 9 generated bodies differ only in uuid), so parts whose material has the same render
+// settings (paint: everything but the colour, which is the instance colour) and whose LOD geometry has the same attribute layout
+// now share one THREE.BatchedMesh: one multi-draw call per group (~6 per frame) instead of one call per model. Only used when the
+// GPU has WEBGL_multi_draw (without it a BatchedMesh would issue one call per instance), only for parts whose far LOD is already
+// built (else the InstancedMesh path that frame), never for multi-material parts. FCBM.on=false (?fcbm=0) -> v216 path.
+export const FCBM = { on: !/[?&]fcbm=0/.test(typeof location !== 'undefined' ? location.search : ''), ok: null, G: new Map(), sig: new WeakMap(), n: 0, groups: 0 };
+function fcMatSig(m, paint) { let s = FCBM.sig.get(m); if (s !== undefined) return s; const a = [];
+  for (const k of Object.keys(m).sort()) { if (/^(uuid|name|id|version|userData|_listeners)$/.test(k) || (paint && k === 'color')) continue; const v = m[k];
+    if (typeof v === 'function') a.push(k + '=' + (k === 'customProgramCacheKey' ? v.call(m) : v.toString())); else if (v === null || typeof v !== 'object') a.push(k + '=' + v);
+    else if (v.isColor) a.push(k + '=' + v.getHexString()); else if (v.isTexture) a.push(k + '=' + v.uuid); else if (v.toArray) a.push(k + '=' + v.toArray().join()); else { try { a.push(k + '=' + JSON.stringify(v)) } catch (e) { a.push(k + '=' + m.uuid) } } }
+  s = a.join(';'); FCBM.sig.set(m, s); return s }
+const fcGeoSig = g => (g.index ? 'i' + g.index.array.constructor.name : 'n') + Object.keys(g.attributes).sort().map(k => { const a = g.attributes[k]; return k + a.itemSize + (a.normalized ? 'N' : '') + (a.isInterleavedBufferAttribute ? 'X' : a.array.constructor.name) }).join();
+function fcGroup(scene, p, geo) { const key = (p.paint ? 'p' : '') + fcMatSig(p.base, p.paint) + '|' + fcGeoSig(geo) + '|' + p.o.renderOrder + (p.o.receiveShadow ? 'r' : ''); let G = FCBM.G.get(key); if (G) return G;
+  let mat = p.base; if (p.paint) { mat = wetPaint(p.base.clone(), 1); mat.color.setRGB(1, 1, 1) }
+  const bm = new THREE.BatchedMesh(32, 4096, geo.index ? 8192 : 0, mat); bm.name = 'farcar-bm'; bm.frustumCulled = false; bm.perObjectFrustumCulled = false; bm.sortObjects = !!mat.transparent;
+  bm.castShadow = false; bm.receiveShadow = p.o.receiveShadow; bm.renderOrder = p.o.renderOrder; bm.raycast = () => { }; bm.visible = false; scene.add(bm);
+  G = { bm, gid: new Map(), ids: [], n: 0, col: p.paint }; FCBM.G.set(key, G); return G }
+function fcGid(G, geo) { let id = G.gid.get(geo.uuid); if (id !== undefined) return id; const bm = G.bm, vc = geo.attributes.position.count, ic = geo.index ? geo.index.count : 0;
+  if (bm._nextVertexStart + vc > bm._maxVertexCount || (ic && bm._nextIndexStart + ic > bm._maxIndexCount)) bm.setGeometrySize(Math.ceil((bm._nextVertexStart + vc) * 1.5), ic ? Math.ceil((bm._nextIndexStart + ic) * 1.5) : 0);
+  id = bm.addGeometry(geo); G.gid.set(geo.uuid, id); return id }
+function fcBmAdd(scene, p, geo) { const G = fcGroup(scene, p, geo), bm = G.bm, gid = fcGid(G, geo), i = G.n++; let id;
+  if (i < G.ids.length) { id = G.ids[i]; bm.setGeometryIdAt(id, gid); bm.setVisibleAt(id, true) } else { if (G.ids.length >= bm.maxInstanceCount) bm.setInstanceCount(bm.maxInstanceCount * 2); id = bm.addInstance(gid); G.ids.push(id) }
+  bm.setMatrixAt(id, p.o.matrixWorld); if (G.col) bm.setColorAt(id, p.o.material.color) }
 const fcHide = (p, h) => { if (p.hid === h) return; p.hid = h; if (h) p.o.layers.disableAll(); else p.o.layers.mask = p.mask };
 // call once per frame right before the main render (after carLOD)
 export function farCarSync(scene, camera, inShadow) { const on = FARCAR.on; camera.updateMatrixWorld(); FCF.setFromProjectionMatrix(FCM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -213,7 +238,10 @@ export function farCarSync(scene, camera, inShadow) { const on = FARCAR.on; came
     let upd = false; for (const p of fc.parts) { let w = far && p.o.material === p.mat; if (w) { let o = p.o; while (o && o !== g) { if (!o.visible) { w = false; break } o = o.parent } } fcHide(p, w);
       if (w && shown) { if (!upd) { g.updateMatrixWorld(true); upd = true } use.push(p) } } if (shown && upd) n++ }
   const cnt = new Map(); for (const p of use) cnt.set(p.key, (cnt.get(p.key) || 0) + 1);
-  for (const p of use) { const b = fcBatch(scene, p, cnt.get(p.key)), i = b.n++; b.im.setMatrixAt(i, p.o.matrixWorld); if (b.col) b.im.setColorAt(i, p.o.material.color) }
+  const bmOn = FCBM.on && FCBM.ok; for (const G of FCBM.G.values()) G.n = 0; let bn = 0;
+  for (const p of use) { if (bmOn && !Array.isArray(p.base) && (!FCLOD.on || FCLOD.map.has(p.o.geometry.uuid))) { try { fcBmAdd(scene, p, fcLod(p.o.geometry)); bn++; cnt.set(p.key, cnt.get(p.key) - 1); continue } catch (e) { FCBM.ok = false } }
+    const b = fcBatch(scene, p, cnt.get(p.key)), i = b.n++; b.im.setMatrixAt(i, p.o.matrixWorld); if (b.col) b.im.setColorAt(i, p.o.material.color) }
+  let gk = 0; for (const G of FCBM.G.values()) { const bm = G.bm; for (let i = G.n; i < G.ids.length; i++) bm.setVisibleAt(G.ids[i], false); bm._visibilityChanged = true; bm.visible = G.n > 0 && FCBM.ok !== false; if (bm.visible) gk++ } FCBM.n = bn; FCBM.groups = gk;
   FCLOD.left = FCLOD.per; let k = 0; for (const b of FARCAR.B.values()) { if (b.n && b.im.geometry === b.src) b.im.geometry = fcLod(b.src); b.im.count = b.n; b.im.visible = b.n > 0; if (b.n) { k++; b.im.instanceMatrix.clearUpdateRanges(); b.im.instanceMatrix.addUpdateRange(0, b.n * 16); b.im.instanceMatrix.needsUpdate = true; if (b.col) { const a = b.im.instanceColor; a.clearUpdateRanges(); a.addUpdateRange(0, b.n * 3); a.needsUpdate = true } } }
   FARCAR.n = n; FARCAR.keys = k }
 export class Vehicle {
