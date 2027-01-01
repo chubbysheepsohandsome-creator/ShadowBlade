@@ -31,13 +31,17 @@ with sync_playwright() as p:
       return pg.evaluate("(()=>{const r=document.getElementById('mapc').getBoundingClientRect();return [r.x,r.y,r.width,r.height]})()")
     view="(()=>__G.mapView?__G.mapView():null)()"
     # --- pan
-    R=opn();cx,cy=R[0]+R[2]/2,R[1]+R[3]/2
-    d0=pg.evaluate(DOT);pg.screenshot(path=f'/tmp/ui/map_{name}_0.png')
-    touch('touchStart',[(cx,cy)])
-    for k in range(1,21): touch('touchMove',[(cx-10*k,cy)]);pg.wait_for_timeout(16)
-    touch('touchEnd',[]);pg.wait_for_timeout(300)
-    d1=pg.evaluate(DOT);pg.screenshot(path=f'/tmp/ui/map_{name}_pan.png')
-    pan=((d0[0]-d1[0])**2+(d0[1]-d1[1])**2)**.5 if d0 and d1 else (999 if d0 and not d1 else 0)
+    # v219: drag/pinch keep the view inside the city (MAPKEEP), so a drag toward a nearby city edge stops there;
+    # at the open zoom the city fills one axis (only ~4 % slack), so drag along both axes, both ways, and use the larger pan (the bug this guards against lost the finger after ~7 px either way).
+    pan=0
+    for sx,sy in ((-1,0),(1,0),(0,-1),(0,1)):
+      R=opn();cx,cy=R[0]+R[2]/2,R[1]+R[3]/2
+      d0=pg.evaluate(DOT);pg.screenshot(path=f'/tmp/ui/map_{name}_0.png')
+      touch('touchStart',[(cx,cy)])
+      for k in range(1,21): touch('touchMove',[(cx+sx*10*k,cy+sy*7*k)]);pg.wait_for_timeout(16)
+      touch('touchEnd',[]);pg.wait_for_timeout(300)
+      d1=pg.evaluate(DOT);pg.screenshot(path=f'/tmp/ui/map_{name}_pan.png')
+      pan=max(pan,(((d0[0]-d1[0])**2+(d0[1]-d1[1])**2)**.5 if d0 and d1 else (999 if d0 and not d1 else 0))*(1 if sx else 10/7))  # y drags are 140 px: scale to the 200 px x drag
     goal=pg.evaluate("!!(__G.route&&__G.route.length)") if pg.evaluate("'route' in __G") else None
     # --- pinch
     R=opn();cx,cy=R[0]+R[2]/2,R[1]+R[3]/2
