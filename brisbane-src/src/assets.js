@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { U, poleNearSh } from './world.js';
-import { wetPaint } from './extras.js';
+import { wetPaint, rainBeads } from './extras.js';
 const WETN = { paint: 1, trim: 1, glass: 0, window: 0 };
 
 // Kenney CC0 模型（car-kit / city-kit-commercial / city-kit-suburban），打包为单个 meshopt glb
@@ -85,7 +85,7 @@ export async function loadHQ(map) {
       const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;
       const gltf = await new Promise((ok, err) => loader.parse(bin, '', ok, err));
       const node = gltf.scene.getObjectByName('car_' + type) || gltf.scene; const names = [];
-      node.traverse(o => { names.push(o.name); if (o.isMesh) { const m = o.material; m.envMapIntensity = m.name === 'glass' ? 1.6 : m.name === 'window' ? 1.8 : m.name === 'paint' ? 1.3 : 1; if (m.name === 'head' || m.name === 'tail') m.emissiveIntensity = 1.4; if (m.name in WETN) wetPaint(m, WETN[m.name]) } });
+      node.traverse(o => { names.push(o.name); if (o.isMesh) { const m = o.material; m.envMapIntensity = m.name === 'glass' ? 1.6 : m.name === 'window' ? 1.8 : m.name === 'paint' ? 1.3 : 1; if (m.name === 'head' || m.name === 'tail') m.emissiveIntensity = 1.4; if (m.name in WETN) wetPaint(m, WETN[m.name]); if (m.name === 'window') rainBeads(m) } });
       if (['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right', 'body'].every(n => names.includes(n))) HQ[type] = node;
     } catch (e) { console.warn('hq car', type, e) }
   }

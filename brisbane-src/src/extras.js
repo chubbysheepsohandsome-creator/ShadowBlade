@@ -178,6 +178,26 @@ export function wetPaint(m, deep) { if (!WET_PAINT.on || !m || !m.isMeshStandard
 roughnessFactor=mix(roughnessFactor,max(.035,roughnessFactor*.28),wck);vec3 wcc=diffuseColor.rgb;float wcl=dot(wcc,vec3(.3,.59,.11));diffuseColor.rgb=mix(wcc,max(mix(vec3(wcl),wcc,1.12),0.)*.9,ndWet*${dk});}
 #include <lights_physical_fragment>`) };
   m.customProgramCacheKey = () => (pk ? pk() : ps) + '|wetpaint' + dk; return m }
+// v215: 雨天车窗水珠 —— 'window' 车窗材质在 ndWet>0 时叠加物体坐标下的程序化水珠（按法线主轴投影到玻璃平面的 2D 格点，两层：3.8 cm 格密小珠 + 9 cm 格稀大珠，直径约 1–3.5 cm）：
+// 珠心提亮（折射天空）、上缘小高光、下缘暗边，珠体略不透明；远处 fwidth 渐隐成均匀的淡雾，避免闪烁。珠子贴在玻璃上随车移动。
+// ndWet=0 时整段跳过（晴天不变），0 额外三角形 / draw call。RAIN_BEADS.on=false（?beads=0）关闭。
+export const RAIN_BEADS = { on: !/[?&]beads=0/.test(typeof location !== 'undefined' ? location.search : ''), n: 0, k: { value: 1 } };
+const RB_DONE = new WeakSet();
+export function rainBeads(m) { if (!RAIN_BEADS.on || !m || !m.isMeshStandardMaterial || RB_DONE.has(m)) return m; RB_DONE.add(m); RAIN_BEADS.n++;
+  const prev = m.onBeforeCompile, own = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey'), pk = own ? m.customProgramCacheKey.bind(m) : null, ps = prev.toString();
+  m.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); sh.uniforms.ndWet = ndWet; sh.uniforms.uRbK = RAIN_BEADS.k; const dw = /uniform float ndWet;/.test(sh.fragmentShader) ? '' : 'uniform float ndWet;';
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRbP;varying vec3 vRbN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRbP=position;vRbN=normal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + dw + `uniform float uRbK;varying vec3 vRbP;varying vec3 vRbN;
+float rbH(vec2 i){return fract(sin(dot(i,vec2(127.1,311.7)))*43758.5453);}
+vec3 rbL(vec2 p,float dens,float r0,float r1){vec2 i=floor(p),f=fract(p)-.5;float h=rbH(i);vec2 o=(vec2(fract(h*13.7),fract(h*71.3))-.5)*.44;float r=r0+r1*fract(h*5.31);vec2 q=(f-o)/r;
+float aa=clamp(1.8-length(fwidth(p))*2.4,0.,1.);return vec3(q,step(fract(h*91.7),dens)*(1.-smoothstep(.72,1.,length(q)))*aa);}`).replace('#include <opaque_fragment>', `if(ndWet*uRbK>.002){vec3 rn=abs(vRbN);vec2 ru=rn.x>rn.y&&rn.x>rn.z?vRbP.zy:rn.z>rn.y?vRbP.xy:vRbP.xz;
+vec3 rA=rbL(ru*26.,.35+.45*ndWet,.14,.16),rB=rbL(ru*11.+7.3,.18+.3*ndWet,.16,.2);vec3 rS=rB.z>rA.z?rB:rA;float rb=rS.z*ndWet*uRbK;vec2 rq=rS.xy;float rd=length(rq);
+float rl=dot(outgoingLight,vec3(.3,.59,.11));vec3 rlift=outgoingLight*1.5+vec3(.085,.095,.105)*(.2+rl*3.);
+float rrim=smoothstep(.45,.95,rd)*smoothstep(.1,-.7,rq.y);float rsp=1.-smoothstep(0.,.3,length(rq-vec2(-.18,.4)));
+outgoingLight=mix(outgoingLight,mix(rlift,outgoingLight*.32,rrim),rb)+vec3(.8,.83,.86)*rsp*rb*(.14+rl*2.);
+float rfar=clamp(length(fwidth(ru*26.))*1.2-.6,0.,1.);outgoingLight=mix(outgoingLight,outgoingLight*1.08+vec3(.012,.014,.016),ndWet*uRbK*rfar*.6);diffuseColor.a=mix(diffuseColor.a,min(1.,diffuseColor.a+.22),rb);}
+#include <opaque_fragment>`) };
+  m.customProgramCacheKey = () => (pk ? pk() : ps) + '|rainbeads'; return m }
 // 雨天路面水膜反光
 // v191: 雨天道具变湿 —— 棕榈、路灯杆/红绿灯杆、街道家具、桥体、铁路、屋顶女儿墙压顶、界线路障等 vertex-colour / Kenney 道具材质，
 // 随 ndWet 整体略深、略增饱和，朝上的面更深（积水）。ndWet=0 时整段跳过（晴天不变）。WET_PROP.on=false（?wetprop=0）关闭。
