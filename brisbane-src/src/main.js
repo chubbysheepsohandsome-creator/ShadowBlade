@@ -572,7 +572,7 @@ function frame(now) { requestAnimationFrame(frame); const cap = fpsCap(); if (ca
   const dn = districtAt(me.x, me.z).n; if (dn !== lastDist) { lastDist = dn; const e = $('district'); e.textContent = dn; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on') }
   // 场景动画
   city.wheel.tick(clock.t, U.night.value, camera.position.x, camera.position.z);
-  city.ferries.forEach(f => { f.userData.t = (f.userData.t + dt * .0006 * f.userData.dir + 1) % 1; const p = river.getPointAt(f.userData.t), q = river.getPointAt((f.userData.t + .002) % 1); const side = f.userData.dir > 0 ? 1 : -1; const nx = -(q.z - p.z), nz = q.x - p.x, nl = Math.hypot(nx, nz) || 1; f.position.set(p.x + nx / nl * 28 * side, .1, p.z + nz / nl * 28 * side); f.rotation.y = Math.atan2(q.x - p.x, q.z - p.z) + (f.userData.dir > 0 ? Math.PI / 2 : -Math.PI / 2) });
+  city.ferries.forEach(f => { f.userData.t = (f.userData.t + dt * .0006 * f.userData.dir + 1) % 1; const p = river.getPointAt(f.userData.t), q = river.getPointAt((f.userData.t + .002) % 1); const side = f.userData.dir > 0 ? 1 : -1; const nx = -(q.z - p.z), nz = q.x - p.x, nl = Math.hypot(nx, nz) || 1; const fdy = f.userData.dy; let fy = .1; if (fdy !== undefined) { f.userData.ph = (f.userData.ph || f.userData.t * 40) + dt; fy += fdy + Math.sin(f.userData.ph * 1.3) * .07 } f.position.set(p.x + nx / nl * 28 * side, fy, p.z + nz / nl * 28 * side); f.rotation.y = Math.atan2(q.x - p.x, q.z - p.z) + (f.userData.dir > 0 ? Math.PI / 2 : -Math.PI / 2) });
   towerLights.forEach((m, i) => m.visible = Math.floor(clock.t * 1.2 + i) % 2 === 0);
   // 红绿灯颜色：只写入并上传切换了相位的灯（以前每帧重写 2722 个颜色并整块上传 32 KB）
   { const B = city.bulbs, BU = B.userData, tl = BU.tl, bp = BU.bp, cx = camera.position.x, cz = camera.position.z;
